@@ -73,3 +73,41 @@ describe('AdminProposalReviewComponent approving an attached history', () => {
     expect(c.error).toContain('成員已建立');
   });
 });
+
+describe('AdminProposalReviewComponent approving a cleared history field', () => {
+  it('passes left_at: null through to approve unchanged', async () => {
+    const approve = jasmine.createSpy().and.returnValue(Promise.resolve());
+    const none = null as any;
+    const router = { navigate: jasmine.createSpy('navigate') };
+    const c = new AdminProposalReviewComponent(none, router as any, { approve } as any, none, none);
+    const proposal = {
+      id: 'p1', table_name: 'history', operation: 'UPDATE', status: 'pending', record_id: 'h1',
+      original_data: { status: 'graduated', left_at: '2025-03-31' },
+      proposed_data: { member_id: 'm1', group_id: 'g1', status: 'active', joined_at: '2024-01-01', left_at: null },
+    } as any;
+    c.proposal = proposal;
+    c.editedData = structuredClone(proposal.proposed_data);
+    await c.approve();
+    expect(c.error).toBe('');
+    const [approved, reviewed] = approve.calls.mostRecent().args;
+    // No admin edits: approve() applies proposed_data as-is, which carries the null.
+    expect(reviewed).toBeUndefined();
+    expect(approved.proposed_data.left_at).toBeNull();
+  });
+
+  it('keeps left_at: null when the admin also edits another field', async () => {
+    const approve = jasmine.createSpy().and.returnValue(Promise.resolve());
+    const none = null as any;
+    const c = new AdminProposalReviewComponent(none, { navigate: () => {} } as any, { approve } as any, none, none);
+    const proposal = {
+      id: 'p1', table_name: 'history', operation: 'UPDATE', status: 'pending', record_id: 'h1',
+      proposed_data: { member_id: 'm1', status: 'active', joined_at: '2024-01-01', left_at: null },
+    } as any;
+    c.proposal = proposal;
+    c.editedData = { ...structuredClone(proposal.proposed_data), joined_at: '2024-02-01' };
+    await c.approve();
+    const reviewed = approve.calls.mostRecent().args[1];
+    expect(reviewed).toEqual(jasmine.objectContaining({ joined_at: '2024-02-01', left_at: null }));
+    expect('left_at' in reviewed).toBeTrue();
+  });
+});

@@ -195,3 +195,16 @@ describe('getDiffFields for a member-page history edit', () => {
     ]);
   });
 });
+
+describe('getDiffFields for a cleared history field', () => {
+  it('shows the old date being removed when left_at is proposed as null', () => {
+    const p: Proposal = {
+      ...baseProposal, table_name: 'history', record_id: 'h1', operation: 'UPDATE',
+      original_data: { member_id: 'm1', status: 'active', joined_at: '2024-01-01', left_at: '2025-03-31' },
+      proposed_data: { member_id: 'm1', status: 'active', joined_at: '2024-01-01', left_at: null },
+    };
+    expect(getDiffFields(p)).toEqual([
+      { key: 'left_at', label: jasmine.any(String) as any, oldValue: '2025-03-31', newValue: '—' },
+    ]);
+  });
+});

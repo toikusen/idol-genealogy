@@ -92,3 +92,65 @@ describe('ProposalPanelComponent attached history', () => {
     });
   });
 });
+
+describe('ProposalPanelComponent clearing a history field on UPDATE', () => {
+  const original = {
+    id: 'h1', member_id: 'm1', group_id: 'g1', status: 'graduated',
+    joined_at: '2024-01-01', left_at: '2025-03-31', name_at_time: null, role: null, notes: null,
+  };
+
+  async function editPanel() {
+    const submit = jasmine.createSpy('submit').and.returnValue(Promise.resolve());
+    const supabase = { getSessionOnce: () => Promise.resolve(null) };
+    const analytics = { trackEvent: () => {} };
+    const el = { nativeElement: { querySelector: () => null } };
+    const p = new ProposalPanelComponent(supabase as any, { submit } as any, null as any, null as any, el as any, analytics as any);
+    p.tableName = 'history';
+    p.operation = 'UPDATE';
+    p.recordId = 'h1';
+    p.originalData = original;
+    p.requiredFields = ['member_id', 'group_id', 'status', 'joined_at'];
+    await p.ngOnInit();
+    p.loggedInName = 'tester';
+    return { p, submit };
+  }
+
+  it('sends left_at: null when only left_at is cleared, and counts it as a change', async () => {
+    const { p, submit } = await editPanel();
+    p.leftYear = 0; p.leftMonth = 0; p.leftDay = 0;
+    await p.submitProposal();
+    expect(p.error).toBe('');
+    expect(submit).toHaveBeenCalled();
+    const proposed = submit.calls.mostRecent().args[0].proposed_data;
+    expect(proposed).toEqual(jasmine.objectContaining({ left_at: null, status: 'graduated', joined_at: '2024-01-01' }));
+    // Fields that were already empty stay out of the payload.
+    expect('name_at_time' in proposed).toBeFalse();
+  });
+
+  it('sends status and the cleared left_at together when reactivating', async () => {
+    const { p, submit } = await editPanel();
+    p.formData['status'] = 'active';
+    p.leftYear = 0; p.leftMonth = 0; p.leftDay = 0;
+    await p.submitProposal();
+    expect(submit.calls.mostRecent().args[0].proposed_data).toEqual(jasmine.objectContaining({ status: 'active', left_at: null }));
+  });
+
+  it('does not clear left_at for a partial date (year only)', async () => {
+    const { p, submit } = await editPanel();
+    p.leftYear = 2025; p.leftMonth = 0; p.leftDay = 0;
+    await p.submitProposal();
+    expect(submit).not.toHaveBeenCalled();
+    expect(p.error).toContain('尚未修改');
+  });
+
+  it('still omits empty fields on INSERT', async () => {
+    const { p, submit } = await editPanel();
+    p.operation = 'INSERT';
+    p.leftYear = 0; p.leftMonth = 0; p.leftDay = 0;
+    p.formData['notes'] = '';
+    await p.submitProposal();
+    const proposed = submit.calls.mostRecent().args[0].proposed_data;
+    expect('left_at' in proposed).toBeFalse();
+    expect('notes' in proposed).toBeFalse();
+  });
+});

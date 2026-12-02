@@ -11,6 +11,9 @@ import { PROPOSAL_ALLOWED_FIELDS, FIELD_LABELS } from '../../core/proposal-field
 import { Company } from '../../models';
 import { PhotoUploadComponent } from '../photo-upload/photo-upload.component';
 
+/** Nullable history columns an UPDATE proposal may clear. */
+const CLEARABLE_HISTORY_FIELDS = new Set(['left_at', 'name_at_time', 'role', 'notes', 'external_country']);
+
 @Component({
   selector: 'app-proposal-panel',
   standalone: true,
@@ -1214,6 +1217,18 @@ export class ProposalPanelComponent implements OnInit, AfterViewInit {
       const val = this.formData[field];
       if (val !== '' && val != null) {
         proposed[field] = val;
+      }
+    }
+
+    // UPDATE: a nullable history field the user emptied must be sent as null,
+    // otherwise approval keeps the old value (e.g. a stale left_at that the
+    // auto-graduate cron then acts on).
+    if (this.operation === 'UPDATE' && this.tableName === 'history') {
+      for (const field of this.allowedFields) {
+        if (!CLEARABLE_HISTORY_FIELDS.has(field) || this.isRequired(field) || field in proposed) continue;
+        // buildYMD also yields '' for a partial date; only a fully reset year means "cleared".
+        if (field === 'left_at' && this.leftYear) continue;
+        if (this.original(field) !== '') proposed[field] = null;
       }
     }
 
