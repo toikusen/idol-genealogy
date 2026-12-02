@@ -476,7 +476,7 @@
 
         <!-- Content -->
         @if (historyView === 'timeline') {
-          <app-member-timeline [histories]="histories" (reportHistory)="historyToDelete = $event" (addHistory)="showOverseasPanel = true"></app-member-timeline>
+          <app-member-timeline [histories]="histories" (reportHistory)="historyToDelete = $event" (editHistory)="historyToEdit = $event" (addHistory)="showOverseasPanel = true"></app-member-timeline>
         } @else {
           <app-member-career-graph [histories]="histories" [fallbackName]="member.name_roman || member.name" [currentMemberId]="member.id" />
         }
@@ -844,6 +844,20 @@
     [recordId]="historyToDelete.id"
     [originalData]="historyToDelete"
     (closed)="historyToDelete = null"
+  />
+}
+
+@if (historyToEdit && member) {
+  <app-proposal-panel
+    tableName="history"
+    operation="UPDATE"
+    [recordId]="historyToEdit.id"
+    [originalData]="historyToEdit"
+    [groupMembers]="[{ id: member.id, name: member.name }]"
+    [groups]="historyToEdit.group_id ? [{ id: historyToEdit.group_id, name: historyToEdit.group?.name ?? '' }] : []"
+    [forceExternal]="!historyToEdit.group_id"
+    [requiredFields]="['member_id', 'group_id', 'status', 'joined_at']"
+    (closed)="historyToEdit = null"
   />
 }
 

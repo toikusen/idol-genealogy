@@ -32,4 +32,23 @@ describe('MemberTimelineComponent add-history card', () => {
     }]);
     expect(fixture.nativeElement.querySelector('[data-testid="add-history"]')).toBeNull();
   });
+
+  it('emits edit and delete-report separately for a history row', () => {
+    const history = {
+      id: 'h1', member_id: 'm1', group_id: 'g1', status: 'active',
+      joined_at: '2024-01-01', left_at: null, group: { id: 'g1', name: 'G', color: '#ff88aa' },
+    };
+    const fixture = render([history]);
+    const edited = jasmine.createSpy('editHistory');
+    const reported = jasmine.createSpy('reportHistory');
+    fixture.componentInstance.editHistory.subscribe(edited);
+    fixture.componentInstance.reportHistory.subscribe(reported);
+
+    fixture.nativeElement.querySelector('[data-testid="edit-history"]').click();
+    expect(edited).toHaveBeenCalledWith(history);
+    expect(reported).not.toHaveBeenCalled();
+
+    fixture.nativeElement.querySelector('[data-testid="report-history"]').click();
+    expect(reported).toHaveBeenCalledWith(history);
+  });
 });

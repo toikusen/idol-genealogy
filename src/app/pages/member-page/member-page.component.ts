@@ -59,6 +59,7 @@ export class MemberPageComponent implements OnInit {
   showDeletePanel = false;
   showOverseasPanel = false;
   historyToDelete: History | null = null;
+  historyToEdit: History | null = null;
   allGroupsList: { id: string; name: string }[] = [];
   lastProposal: Proposal | null = null;
   showEditHistory = false;

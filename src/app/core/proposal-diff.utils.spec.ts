@@ -174,3 +174,24 @@ describe('getDiffFields - INSERT', () => {
     expect(fields.every(f => f.key !== 'nickname')).toBeTrue();
   });
 });
+
+describe('getDiffFields for a member-page history edit', () => {
+  it('shows only the corrected fields, ignoring joined relations in original_data', () => {
+    // The member page snapshots the whole timeline row (with its joined group)
+    // and the panel submits every non-empty allowed field.
+    const original = {
+      id: 'h1', member_id: 'm1', group_id: 'g1', status: 'active',
+      joined_at: '2024-01-01', left_at: null, name_at_time: null,
+      group: { id: 'g1', name: 'G' },
+    };
+    const p: Proposal = {
+      ...baseProposal, table_name: 'history', record_id: 'h1', operation: 'UPDATE',
+      original_data: original,
+      proposed_data: { member_id: 'm1', group_id: 'g1', status: 'graduated', joined_at: '2024-01-01', left_at: '2025-03-31' },
+    };
+    expect(getDiffFields(p).map(f => [f.key, f.oldValue, f.newValue])).toEqual([
+      ['status', 'active', 'graduated'],
+      ['left_at', '—', '2025-03-31'],
+    ]);
+  });
+});

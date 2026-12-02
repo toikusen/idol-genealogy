@@ -144,6 +144,9 @@ import { PhotoUploadComponent } from '../photo-upload/photo-upload.component';
           @if (error) {
             <p class="text-sm text-red-500 bg-red-50 rounded px-3 py-2">{{ error }}</p>
           }
+          @if (tableName === 'history') {
+            <p data-testid="delete-edit-hint" class="text-xs text-gray-500 bg-gray-50 rounded px-3 py-2">若要修正日期、狀態等資料，請改用 ✏️ 修改</p>
+          }
           <!-- Summary of record being reported -->
           <div class="rounded-lg border border-red-100 bg-red-50 p-3 text-sm text-gray-700 space-y-1">
             <p class="text-xs font-medium text-red-500 mb-2">回報以下{{ tableLabel }}資料有問題：</p>

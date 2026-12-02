@@ -149,15 +149,27 @@ interface TimelineSegment {
                   @if (!seg.history.left_at) { <span class="text-idol-pink">〜</span> }
                   @else { 〜 {{ seg.history.left_at.slice(0,10).replaceAll('-','.') }} }
                 </p>
-                <button
-                  type="button"
-                  (click)="reportHistory.emit(seg.history)"
-                  title="回報此記錄有問題"
-                  class="text-gray-300 hover:text-red-400 transition-colors"
-                  style="font-size:0.65rem;line-height:1;padding:2px 4px;border-radius:4px;border:1px solid currentColor;">
-                  ⚑ 回報
-                </button>
               </div>
+            </div>
+            <div class="flex flex-wrap items-center justify-end gap-1.5 mt-2">
+              <button
+                type="button"
+                data-testid="edit-history"
+                (click)="editHistory.emit(seg.history)"
+                title="提案修正此記錄（日期、狀態、名稱等）"
+                class="text-gray-400 hover:text-pink-500 transition-colors"
+                style="font-size:0.7rem;line-height:1;padding:4px 6px;border-radius:4px;border:1px solid currentColor;">
+                ✏️ 修改
+              </button>
+              <button
+                type="button"
+                data-testid="report-history"
+                (click)="reportHistory.emit(seg.history)"
+                title="回報此記錄重複或錯誤，申請刪除"
+                class="text-gray-300 hover:text-red-400 transition-colors"
+                style="font-size:0.7rem;line-height:1;padding:4px 6px;border-radius:4px;border:1px solid currentColor;">
+                ⚑ 回報重複／錯誤（刪除）
+              </button>
             </div>
           </div>
         </div>
@@ -179,6 +191,7 @@ interface TimelineSegment {
 export class MemberTimelineComponent implements OnChanges {
   @Input() histories: History[] = [];
   @Output() reportHistory = new EventEmitter<History>();
+  @Output() editHistory = new EventEmitter<History>();
   @Output() addHistory = new EventEmitter<void>();
   segments: TimelineSegment[] = [];
 
