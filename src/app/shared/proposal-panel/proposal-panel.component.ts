@@ -12,7 +12,9 @@ import { Company } from '../../models';
 import { PhotoUploadComponent } from '../photo-upload/photo-upload.component';
 
 /** Nullable history columns an UPDATE proposal may clear. */
-const CLEARABLE_HISTORY_FIELDS = new Set(['left_at', 'name_at_time', 'role', 'notes', 'external_country']);
+const PARTIAL_DATE_ERROR = '請選到日（不確定請選 1 日並在備註說明）';
+type DatePrefix = 'founded' | 'disbanded' | 'joined' | 'left';
+const CLEARABLE_HISTORY_FIELDS =new Set(['left_at', 'name_at_time', 'role', 'notes', 'external_country']);
 
 @Component({
   selector: 'app-proposal-panel',
@@ -285,7 +287,7 @@ const CLEARABLE_HISTORY_FIELDS = new Set(['left_at', 'name_at_time', 'role', 'no
               <!-- Founded date dropdowns (groups + companies: YYYY-MM-DD) -->
               } @else if ((tableName === 'groups' || tableName === 'companies') && field === 'founded_at') {
                 <div class="flex items-center gap-2">
-                  <select [(ngModel)]="foundedYear" name="foundedYear"
+                  <select [ngModel]="foundedYear" (ngModelChange)="setYear('founded', $event)" name="foundedYear"
                     class="flex-1 border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-pink-300">
                     <option [value]="0">— 年 —</option>
                     @for (y of years; track y) {
@@ -317,7 +319,7 @@ const CLEARABLE_HISTORY_FIELDS = new Set(['left_at', 'name_at_time', 'role', 'no
               <!-- Disbanded date dropdowns (groups: YYYY-MM-DD) -->
               } @else if (tableName === 'groups' && field === 'disbanded_at') {
                 <div class="flex items-center gap-2">
-                  <select [(ngModel)]="disbandedYear" name="disbandedYear"
+                  <select [ngModel]="disbandedYear" (ngModelChange)="setYear('disbanded', $event)" name="disbandedYear"
                     class="flex-1 border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-pink-300">
                     <option [value]="0">— 年 —</option>
                     @for (y of years; track y) {
@@ -513,7 +515,7 @@ const CLEARABLE_HISTORY_FIELDS = new Set(['left_at', 'name_at_time', 'role', 'no
               <!-- Joined date dropdowns (history: YYYY-MM-DD) -->
               } @else if (tableName === 'history' && field === 'joined_at') {
                 <div class="flex items-center gap-2">
-                  <select [(ngModel)]="joinedYear" name="joinedYear"
+                  <select [ngModel]="joinedYear" (ngModelChange)="setYear('joined', $event)" name="joinedYear"
                     class="flex-1 border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-pink-300">
                     <option [value]="0">— 年 —</option>
                     @for (y of years; track y) {
@@ -540,12 +542,12 @@ const CLEARABLE_HISTORY_FIELDS = new Set(['left_at', 'name_at_time', 'role', 'no
                 @if (operation === 'UPDATE' && original('joined_at')) {
                   <p class="text-xs text-gray-300 mt-0.5">原始值：{{ original('joined_at') }}</p>
                 }
-                <p class="text-xs text-gray-300 mt-0.5">填初登日（正式出道當天），非消息公布日；不確定日期可只選年月</p>
+                <p class="text-xs text-gray-300 mt-0.5">填初登日（正式出道當天），非消息公布日；不確定日期請選 1 日，並在備註說明</p>
 
               <!-- Left date dropdowns (history: YYYY-MM-DD) -->
               } @else if (tableName === 'history' && field === 'left_at') {
                 <div class="flex items-center gap-2">
-                  <select [(ngModel)]="leftYear" name="leftYear"
+                  <select [ngModel]="leftYear" (ngModelChange)="setYear('left', $event)" name="leftYear"
                     class="flex-1 border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-pink-300">
                     <option [value]="0">— 年 —</option>
                     @for (y of years; track y) {
@@ -717,7 +719,7 @@ const CLEARABLE_HISTORY_FIELDS = new Set(['left_at', 'name_at_time', 'role', 'no
                   <div>
                     <label class="block text-xs font-medium text-gray-600 mb-1">加入日期 *</label>
                     <div class="flex items-center gap-2">
-                      <select [(ngModel)]="joinedYear" name="attachJoinedYear" class="flex-1 border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-pink-300 disabled:opacity-50">
+                      <select [ngModel]="joinedYear" (ngModelChange)="setYear('joined', $event)" name="attachJoinedYear" class="flex-1 border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-pink-300 disabled:opacity-50">
                         <option [value]="0">— 年 —</option>
                         @for (y of years; track y) { <option [value]="y">{{ y }}</option> }
                       </select>
@@ -737,7 +739,7 @@ const CLEARABLE_HISTORY_FIELDS = new Set(['left_at', 'name_at_time', 'role', 'no
                   <div>
                     <label class="block text-xs font-medium text-gray-600 mb-1">離開日期（選填）</label>
                     <div class="flex items-center gap-2">
-                      <select [(ngModel)]="leftYear" name="attachLeftYear" class="flex-1 border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-pink-300 disabled:opacity-50">
+                      <select [ngModel]="leftYear" (ngModelChange)="setYear('left', $event)" name="attachLeftYear" class="flex-1 border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-pink-300 disabled:opacity-50">
                         <option [value]="0">— 年 —</option>
                         @for (y of years; track y) { <option [value]="y">{{ y }}</option> }
                       </select>
@@ -750,6 +752,9 @@ const CLEARABLE_HISTORY_FIELDS = new Set(['left_at', 'name_at_time', 'role', 'no
                         @for (d of daysForMonth(leftMonth); track d) { <option [value]="d">{{ d }} 日</option> }
                       </select>
                     </div>
+                    @if (fieldErrors['attach.left_at']) {
+                      <p class="text-xs text-red-500 mt-1">{{ fieldErrors['attach.left_at'] }}</p>
+                    }
                   </div>
                 </div>
               }
@@ -1145,7 +1150,35 @@ export class ProposalPanelComponent implements OnInit, AfterViewInit {
     }
   }
 
+  /** Year select handler: clearing the year also clears month/day so stale values don't linger. */
+  setYear(prefix: DatePrefix, value: number | string) {
+    const year = Number(value) || 0;
+    const self = this as any;
+    self[prefix + 'Year'] = year;
+    if (year) return;
+    self[prefix + 'Month'] = 0;
+    self[prefix + 'Day'] = 0;
+  }
+
+  /** Date fields where some but not all of year/month/day are chosen (the DB column is a full `date`). */
+  partialDateFields(): string[] {
+    const groups: Record<string, [string, DatePrefix][]> = {
+      groups: [['founded_at', 'founded'], ['disbanded_at', 'disbanded']],
+      companies: [['founded_at', 'founded']],
+      history: [['joined_at', 'joined'], ['left_at', 'left']],
+      members: [['attach.joined_at', 'joined'], ['attach.left_at', 'left']],
+    };
+    const self = this as any;
+    return (groups[this.tableName] ?? [])
+      .filter(([, p]) => {
+        const set = [self[p + 'Year'], self[p + 'Month'], self[p + 'Day']].filter(v => Number(v)).length;
+        return set > 0 && set < 3;
+      })
+      .map(([field]) => field);
+  }
+
   private buildYMD(year: number, month: number, day: number): string {
+    year = Number(year); month = Number(month); day = Number(day);
     if (!year || !month || !day) return '';
     return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
   }
@@ -1196,6 +1229,15 @@ export class ProposalPanelComponent implements OnInit, AfterViewInit {
         : '';
     }
 
+    // A partial date would otherwise collapse to '' (dropped or "required"); block it instead.
+    const partialDates = this.partialDateFields();
+    if (partialDates.length > 0) {
+      for (const f of partialDates) this.fieldErrors[f] = PARTIAL_DATE_ERROR;
+      if (partialDates[0].startsWith('attach.')) this.showAttachHistory = true;
+      this.scrollToField(partialDates[0].startsWith('attach.') ? 'attachHistory' : partialDates[0]);
+      return;
+    }
+
     // Combine founded/disbanded selectors → YYYY-MM-DD
     if (this.tableName === 'groups') {
       this.formData['founded_at'] = this.buildYMD(this.foundedYear, this.foundedMonth, this.foundedDay);
@@ -1226,8 +1268,7 @@ export class ProposalPanelComponent implements OnInit, AfterViewInit {
     if (this.operation === 'UPDATE' && this.tableName === 'history') {
       for (const field of this.allowedFields) {
         if (!CLEARABLE_HISTORY_FIELDS.has(field) || this.isRequired(field) || field in proposed) continue;
-        // buildYMD also yields '' for a partial date; only a fully reset year means "cleared".
-        if (field === 'left_at' && this.leftYear) continue;
+        // Partial dates were rejected above, so an absent left_at here means all three were emptied.
         if (this.original(field) !== '') proposed[field] = null;
       }
     }

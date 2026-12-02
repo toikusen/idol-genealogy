@@ -1,5 +1,7 @@
 import { ProposalPanelComponent } from './proposal-panel.component';
 
+const PARTIAL = '請選到日（不確定請選 1 日並在備註說明）';
+
 /** Neither `allowedFields` nor `isLocked` touches an injected service. */
 function panel(): ProposalPanelComponent {
   const none = null as any;
@@ -135,12 +137,35 @@ describe('ProposalPanelComponent clearing a history field on UPDATE', () => {
     expect(submit.calls.mostRecent().args[0].proposed_data).toEqual(jasmine.objectContaining({ status: 'active', left_at: null }));
   });
 
-  it('does not clear left_at for a partial date (year only)', async () => {
+  it('blocks a partial left_at (year only) with a field error instead of dropping it', async () => {
     const { p, submit } = await editPanel();
     p.leftYear = 2025; p.leftMonth = 0; p.leftDay = 0;
     await p.submitProposal();
     expect(submit).not.toHaveBeenCalled();
-    expect(p.error).toContain('尚未修改');
+    expect(p.fieldErrors['left_at']).toBe(PARTIAL);
+  });
+
+  it('blocks a year+month joined_at with a field error, not "required"', async () => {
+    const { p, submit } = await editPanel();
+    p.joinedYear = 2024; p.joinedMonth = 3; p.joinedDay = 0;
+    await p.submitProposal();
+    expect(submit).not.toHaveBeenCalled();
+    expect(p.fieldErrors['joined_at']).toBe(PARTIAL);
+  });
+
+  it('treats select string values ("0") as empty', async () => {
+    const { p, submit } = await editPanel();
+    (p as any).leftYear = '0'; (p as any).leftMonth = '0'; (p as any).leftDay = '0';
+    await p.submitProposal();
+    expect(submit.calls.mostRecent().args[0].proposed_data).toEqual(jasmine.objectContaining({ left_at: null }));
+  });
+
+  it('submits a full date change', async () => {
+    const { p, submit } = await editPanel();
+    p.leftYear = 2025; p.leftMonth = 4; p.leftDay = 1;
+    await p.submitProposal();
+    expect(p.fieldErrors).toEqual({});
+    expect(submit.calls.mostRecent().args[0].proposed_data).toEqual(jasmine.objectContaining({ left_at: '2025-04-01' }));
   });
 
   it('still omits empty fields on INSERT', async () => {
@@ -152,5 +177,37 @@ describe('ProposalPanelComponent clearing a history field on UPDATE', () => {
     const proposed = submit.calls.mostRecent().args[0].proposed_data;
     expect('left_at' in proposed).toBeFalse();
     expect('notes' in proposed).toBeFalse();
+  });
+});
+
+describe('ProposalPanelComponent date selectors', () => {
+  it('clears month and day when the year is reset to empty', () => {
+    const p = panel();
+    p.leftYear = 2025; p.leftMonth = 3; p.leftDay = 31;
+    p.setYear('left', '0');
+    expect([p.leftYear, p.leftMonth, p.leftDay]).toEqual([0, 0, 0]);
+  });
+
+  it('keeps month and day when a different year is picked', () => {
+    const p = panel();
+    p.joinedYear = 2024; p.joinedMonth = 3; p.joinedDay = 5;
+    p.setYear('joined', '2023');
+    expect([p.joinedYear, p.joinedMonth, p.joinedDay]).toEqual([2023, 3, 5]);
+  });
+
+  it('flags partial founded_at / disbanded_at on groups and ignores empty or full ones', () => {
+    const p = panel();
+    p.tableName = 'groups';
+    p.foundedYear = 2020; p.foundedMonth = 1; p.foundedDay = 1;
+    expect(p.partialDateFields()).toEqual([]);
+    p.disbandedYear = 2024;
+    expect(p.partialDateFields()).toEqual(['disbanded_at']);
+  });
+
+  it('flags a partial attached-history date on a new member', () => {
+    const p = panel();
+    p.tableName = 'members';
+    p.joinedYear = 2024; p.joinedMonth = 3;
+    expect(p.partialDateFields()).toEqual(['attach.joined_at']);
   });
 });
