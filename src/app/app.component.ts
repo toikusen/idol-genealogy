@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject, Injector, PLATFORM_ID, signal } from '@angular/core';
+import { afterNextRender, Component, DestroyRef, inject, Injector, PLATFORM_ID, signal } from '@angular/core';
 import { RouterOutlet, RouterLink, Router, NavigationEnd, NavigationStart, NavigationCancel, NavigationError } from '@angular/router';
 import { AsyncPipe, DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { BehaviorSubject, fromEvent, map, distinctUntilChanged } from 'rxjs';
@@ -63,7 +63,10 @@ export class AppComponent {
           const url = (e as NavigationEnd).urlAfterRedirects;
           analytics.trackPageView(url);
           this.doc.body.classList.toggle('google-anno-skip', !AD_INTENT_ROUTES.test(url));
-          if (!this.navigationComplete()) this.navigationComplete.set(true);
+          if (!this.navigationComplete()) {
+            this.navigationComplete.set(true);
+            if (this.isBrowser) afterNextRender(() => this.injectAdSenseLoader(), { injector: this.injector });
+          }
         }
         this.isNavigating.set(false);
       }
@@ -124,6 +127,21 @@ export class AppComponent {
     // Wait for first NavigationEnd so the page content is already in the DOM
     // before the ad slot renders — prevents CLS on initial load.
     return this.isBrowser && this.navigationComplete() && !this.isAdminRoute && !this.router.url.startsWith('/login');
+  }
+
+  // AdSense Auto ads inserts nodes into the prerendered DOM. If that lands
+  // before the route component hydrates, Angular's sibling walk claims the
+  // wrong nodes and the page dies with a null deref — so the loader must not
+  // be in index.html. ApplicationRef.whenStable() is no use as the trigger:
+  // in the prod build it had not resolved after 9s, so ads never loaded.
+  private injectAdSenseLoader(): void {
+    if (this.doc.querySelector('script[data-adsbygoogle-loader]')) return;
+    const s = this.doc.createElement('script');
+    s.async = true;
+    s.crossOrigin = 'anonymous';
+    s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8862517332076590';
+    s.setAttribute('data-adsbygoogle-loader', '');
+    this.doc.head.appendChild(s);
   }
 
   signOut() {
