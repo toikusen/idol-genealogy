@@ -14,7 +14,7 @@ import { PhotoUploadComponent } from '../photo-upload/photo-upload.component';
 /** Nullable history columns an UPDATE proposal may clear. */
 const PARTIAL_DATE_ERROR = '請選到日（不確定請選 1 日並在備註說明）';
 type DatePrefix = 'founded' | 'disbanded' | 'joined' | 'left';
-const CLEARABLE_HISTORY_FIELDS =new Set(['left_at', 'name_at_time', 'role', 'notes', 'external_country']);
+const CLEARABLE_HISTORY_FIELDS = new Set(['left_at', 'name_at_time', 'role', 'notes', 'external_country']);
 
 @Component({
   selector: 'app-proposal-panel',
@@ -270,7 +270,7 @@ const CLEARABLE_HISTORY_FIELDS =new Set(['left_at', 'name_at_time', 'role', 'not
                   <select
                     [(ngModel)]="birthdateDay"
                     name="birthdateDay"
-                    [disabled]="!birthdateMonth"
+                    [disabled]="!+birthdateMonth"
                     class="flex-1 border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-pink-300 disabled:opacity-50"
                   >
                     <option [value]="0">— 日 —</option>
@@ -303,10 +303,10 @@ const CLEARABLE_HISTORY_FIELDS =new Set(['left_at', 'name_at_time', 'role', 'not
                     }
                   </select>
                   <select [(ngModel)]="foundedDay" name="foundedDay"
-                    [disabled]="!foundedMonth"
+                    [disabled]="!+foundedMonth"
                     class="flex-1 border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-pink-300 disabled:opacity-50">
                     <option [value]="0">— 日 —</option>
-                    @for (d of daysForMonth(foundedMonth); track d) {
+                    @for (d of daysForMonth(foundedMonth, foundedYear); track d) {
                       <option [value]="d">{{ d }} 日</option>
                     }
                   </select>
@@ -335,10 +335,10 @@ const CLEARABLE_HISTORY_FIELDS =new Set(['left_at', 'name_at_time', 'role', 'not
                     }
                   </select>
                   <select [(ngModel)]="disbandedDay" name="disbandedDay"
-                    [disabled]="!disbandedMonth"
+                    [disabled]="!+disbandedMonth"
                     class="flex-1 border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-pink-300 disabled:opacity-50">
                     <option [value]="0">— 日 —</option>
-                    @for (d of daysForMonth(disbandedMonth); track d) {
+                    @for (d of daysForMonth(disbandedMonth, disbandedYear); track d) {
                       <option [value]="d">{{ d }} 日</option>
                     }
                   </select>
@@ -531,10 +531,10 @@ const CLEARABLE_HISTORY_FIELDS =new Set(['left_at', 'name_at_time', 'role', 'not
                     }
                   </select>
                   <select [(ngModel)]="joinedDay" name="joinedDay"
-                    [disabled]="!joinedMonth"
+                    [disabled]="!+joinedMonth"
                     class="flex-1 border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-pink-300 disabled:opacity-50">
                     <option [value]="0">— 日 —</option>
-                    @for (d of daysForMonth(joinedMonth); track d) {
+                    @for (d of daysForMonth(joinedMonth, joinedYear); track d) {
                       <option [value]="d">{{ d }} 日</option>
                     }
                   </select>
@@ -563,10 +563,10 @@ const CLEARABLE_HISTORY_FIELDS =new Set(['left_at', 'name_at_time', 'role', 'not
                     }
                   </select>
                   <select [(ngModel)]="leftDay" name="leftDay"
-                    [disabled]="!leftMonth"
+                    [disabled]="!+leftMonth"
                     class="flex-1 border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-pink-300 disabled:opacity-50">
                     <option [value]="0">— 日 —</option>
-                    @for (d of daysForMonth(leftMonth); track d) {
+                    @for (d of daysForMonth(leftMonth, leftYear); track d) {
                       <option [value]="d">{{ d }} 日</option>
                     }
                   </select>
@@ -727,9 +727,9 @@ const CLEARABLE_HISTORY_FIELDS =new Set(['left_at', 'name_at_time', 'role', 'not
                         <option [value]="0">— 月 —</option>
                         @for (m of months; track m) { <option [value]="m">{{ m }} 月</option> }
                       </select>
-                      <select [(ngModel)]="joinedDay" name="attachJoinedDay" [disabled]="!joinedMonth" class="flex-1 border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-pink-300 disabled:opacity-50">
+                      <select [(ngModel)]="joinedDay" name="attachJoinedDay" [disabled]="!+joinedMonth" class="flex-1 border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-pink-300 disabled:opacity-50">
                         <option [value]="0">— 日 —</option>
-                        @for (d of daysForMonth(joinedMonth); track d) { <option [value]="d">{{ d }} 日</option> }
+                        @for (d of daysForMonth(joinedMonth, joinedYear); track d) { <option [value]="d">{{ d }} 日</option> }
                       </select>
                     </div>
                     @if (fieldErrors['attach.joined_at']) {
@@ -747,9 +747,9 @@ const CLEARABLE_HISTORY_FIELDS =new Set(['left_at', 'name_at_time', 'role', 'not
                         <option [value]="0">— 月 —</option>
                         @for (m of months; track m) { <option [value]="m">{{ m }} 月</option> }
                       </select>
-                      <select [(ngModel)]="leftDay" name="attachLeftDay" [disabled]="!leftMonth" class="flex-1 border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-pink-300 disabled:opacity-50">
+                      <select [(ngModel)]="leftDay" name="attachLeftDay" [disabled]="!+leftMonth" class="flex-1 border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-pink-300 disabled:opacity-50">
                         <option [value]="0">— 日 —</option>
-                        @for (d of daysForMonth(leftMonth); track d) { <option [value]="d">{{ d }} 日</option> }
+                        @for (d of daysForMonth(leftMonth, leftYear); track d) { <option [value]="d">{{ d }} 日</option> }
                       </select>
                     </div>
                     @if (fieldErrors['attach.left_at']) {
@@ -957,8 +957,11 @@ export class ProposalPanelComponent implements OnInit, AfterViewInit {
     { value: 'withdrawn', label: '脫退' },
   ];
 
-  daysForMonth(month: number): number[] {
-    const max = month === 2 ? 29 : [4, 6, 9, 11].includes(month) ? 30 : 31;
+  /** Selects yield strings ('2'), so coerce. Without a year (birthdate MM-DD), Feb allows 29. */
+  daysForMonth(month: number | string, year?: number | string): number[] {
+    const m = Number(month), y = Number(year);
+    const max = m === 2 ? (y && new Date(y, 2, 0).getDate() === 28 ? 28 : 29)
+      : [4, 6, 9, 11].includes(m) ? 30 : 31;
     return Array.from({ length: max }, (_, i) => i + 1);
   }
 
@@ -1171,7 +1174,10 @@ export class ProposalPanelComponent implements OnInit, AfterViewInit {
     const self = this as any;
     return (groups[this.tableName] ?? [])
       .filter(([, p]) => {
-        const set = [self[p + 'Year'], self[p + 'Month'], self[p + 'Day']].filter(v => Number(v)).length;
+        const [y, m, d] = [self[p + 'Year'], self[p + 'Month'], self[p + 'Day']].map(Number);
+        // A day past the month's end (31 → switch to April) shows as blank in the select; treat it as unchosen.
+        const day = d && m && d > this.daysForMonth(m, y).length ? 0 : d;
+        const set = [y, m, day].filter(Boolean).length;
         return set > 0 && set < 3;
       })
       .map(([field]) => field);

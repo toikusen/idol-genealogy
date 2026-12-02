@@ -211,3 +211,24 @@ describe('ProposalPanelComponent date selectors', () => {
     expect(p.partialDateFields()).toEqual(['attach.joined_at']);
   });
 });
+
+describe('ProposalPanelComponent daysForMonth', () => {
+  it('coerces string months from the select', () => {
+    const p = panel();
+    expect(p.daysForMonth('2', '2020').length).toBe(29);
+    expect(p.daysForMonth('2', '2021').length).toBe(28);
+    expect(p.daysForMonth('4', '2021').length).toBe(30);
+    expect(p.daysForMonth('2').length).toBe(29);
+  });
+
+  it('flags a day past the end of a newly chosen month', () => {
+    const p = panel();
+    p.tableName = 'history';
+    (p as any).leftYear = '2021'; (p as any).leftMonth = '4'; (p as any).leftDay = '31';
+    expect(p.partialDateFields()).toEqual(['left_at']);
+    (p as any).joinedYear = '2021'; (p as any).joinedMonth = '2'; (p as any).joinedDay = '29';
+    expect(p.partialDateFields()).toEqual(['joined_at', 'left_at']);
+    (p as any).joinedYear = '2020';
+    expect(p.partialDateFields()).toEqual(['left_at']);
+  });
+});
