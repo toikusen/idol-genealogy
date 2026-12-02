@@ -1,4 +1,4 @@
-import { Injectable, PLATFORM_ID, inject } from '@angular/core';
+import { Injectable, NgZone, PLATFORM_ID, inject } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 
 type AnalyticsWindow = Window & {
@@ -10,6 +10,9 @@ export type AnalyticsParams = Record<string, string | number | boolean | null | 
 @Injectable({ providedIn: 'root' })
 export class AnalyticsService {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+  // gtag.js schedules its own timers in the caller's zone; keep them out of
+  // Angular's so they don't delay ApplicationRef.whenStable().
+  private readonly zone = inject(NgZone);
 
   trackPageView(url: string): void {
     if (!this.isBrowser) return;
@@ -19,13 +22,13 @@ export class AnalyticsService {
     if (!gtag) return;
     // page_location, not page_path: GA4 derives the path from the location, and a
     // page_path that already carries a query string gets the query appended twice.
-    gtag('event', 'page_view', { page_location: window.location.origin + url });
+    this.zone.runOutsideAngular(() => gtag('event', 'page_view', { page_location: window.location.origin + url }));
   }
 
   trackEvent(eventName: string, params?: AnalyticsParams): void {
     if (!this.isBrowser) return;
     const gtag = (window as AnalyticsWindow).gtag;
     if (!gtag) return;
-    gtag('event', eventName, params ?? {});
+    this.zone.runOutsideAngular(() => gtag('event', eventName, params ?? {}));
   }
 }

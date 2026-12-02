@@ -1,4 +1,5 @@
-import { ApplicationConfig, ErrorHandler, isDevMode } from '@angular/core';
+import { ApplicationConfig, ErrorHandler, inject, Injectable, isDevMode, NgZone } from '@angular/core';
+import { BrowserPlatformLocation, PlatformLocation } from '@angular/common';
 import { provideRouter, withInMemoryScrolling } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { routes } from './app.routes';
@@ -19,6 +20,25 @@ class ChunkErrorHandler implements ErrorHandler {
   }
 }
 
+/**
+ * gtag.js wraps history.pushState/replaceState and schedules its timers in
+ * whatever zone the router called them from. Inside the Angular zone those
+ * timers hold ApplicationRef.whenStable() back for seconds after every
+ * navigation, so the history calls are made outside it.
+ */
+@Injectable()
+export class OutsideZonePlatformLocation extends BrowserPlatformLocation {
+  private readonly zone = inject(NgZone);
+
+  override pushState(state: unknown, title: string, url: string): void {
+    this.zone.runOutsideAngular(() => super.pushState(state, title, url));
+  }
+
+  override replaceState(state: unknown, title: string, url: string): void {
+    this.zone.runOutsideAngular(() => super.replaceState(state, title, url));
+  }
+}
+
 export const appConfig: ApplicationConfig = {
   providers: [
     { provide: ErrorHandler, useClass: ChunkErrorHandler },
@@ -26,7 +46,8 @@ export const appConfig: ApplicationConfig = {
     provideHttpClient(),
     provideClientHydration(),
     ...(isBrowser
-      ? [provideServiceWorker('ngsw-worker.js', { enabled: !isDevMode(), registrationStrategy: 'registerImmediately' })]
+      ? [{ provide: PlatformLocation, useClass: OutsideZonePlatformLocation },
+         provideServiceWorker('ngsw-worker.js', { enabled: !isDevMode(), registrationStrategy: 'registerImmediately' })]
       : []),
   ]
 };

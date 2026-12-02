@@ -1,3 +1,4 @@
+import { NgZone } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { AnalyticsService } from './analytics.service';
 
@@ -25,6 +26,18 @@ describe('AnalyticsService', () => {
     expect(gtagSpy).toHaveBeenCalledWith('event', 'page_view', {
       page_location: window.location.origin + '/member/123'
     });
+  });
+
+  it('calls gtag outside the Angular zone so its timers cannot block stability', () => {
+    const inZone: boolean[] = [];
+    gtagSpy.and.callFake(() => inZone.push(NgZone.isInAngularZone()));
+
+    TestBed.inject(NgZone).run(() => {
+      service.trackPageView('/member/123');
+      service.trackEvent('view_member');
+    });
+
+    expect(inZone).toEqual([false, false]);
   });
 
   it('trackPageView() should skip admin pages', () => {

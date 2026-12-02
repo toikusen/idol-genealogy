@@ -1,4 +1,4 @@
-import { afterNextRender, Component, DestroyRef, inject, Injector, PLATFORM_ID, signal } from '@angular/core';
+import { ApplicationRef, Component, DestroyRef, inject, Injector, NgZone, PLATFORM_ID, signal } from '@angular/core';
 import { RouterOutlet, RouterLink, Router, NavigationEnd, NavigationStart, NavigationCancel, NavigationError } from '@angular/router';
 import { AsyncPipe, DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { BehaviorSubject, fromEvent, map, distinctUntilChanged } from 'rxjs';
@@ -18,6 +18,9 @@ import { SwUpdate, VersionReadyEvent } from '@angular/service-worker';
 // Everywhere else keeps the google-anno-skip class that index.html ships with,
 // so chips can't inject buttons into card grids, tables or data headings.
 export const AD_INTENT_ROUTES = /^\/(guide|learn\/[^/?#]+)(?:[?#]|$)/;
+
+// Ads must still load if something keeps the app from ever becoming stable.
+export const ADSENSE_FALLBACK_MS = 5000;
 
 @Component({
   selector: 'app-root',
@@ -42,9 +45,12 @@ export class AppComponent {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly zone = inject(NgZone);
+  private readonly appRef = inject(ApplicationRef);
   private readonly doc = inject(DOCUMENT);
   // loadAuthChrome resolves a dynamic import before touching the injector, so
   // the component can be torn down in between — reading it then throws NG0205.
+  // The AdSense loader waits on stability and must not land after teardown either.
   private destroyed = false;
   private readonly swUpdate = inject(SwUpdate, { optional: true });
   private authChromePromise: Promise<void> | null = null;
@@ -65,12 +71,14 @@ export class AppComponent {
           this.doc.body.classList.toggle('google-anno-skip', !AD_INTENT_ROUTES.test(url));
           if (!this.navigationComplete()) {
             this.navigationComplete.set(true);
-            if (this.isBrowser) afterNextRender(() => this.injectAdSenseLoader(), { injector: this.injector });
+            if (this.isBrowser) this.scheduleAdSenseLoader();
           }
         }
         this.isNavigating.set(false);
       }
     });
+
+    this.destroyRef.onDestroy(() => { this.destroyed = true; });
 
     if (this.isBrowser) {
       fromEvent(window, 'scroll').pipe(
@@ -100,9 +108,12 @@ export class AppComponent {
         ).subscribe(() => this.updateAvailable.set(true));
 
         void swUpdate.checkForUpdate().catch(() => {});
-        const updateCheckId = window.setInterval(() => {
+        // A periodic timer inside the Angular zone is a macrotask that never
+        // completes, so ApplicationRef.whenStable() would never resolve and
+        // hydration would never clean up unclaimed server DOM.
+        const updateCheckId = this.zone.runOutsideAngular(() => window.setInterval(() => {
           void swUpdate.checkForUpdate().catch(() => {});
-        }, 30 * 60 * 1000);
+        }, 30 * 60 * 1000));
         this.destroyRef.onDestroy(() => window.clearInterval(updateCheckId));
       }
 
@@ -132,8 +143,20 @@ export class AppComponent {
   // AdSense Auto ads inserts nodes into the prerendered DOM. If that lands
   // before the route component hydrates, Angular's sibling walk claims the
   // wrong nodes and the page dies with a null deref — so the loader must not
-  // be in index.html. ApplicationRef.whenStable() is no use as the trigger:
-  // in the prod build it had not resolved after 9s, so ads never loaded.
+  // be in index.html. Hydration only finishes (and drops unclaimed server
+  // DOM) once the app is stable, so that is the trigger; the timeout covers
+  // a page that never settles, and runs outside the zone so it is not itself
+  // what keeps the app unstable.
+  private scheduleAdSenseLoader(): void {
+    const load = () => { if (!this.destroyed) this.injectAdSenseLoader(); };
+    const fallbackId = this.zone.runOutsideAngular(() => window.setTimeout(load, ADSENSE_FALLBACK_MS));
+    this.destroyRef.onDestroy(() => window.clearTimeout(fallbackId));
+    void this.appRef.whenStable().then(() => {
+      window.clearTimeout(fallbackId);
+      load();
+    });
+  }
+
   private injectAdSenseLoader(): void {
     if (this.doc.querySelector('script[data-adsbygoogle-loader]')) return;
     const s = this.doc.createElement('script');
@@ -180,7 +203,6 @@ export class AppComponent {
   private loadAuthChrome(): Promise<void> {
     if (!this.isBrowser) return Promise.resolve();
     if (this.authChromePromise) return this.authChromePromise;
-    this.destroyRef.onDestroy(() => { this.destroyed = true; });
 
     this.authChromePromise = Promise.all([
       import('./core/supabase.service'),

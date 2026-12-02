@@ -1,4 +1,4 @@
-import { Injectable, OnDestroy } from '@angular/core';
+import { inject, Injectable, NgZone, OnDestroy } from '@angular/core';
 import { createClient, SupabaseClient, Session } from '@supabase/supabase-js';
 import { BehaviorSubject } from 'rxjs';
 import { environment } from '../../environments/environment';
@@ -13,7 +13,12 @@ const serverRealtimeTransport = class {
 export class SupabaseService implements OnDestroy {
   private readonly isBrowser = typeof window !== 'undefined';
 
-  readonly client: SupabaseClient = createClient(
+  private readonly zone = inject(NgZone);
+
+  // Created outside the Angular zone: the auth client starts a 30s
+  // auto-refresh setInterval that would otherwise keep the app permanently
+  // unstable (ApplicationRef.whenStable() never resolves).
+  readonly client: SupabaseClient = this.zone.runOutsideAngular(() => createClient(
     environment.supabaseUrl,
     environment.supabaseAnonKey,
     {
@@ -30,7 +35,7 @@ export class SupabaseService implements OnDestroy {
       },
       ...(this.isBrowser ? {} : { realtime: { transport: serverRealtimeTransport } }),
     }
-  );
+  ));
 
   private _authState = new BehaviorSubject<Session | null>(null);
   readonly authState$ = this._authState.asObservable();
@@ -41,8 +46,10 @@ export class SupabaseService implements OnDestroy {
     this.client.auth.getSession().then(({ data }) => {
       this._authState.next(data.session);
     });
+    // Token refreshes and cross-tab events fire outside the zone; re-enter it
+    // so subscribers still get change detection.
     const { data } = this.client.auth.onAuthStateChange((_event, session) => {
-      this._authState.next(session);
+      this.zone.run(() => this._authState.next(session));
     });
     this._authSubscription = data.subscription;
   }

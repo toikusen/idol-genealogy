@@ -1,4 +1,4 @@
-import { Component, Input, OnChanges, OnDestroy, Output, EventEmitter, PLATFORM_ID, SimpleChanges, inject, signal, effect, computed, input } from '@angular/core';
+import { Component, Input, OnChanges, OnDestroy, Output, EventEmitter, NgZone, PLATFORM_ID, SimpleChanges, inject, signal, effect, computed, input } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import type { RealtimeChannel } from '@supabase/supabase-js';
@@ -311,6 +311,7 @@ export class FavoritesFeedComponent implements OnChanges, OnDestroy {
 
   private favService = inject(FavoritesService);
   private supabase = inject(SupabaseService);
+  private readonly zone = inject(NgZone);
   private readonly platformId = inject(PLATFORM_ID);
   private readonly isBrowser = isPlatformBrowser(this.platformId);
 
@@ -871,7 +872,9 @@ export class FavoritesFeedComponent implements OnChanges, OnDestroy {
     const memberIds = this.favService.favoriteIds('member');
     if (!groupIds.length && !memberIds.length) return;
 
-    this.realtimeChannel = this.supabase.client
+    // The realtime socket keeps a heartbeat interval alive; outside the zone so
+    // it doesn't hold the app unstable. The handlers only set a signal.
+    this.realtimeChannel = this.zone.runOutsideAngular(() => this.supabase.client
       .channel('favorites-feed-rt')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'group_songs' }, (payload: any) => {
         if (groupIds.includes(payload.new?.group_id)) this.newDataAvailable.set(true);
@@ -886,7 +889,7 @@ export class FavoritesFeedComponent implements OnChanges, OnDestroy {
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'group_events' }, (payload: any) => {
         if (groupIds.includes(payload.new?.group_id)) this.newDataAvailable.set(true);
       })
-      .subscribe();
+      .subscribe());
   }
 
   private unsubscribeRealtime(): void {

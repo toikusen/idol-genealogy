@@ -1,7 +1,9 @@
-import { ApplicationRef, Component, PLATFORM_ID } from '@angular/core';
+import { ApplicationRef, Component, PendingTasks, PLATFORM_ID, Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { AD_INTENT_ROUTES, AppComponent } from './app.component';
+import { SwUpdate } from '@angular/service-worker';
+import { NEVER } from 'rxjs';
+import { AD_INTENT_ROUTES, ADSENSE_FALLBACK_MS, AppComponent } from './app.component';
 
 @Component({ template: '' })
 class StubPageComponent {}
@@ -26,7 +28,7 @@ describe('AppComponent', () => {
 
   afterEach(() => document.querySelectorAll(LOADER).forEach(s => s.remove()));
 
-  function setup(platformId = 'browser') {
+  function setup(platformId = 'browser', extraProviders: Provider[] = []) {
     TestBed.configureTestingModule({
       imports: [AppComponent],
       providers: [
@@ -35,18 +37,67 @@ describe('AppComponent', () => {
           { path: 'b', component: StubPageComponent },
         ]),
         { provide: PLATFORM_ID, useValue: platformId },
+        ...extraProviders,
       ],
     });
     const fixture = TestBed.createComponent(AppComponent);
     const navigate = async (url: string) => {
       await TestBed.inject(Router).navigateByUrl(url);
-      // The hook is queued on the component's view: refresh that view to
-      // register it, then tick the application to flush render hooks.
-      fixture.detectChanges();
-      TestBed.inject(ApplicationRef).tick();
+      // The loader is injected once the application reports stable.
+      await TestBed.inject(ApplicationRef).whenStable();
     };
     return { fixture, navigate };
   }
+
+  const within = (ms: number, p: Promise<unknown>) => Promise.race([
+    p.then(() => 'resolved'),
+    new Promise(resolve => setTimeout(() => resolve('timed out'), ms)),
+  ]);
+
+  it('becomes stable with the update check and auth chrome running', async () => {
+    const swUpdate = { isEnabled: true, versionUpdates: NEVER, checkForUpdate: () => Promise.resolve(false) };
+    const { fixture } = setup('browser', [{ provide: SwUpdate, useValue: swUpdate }]);
+    fixture.detectChanges();
+    // Auth chrome is what brings in the Supabase client and its refresh ticker.
+    for (let i = 0; i < 100 && !fixture.componentInstance.authReady(); i++) {
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    expect(fixture.componentInstance.authReady()).toBe(true);
+
+    expect(await within(2000, TestBed.inject(ApplicationRef).whenStable())).toBe('resolved');
+  });
+
+  it('holds the AdSense loader back until the application is stable', async () => {
+    const { fixture } = setup();
+    fixture.detectChanges();
+    const done = TestBed.inject(PendingTasks).add();
+
+    await TestBed.inject(Router).navigateByUrl('/a');
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(document.querySelector(LOADER)).toBeNull();
+
+    done();
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(document.querySelectorAll(LOADER).length).toBe(1);
+  });
+
+  it('still loads AdSense after the fallback delay when the app never settles', async () => {
+    const { fixture } = setup();
+    fixture.detectChanges();
+    const done = TestBed.inject(PendingTasks).add();
+    jasmine.clock().install();
+    try {
+      await TestBed.inject(Router).navigateByUrl('/a');
+      jasmine.clock().tick(ADSENSE_FALLBACK_MS - 1);
+      expect(document.querySelector(LOADER)).toBeNull();
+
+      jasmine.clock().tick(1);
+      expect(document.querySelectorAll(LOADER).length).toBe(1);
+    } finally {
+      jasmine.clock().uninstall();
+      done();
+    }
+  });
 
   it('should create the app', () => {
     expect(setup().fixture.componentInstance).toBeTruthy();
