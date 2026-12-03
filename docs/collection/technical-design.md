@@ -99,14 +99,15 @@ interface DrawResult { drawId: string; packId: string; cardIds: string[]; create
 4. `StorageService.uploadCropped()` 上傳到 Supabase Storage bucket `member-photos` 的 `{folder}/{檔名}.jpg`，`upsert:false`，回傳 public URL。
 5. 表單把 URL 寫進 `members.photo_url`（groups／companies 同理），沒有其他欄位記錄格式。
 6. 顯示時 `supabaseImg` pipe 把 `/object/public/` 換成 `/render/image/public/?width=…&resize=contain`；各頁用 `rounded-full`／`border-radius:50%` 或 `object-fit:cover` 的圓框顯示，所以舊圖的黑角本來就被切掉。
-7. 卡面（`collection-card`、`collection-share-image`）用 `isDiscPhoto()` 判斷舊圓形圖並放大 1.28 倍把黑角推出框外；`ig/` 的 IG 頭像本來就是方形。
+7. 卡面（`collection-card`、`collection-share-image`）用 `isDiscPhoto()` 判斷舊圓形圖並放大 1.24 倍（IDOL-019 起；55:85 卡面）把黑角推出框外；`ig/` 的 IG 頭像本來就是方形。
 
 **改動**
 
 - `renderCrop()` 不再 clip，先鋪白底（防 PNG 透明區變黑）再畫圖 → 上傳的是完整方形。裁切框仍顯示圓形預覽；clamp 本來就以圓的外接正方形為界，所以方形範圍一定被原圖填滿。
+- 裁切框：方框（CIRCLE_R×2，即實際存檔範圍）以外變暗，圓形外框保留當頁面顯示範圍；框上方一行說明圓與方框的差別，提醒卡片是直式、人物放中間。
 - 新檔名加前綴 `sq-`（`SQUARE_PHOTO_PREFIX`），`isSquarePhoto(url)` 以 `/member-photos/<folder>/sq-…` 判斷新格式；不用新欄位、不用 migration。
 - `isDiscPhoto()` 排除 `sq-`：新方形照片在卡面直接滿版、不放大；舊照片維持放大裁切。
 - 放大燈箱（`photo-lightbox`）對 `sq-` 照片加 `border-radius:50%`，外觀和舊圓形照片一致。其他頁面本來就用 CSS 圓框，不用改。
 - 舊照片不改、不重傳、不轉檔。
 
-**上線與回復**：純前端，部署即生效；沒有資料或 storage 結構變動。回復＝ revert 這個 commit；回復後已上傳的 `sq-` 照片在頁面上仍是圓框（CSS），卡面會被當舊圖放大 1.28 倍（只是裁多一點，不會露黑角）。
+**上線與回復**：純前端，部署即生效；沒有資料或 storage 結構變動。回復＝ revert 這個 commit；回復後已上傳的 `sq-` 照片在頁面上仍是圓框（CSS），卡面會被當舊圖放大 1.24 倍（只是裁多一點，不會露黑角）。
