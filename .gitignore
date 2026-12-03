@@ -101,3 +101,6 @@ view-backup-*.json
 # playwright test output
 test-results/
 playwright-report/
+
+# verify:prod-sim screenshots and results
+prod-sim-results/
