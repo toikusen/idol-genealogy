@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { CollectionPackComponent, nameWidth, PACK_ART, PackArt, PACK_ARTS, packNameSize, packSrcset } from './collection-pack.component';
+import { CollectionPackComponent, flapLift, nameWidth, packCountLabel, PACK_ART, PackArt, PACK_ARTS, packNameSize, packSrcset } from './collection-pack.component';
 
 describe('collection pack art', () => {
   it('uses the full-bleed pack, a closed and a torn picture per variant, with versioned names', () => {
@@ -15,6 +15,22 @@ describe('collection pack art', () => {
     expect(PACK_ART.tearY * 12.5).toBeCloseTo(367, 0);
     expect(PACK_ART.notchX).toBeLessThan(PACK_ART.endX);
     expect(PACK_ART.endX).toBeLessThanOrEqual(100);
+  });
+
+  it('lifts the torn flap more as the tear goes on, up to 7°; reduced motion only stands it off the line', () => {
+    expect(flapLift(0, false)).toEqual({ deg: 0, rise: 0 });
+    const at = [0.1, 0.4, 0.8, 1].map(p => flapLift(p, false));
+    for (let i = 1; i < at.length; i++) expect(at[i].deg).toBeGreaterThan(at[i - 1].deg);
+    expect(flapLift(0.4, false).deg).toBeGreaterThan(4);
+    expect(flapLift(1, false)).toEqual({ deg: 7, rise: 1.2 });
+    expect(flapLift(0.4, true)).toEqual({ deg: 0, rise: 2 });
+    expect(flapLift(0, true).rise).toBe(0);
+  });
+
+  it('says how many cards the pack holds, singular for one', () => {
+    expect(packCountLabel(1)).toBe('1 CARD');
+    expect(packCountLabel(3)).toBe('3 CARDS');
+    expect(packCountLabel(5)).toBe('5 CARDS');
   });
 
   it('serves 1x and 2x WebP', () => {
@@ -64,6 +80,24 @@ describe('CollectionPackComponent', () => {
     fixture.destroy();
   });
 
+  it('sets the real card count on the picture pack, hidden from screen readers', () => {
+    const fixture = create(PACK_ARTS.fullart, false);
+    const el = fixture.nativeElement as HTMLElement;
+    const count = () => el.querySelector('.pack-count')!;
+    expect(count().textContent!.trim()).toBe('5 CARDS');
+    expect(count().getAttribute('aria-hidden')).toBe('true');
+    fixture.componentRef.setInput('count', 1);
+    fixture.detectChanges();
+    expect(count().textContent!.trim()).toBe('1 CARD');
+    fixture.componentRef.setInput('variant', 'group');
+    fixture.componentRef.setInput('count', 3);
+    fixture.detectChanges();
+    expect(count().textContent!.trim()).toBe('3 CARDS');
+    // Below the tear line, on the pouch: it goes with the body, not the seal strip.
+    expect(count().closest('.body')).not.toBeNull();
+    fixture.destroy();
+  });
+
   it('tears on a new press even when the last one never got its pointerup', async () => {
     const fixture = create();
     const el = fixture.nativeElement as HTMLElement;
@@ -83,8 +117,7 @@ describe('CollectionPackComponent', () => {
     send(el.querySelector('.grip')!, 'pointerdown', x, y);
     send(el.querySelector('.grip')!, 'pointermove', x + 30, y);
     send(el.querySelector('.grip')!, 'pointermove', x + 80, y);
-    const rip = new DOMMatrix(getComputedStyle(el.querySelector('.rip')!).transform).a;
-    expect(rip).toBeGreaterThan(0.2);
+    expect(Number((el.querySelector('.rip') as HTMLElement).dataset['progress'])).toBeGreaterThan(0.2);
     fixture.destroy();
   });
 });

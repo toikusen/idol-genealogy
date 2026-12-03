@@ -65,9 +65,24 @@ export function packNameSize(name: string): number {
   return size;
 }
 
-/** Tilt of the lifted seal strip while dragging, and once it has fallen back. */
-const LIFT_DRAG = 3;
-const LIFT_REST = 1;
+/** What the pack says it holds: the cards this pack really opens, "1 CARD" or "n CARDS". */
+export function packCountLabel(n: number): string {
+  return `${n} ${n === 1 ? 'CARD' : 'CARDS'}`;
+}
+
+/** The torn flap at the end of the line: tilt (deg) and rise (cqw), growing with the tear and kept on release. */
+const LIFT_MAX = 7;
+const RISE_MAX = 1.2;
+/** Reduced motion: the flap does not tilt, it only stands a little off the line so the slit still shows. */
+const RISE_REDUCED = 2;
+
+/** How far the torn flap stands off at progress `p` (0..1). */
+export function flapLift(p: number, reduced: boolean): { deg: number; rise: number } {
+  if (p <= 0) return { deg: 0, rise: 0 };
+  if (reduced) return { deg: 0, rise: RISE_REDUCED };
+  const k = Math.sqrt(Math.min(p, 1));
+  return { deg: LIFT_MAX * k, rise: RISE_MAX * k };
+}
 
 interface Gesture { id: number; x: number; y: number; from: number; length: number; state: 'tap' | 'pending' | 'tearing' | 'off' }
 
@@ -105,13 +120,15 @@ interface Gesture { id: number; x: number; y: number; from: number; length: numb
         }
         <div class="sheen"></div>
         @if (baseStem()) {
+          <!-- The pictures carry no count: set here, like the group name. The open buttons already say it. -->
+          <p class="pack-count" aria-hidden="true">{{ countLabel() }}</p>
           @if (variant() === 'group') {
             <!-- The group pack picture leaves the name line empty: set here, as IDOL-017 compose.py does. -->
             <p class="pack-name" [style.--name]="nameSize()">{{ title() }}</p>
           }
         } @else {
         <div class="print">
-          <div class="print__top"><span>OPEN</span><span>{{ count() }} CARDS</span></div>
+          <div class="print__top"><span>OPEN</span><span>{{ countLabel() }}</span></div>
           <div class="print__plate">
             @if (variant() === 'all') {
               <!-- One-colour Stage Purple master from docs/brand/build.py, printed straight on the foil. -->
@@ -127,7 +144,7 @@ interface Gesture { id: number; x: number; y: number; from: number; length: numb
         }
         <div class="crimp crimp--bottom css-art"></div>
       </div>
-      <div class="rip" data-part="rip"></div>
+      <div class="rip" data-part="rip"><div class="rip__in" data-part="ripIn"></div></div>
       <div class="seal" data-part="seal">
         <div class="win" data-part="fixed"><div class="win__in" data-part="fixedIn"><ng-container *ngTemplateOutlet="sealArt" /></div></div>
         <div class="win win--lifted" data-part="lifted"><div class="win__in" data-part="liftedIn"><ng-container *ngTemplateOutlet="sealArt" /></div></div>
@@ -193,11 +210,12 @@ export class CollectionPackComponent {
   protected readonly dir = PACK_DIR;
   protected readonly srcset = packSrcset;
   protected readonly nameSize = computed(() => packNameSize(this.title()));
+  protected readonly countLabel = computed(() => packCountLabel(this.count()));
   private readonly zone = inject(NgZone);
   private readonly packRef = viewChild.required<ElementRef<HTMLElement>>('pack');
   private readonly stackRef = viewChild.required<ElementRef<HTMLElement>>('stack');
   /** The moving parts, looked up per call: the tip comes and goes with `interactive`. */
-  private part(name: 'seal' | 'fixed' | 'fixedIn' | 'lifted' | 'liftedIn' | 'rip' | 'body' | 'wall' | 'sink' | 'tip'): HTMLElement | null {
+  private part(name: 'seal' | 'fixed' | 'fixedIn' | 'lifted' | 'liftedIn' | 'rip' | 'ripIn' | 'body' | 'wall' | 'sink' | 'tip'): HTMLElement | null {
     return this.packRef().nativeElement.querySelector(`[data-part="${name}"]`);
   }
 
@@ -251,7 +269,7 @@ export class CollectionPackComponent {
     const el = this.packRef().nativeElement;
     el.classList.add('is-dragging', 'is-opening');
     if (this.reduced()) {
-      this.render(1, 0);
+      this.render(1);
       this.part('seal')!.style.opacity = '0';
       return;
     }
@@ -265,7 +283,8 @@ export class CollectionPackComponent {
     await wait(80, signal);
     this.stackRef().nativeElement.animate([{ transform: 'none' }, { transform: 'translateY(-58cqw)' }],
       { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' });
-    for (const name of ['body', 'wall', 'sink', 'rip'] as const) {
+    this.part('rip')!.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 170, easing: 'ease-out', fill: 'forwards' });
+    for (const name of ['body', 'wall', 'sink'] as const) {
       this.part(name)!.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(12cqw)', opacity: 0 }],
         { duration: 180, easing: 'ease-out', fill: 'forwards' });
     }
@@ -281,7 +300,7 @@ export class CollectionPackComponent {
         if (signal.aborted) return reject(signal.reason);
         const k = duration > 0 ? Math.min(1, (now - start) / duration) : 1;
         this.progress = from + (target - from) * k;
-        this.render(this.progress, LIFT_DRAG);
+        this.render(this.progress);
         if (k < 1) requestAnimationFrame(step);
         else resolve();
       };
@@ -290,25 +309,26 @@ export class CollectionPackComponent {
   }
 
   /** Places the rip's end at `p` of the tear line: transforms only, no layout. */
-  private render(p: number, lift: number): void {
+  private render(p: number): void {
     const { notchX, endX } = this.art();
     const tip = notchX + p * (endX - notchX);
+    const lift = flapLift(p, this.reduced());
     const set = (el: HTMLElement | null, transform: string) => {
       if (el) el.style.transform = transform;
     };
     set(this.part('fixed'), `translateX(${tip}%)`);
     set(this.part('fixedIn'), `translateX(${-tip}%)`);
-    set(this.part('lifted'), `translateX(${tip - 100}%) rotate(${lift}deg)`);
+    set(this.part('lifted'), `translateX(${tip - 100}%) translateY(${-lift.rise}cqw) rotate(${lift.deg}deg)`);
     set(this.part('liftedIn'), `translateX(${100 - tip}%)`);
-    set(this.part('rip'), `scaleX(${p})`);
+    // The inside of the pouch shows from the notch to the rip's end: another window, same trick.
+    const rip = this.part('rip');
+    set(rip, `translateX(${tip - 100}%)`);
+    set(this.part('ripIn'), `translateX(${100 - tip}%)`);
+    if (rip) rip.dataset['progress'] = p.toFixed(3);
     set(this.part('tip'), `translateX(${tip}%)`);
     const nudge = `translateX(${(Math.min(p, 1) * 2).toFixed(2)}px)`;
     set(this.part('body'), nudge);
     set(this.part('sink'), nudge);
-  }
-
-  private liftFor(p: number): number {
-    return this.reduced() ? 0 : LIFT_DRAG * Math.min(1, p / 0.15);
   }
 
   private readonly onDown = (e: PointerEvent): void => {
@@ -348,7 +368,7 @@ export class CollectionPackComponent {
       el.classList.add('is-dragging', 'is-touched');
     }
     this.progress = tearProgress(g.from, dx, g.length, this.progress);
-    this.render(this.progress, this.liftFor(this.progress));
+    this.render(this.progress);
     if (this.progress >= 1) this.release('complete');
   };
 
@@ -382,8 +402,7 @@ export class CollectionPackComponent {
       this.zone.run(() => this.tear.emit());
       return;
     }
-    // Let go short of the threshold: the fold light fades and the strip falls back (CSS transitions).
+    // Let go short of the threshold: the flap stays where the finger left it.
     this.packRef().nativeElement.classList.remove('is-dragging');
-    this.render(this.progress, this.reduced() ? 0 : LIFT_REST);
   }
 }

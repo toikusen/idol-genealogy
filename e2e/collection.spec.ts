@@ -49,6 +49,8 @@ const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getIt
 const draws = async (page: Page) => (await stored(page))?.draws.length ?? 0;
 const owned = async (page: Page) => Object.keys((await stored(page))?.entries ?? {}).length;
 const DESKTOP = { width: 1440, height: 900 };
+/** The open rip at about 40 %, at the least: CSS px of dark gap on the pack (1440 × 900: the pack is about 250 px wide; 7 px when set). */
+const RIP_GAP_MIN = 5;
 
 /** Opens a pack and waits for the sealed pack on stage. */
 async function openSealed(page: Page) {
@@ -68,7 +70,48 @@ async function dragTear(page: Page, share: number) {
   await page.mouse.up();
 }
 
-const ripScale = (page: Page) => stage(page).locator('.rip').evaluate(el => new DOMMatrix(getComputedStyle(el).transform).a);
+const ripScale = (page: Page) => stage(page).locator('.rip').evaluate(el => Number((el as HTMLElement).dataset['progress'] ?? 0));
+
+/**
+ * How tall the open rip looks, in CSS px: on a screenshot of the pack, the longest run of near-black pixels
+ * around the tear line, in the worst of two columns inside the first 40 % of the line (a quarter and half way).
+ * Reads pixels, not the DOM, so it fails if the rip stops showing on the picture.
+ */
+async function ripGap(page: Page): Promise<number> {
+  const pack = stage(page).locator('.pack');
+  const box = (await pack.boundingBox())!;
+  const geo = await pack.evaluate(el => {
+    const css = getComputedStyle(el);
+    return { notch: parseFloat(css.getPropertyValue('--notch')), end: parseFloat(css.getPropertyValue('--end')), tear: parseFloat(css.getPropertyValue('--tear')) };
+  });
+  const png = (await page.screenshot({ clip: box })).toString('base64');
+  return page.evaluate(async ({ png, geo, width }) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${png}`;
+    await img.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = img.width;
+    canvas.height = img.height;
+    const ctx = canvas.getContext('2d')!;
+    ctx.drawImage(img, 0, 0);
+    const px = img.width / width;
+    const cqw = width / 100;
+    const tearY = geo.tear * cqw;
+    const runs = [0.25, 0.5].map(f => {
+      const x = Math.round((geo.notch + f * 0.4 * (geo.end - geo.notch)) * cqw * px);
+      const top = Math.round((tearY - 16 * cqw) * px);
+      const data = ctx.getImageData(x, top, 1, Math.round(20 * cqw * px)).data;
+      let best = 0;
+      let run = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        run = data[i] + data[i + 1] + data[i + 2] < 130 ? run + 1 : 0;
+        best = Math.max(best, run);
+      }
+      return best / px;
+    });
+    return Math.min(...runs);
+  }, { png, geo, width: box.width });
+}
 
 test.describe('desktop', () => {
   test.use({ viewport: DESKTOP });
@@ -116,12 +159,17 @@ test.describe('desktop', () => {
     await page.goto('/gacha');
     await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
     await openSealed(page);
-    await dragTear(page, 0.35);
+    await page.waitForTimeout(300);
+    const sealedGap = await ripGap(page);
+    await dragTear(page, 0.37);
     // Short of 60 %: still sealed, the rip stays open (and the mouse release was not taken as a tap).
     await page.waitForTimeout(300);
     await expect(stage(page)).toHaveAttribute('data-phase', 'sealed');
-    expect(await ripScale(page)).toBeGreaterThan(0.25);
+    expect(await ripScale(page)).toBeGreaterThan(0.35);
     expect(await ripScale(page)).toBeLessThan(0.45);
+    // About 40 %, let go: the rip shows as a dark gap you can see at a glance, not a hairline.
+    expect(sealedGap).toBeLessThan(2);
+    expect(await ripGap(page)).toBeGreaterThanOrEqual(RIP_GAP_MIN);
 
     // Leaving mid-tear loses nothing and writes nothing more.
     await page.reload();
@@ -231,6 +279,36 @@ test.describe('desktop', () => {
     expect(await owned(page)).toBe(5);
   });
 
+  test('the pack says how many cards it opens: 5, 1 for a single, a small group its size', async ({ page }) => {
+    await page.goto('/gacha');
+    await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
+    await expect(page.locator('.cx-hero__pack .pack-count')).toHaveText('5 CARDS');
+    await page.getByRole('button', { name: '單抽 1 張' }).click();
+    await expect(stage(page)).toHaveAttribute('data-phase', 'sealed', { timeout: 10_000 });
+    await expect(stage(page).locator('.pack-count')).toHaveText('1 CARD');
+    await tearButton(page).click();
+    await page.getByRole('button', { name: '跳過', exact: true }).click();
+    await expect(stage(page)).toHaveAttribute('data-phase', 'results');
+    await page.keyboard.press('Escape');
+    await expect(stage(page)).toHaveCount(0);
+
+    // A group with fewer than five members: the pack holds them all, and says so, on the page and on stage.
+    await page.locator('.cx-packs .cx-chip').nth(1).click();
+    const small = page.locator('.cx-picker li button').filter({ has: page.locator('small', { hasText: /^[1-4] 位$/ }) }).first();
+    const n = Number((await small.locator('small').textContent())!.match(/\d+/)![0]);
+    await small.click();
+    const label = `${n} ${n === 1 ? 'CARD' : 'CARDS'}`;
+    await expect(page.locator('.cx-hero__pack .pack-count')).toHaveText(label);
+    await expect(openButton(page)).toHaveAccessibleName(`開啟 ${n} 張卡包`);
+    await openButton(page).click();
+    await expect(stage(page)).toHaveAttribute('data-phase', 'sealed', { timeout: 10_000 });
+    await expect(stage(page).locator('.pack-count')).toHaveText(label);
+    // Torn open, the count stays on the pouch.
+    await tearButton(page).click();
+    await expect(stage(page)).toHaveAttribute('data-phase', 'reveal', { timeout: 10_000 });
+    expect(await owned(page)).toBeGreaterThanOrEqual(n);
+  });
+
   test('reduced motion: the tear still waits for the player, then cuts to still card backs', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/gacha');
@@ -238,8 +316,9 @@ test.describe('desktop', () => {
     await openSealed(page);
     await dragTear(page, 0.3);
     await page.waitForTimeout(200);
-    // The progress shows as a still line; the strip does not tilt.
+    // The progress shows as a still slit, as easy to see; the strip does not tilt.
     expect(await ripScale(page)).toBeGreaterThan(0.2);
+    expect(await ripGap(page)).toBeGreaterThanOrEqual(RIP_GAP_MIN);
     const tilt = await stage(page).locator('.win--lifted').evaluate(el => new DOMMatrix(getComputedStyle(el).transform).b);
     expect(tilt).toBe(0);
     await tearButton(page).click();
