@@ -127,3 +127,14 @@ drop table if exists public.collection_cards;
 -- 只有在階段 B 第 2 步手動插入過時才需要：
 delete from supabase_migrations.schema_migrations where version = '122' and name = 'collection_cards';
 ```
+
+## 上線紀錄：IDOL-016 手撕開包、滿版卡包圖、張數（2026-12-03）
+
+- owner 在 Item 269 核准；Seri 短審 49b1d35e..c75a901f 可合、無必修。
+- 合併 commit：`06fa3d92`（`--no-ff` 合併 `toikusen/idol-016-tear-open` 的 c75a901f），2026-12-03 19:06:25 CST push。合併前 origin/master 為 d35b68bb（IDOL-013），已完全包含在分支內，沒有衝突。
+- Cloudflare Pages（idol-maps）部署完成：2026-12-03 19:09:35 CST（GitHub check 時間 11:09:35Z；19:09:37 起正式站 /gacha 的 HTML 出現 `pack-all-r4`）。GitHub Actions 的 `pages build and deployment` 失敗是 GitHub Pages 的既有狀況，每次 master push 都如此，與 Cloudflare 部署無關。
+- 驗證（正式站 https://idolmaps.com）：
+  - HTTP：`/gacha`、`/collection`、`/collection/groups/<id>`、`/`、`/group/<id>`、`/member/<id>`、`/groups`、`/companies` 皆 200、無轉址；`/gacha/` 301 一次到 `/gacha` 後 200。
+  - `/gacha` HTML 引用 `pack-all-r4`（.png／.webp／@2x.webp），`pack-all-r4.webp`、`pack-all-r4@2x.webp`、`open-all-r4.webp` 回 200。
+  - Playwright（Chrome，390×844 與 1440×900）：開 5 張包→沿撕線拖曳撕開→翻卡→結果頁；首頁與撕前卡包顯示 5 CARDS，單抽 1 CARD，不足 5 人的團體包（AXIA，4 位）首頁與撕前皆 4 CARDS；實際載入的卡包圖 pack-all／open-all／pack-group／open-group 的 r4 @2x 全部 200；沒有 console error 或 pageerror。截圖在 `docs/collection/screenshots/prod-idol016-*.png`（不進版控）。
+- 回復：`git revert -m 1 06fa3d92` 後 push master（Cloudflare Pages 自動部署回前一版）。不涉及資料庫與 migration；使用者 localStorage 的收藏不受影響。回訪者的舊 service worker 會在下次檢查更新時換回前一版。
