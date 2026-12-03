@@ -1,4 +1,10 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { ProposalPanelComponent } from './proposal-panel.component';
+import { SupabaseService } from '../../core/supabase.service';
+import { ProposalService } from '../../core/proposal.service';
+import { CompanyService } from '../../core/company.service';
+import { AnalyticsService } from '../../core/analytics.service';
 
 const PARTIAL = '請選到日（不確定請選 1 日並在備註說明）';
 
@@ -230,5 +236,63 @@ describe('ProposalPanelComponent daysForMonth', () => {
     expect(p.partialDateFields()).toEqual(['joined_at', 'left_at']);
     (p as any).joinedYear = '2020';
     expect(p.partialDateFields()).toEqual(['left_at']);
+  });
+});
+
+describe('ProposalPanelComponent history member field', () => {
+  const original = {
+    id: 'h1', member_id: 'm1', group_id: 'g1', status: 'active',
+    joined_at: '2024-01-01', left_at: null, name_at_time: null, role: null, notes: null,
+  };
+
+  async function render(operation: 'UPDATE' | 'INSERT', originalData: Record<string, any>) {
+    const submit = jasmine.createSpy('submit').and.returnValue(Promise.resolve());
+    await TestBed.configureTestingModule({
+      imports: [ProposalPanelComponent],
+      providers: [
+        { provide: SupabaseService, useValue: { getSessionOnce: () => Promise.resolve(null) } },
+        { provide: ProposalService, useValue: { submit } },
+        { provide: CompanyService, useValue: { getAll: () => Promise.resolve([]) } },
+        { provide: AnalyticsService, useValue: { trackEvent: () => {} } },
+        provideRouter([]),
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(ProposalPanelComponent);
+    const p = fixture.componentInstance;
+    p.tableName = 'history';
+    p.operation = operation;
+    p.recordId = operation === 'UPDATE' ? 'h1' : null as any;
+    p.originalData = originalData;
+    p.groupMembers = [{ id: 'm1', name: 'あいみ' }, { id: 'm2', name: 'ゆい' }];
+    p.requiredFields = ['member_id', 'group_id', 'status', 'joined_at'];
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    p.loggedInName = 'tester';
+    return { fixture, p, submit, host: fixture.nativeElement as HTMLElement };
+  }
+
+  it('UPDATE from member page: shows the member read-only with no search or dropdown', async () => {
+    const { host } = await render('UPDATE', original);
+    expect(host.querySelector('input[name="memberSearch"]')).toBeNull();
+    expect(host.querySelector('select[name="member_id"]')).toBeNull();
+    const locked = [...host.querySelectorAll<HTMLInputElement>('input[disabled]')].map(i => i.value);
+    expect(locked).toContain('あいみ');
+  });
+
+  it('UPDATE keeps member_id from originalData even if formData was changed', async () => {
+    const { p, submit } = await render('UPDATE', original);
+    p.formData['member_id'] = 'm2';
+    p.formData['role'] = 'リーダー';
+    await p.submitProposal();
+    expect(p.error).toBe('');
+    expect(submit).toHaveBeenCalled();
+    expect(submit.calls.mostRecent().args[0].proposed_data.member_id).toBe('m1');
+  });
+
+  it('INSERT without a pre-filled member still offers search + dropdown', async () => {
+    const { host } = await render('INSERT', { group_id: 'g1' });
+    expect(host.querySelector('input[name="memberSearch"]')).not.toBeNull();
+    expect(host.querySelector('select[name="member_id"]')).not.toBeNull();
   });
 });

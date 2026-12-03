@@ -453,28 +453,10 @@ const CLEARABLE_HISTORY_FIELDS = new Set(['left_at', 'name_at_time', 'role', 'no
                   </select>
                 }
 
-              <!-- Member dropdown with search (history UPDATE: member_id) -->
+              <!-- history UPDATE: member_id is fixed to the row being edited -->
               } @else if (tableName === 'history' && field === 'member_id') {
-                <input
-                  type="text"
-                  [(ngModel)]="memberSearch"
-                  name="memberSearch"
-                  placeholder="輸入名字搜尋成員…"
-                  class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-pink-300 mb-1"
-                />
-                <select
-                  [(ngModel)]="formData['member_id']"
-                  name="member_id"
-                  class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-pink-300"
-                >
-                  <option [value]="''">— 請選擇成員 —</option>
-                  @for (m of filteredMembers; track m.id) {
-                    <option [value]="m.id">{{ m.name }}</option>
-                  }
-                </select>
-                @if (operation === 'UPDATE' && currentMemberName) {
-                  <p class="text-xs text-gray-300 mt-0.5">原始值：{{ currentMemberName }}</p>
-                }
+                <input type="text" [value]="currentMemberName || '—'" disabled
+                  class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-400 bg-gray-50 cursor-not-allowed"/>
 
               <!-- Group selector (history INSERT, internal only) -->
               } @else if (tableName === 'history' && field === 'group_id') {
@@ -1277,6 +1259,11 @@ export class ProposalPanelComponent implements OnInit, AfterViewInit {
         // Partial dates were rejected above, so an absent left_at here means all three were emptied.
         if (this.original(field) !== '') proposed[field] = null;
       }
+    }
+
+    // History UPDATE never moves a row to another member; the field is read-only.
+    if (this.operation === 'UPDATE' && this.tableName === 'history' && this.originalData?.['member_id']) {
+      proposed['member_id'] = this.originalData['member_id'];
     }
 
     // For history proposals, resolve group_id (formData selection > originalData context)
