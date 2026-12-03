@@ -7,6 +7,8 @@
 /venue/:id   /venue/:id/   200
 /learn/:slug /learn/:slug/ 200
 /members     /members/     200
+/groups      /groups/      200
+/companies   /companies/   200
 /about       /about/       200
 /guide       /guide/       200
 /learn       /learn/       200
@@ -18,7 +20,9 @@
 /events      /events/      200
 /wanted      /wanted/      200
 /sukigao     /sukigao/     200
+/gacha       /gacha/       200
 /view        /view/        200
 /sukigao/ranking  /sukigao  301
 /sukigao/ranking/ /sukigao  301
-# SPA routes handled by _middleware.ts via env.ASSETS
+# SPA routes handled by _middleware.ts via env.ASSETS (/collection, /collection/groups/*, …)
+# never reach the asset server's directory redirect, so they need no rule here.

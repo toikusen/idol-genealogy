@@ -723,6 +723,7 @@
       }
 
       <app-sukigao-entry page="member" />
+      <app-collection-entry page="member" [groupId]="activeGroups.length ? activeGroups[0].id : null" [groupName]="activeGroups.length ? activeGroups[0].name : ''" />
 
       <!-- Source and editorial note -->
       <div class="attribution-widget" style="

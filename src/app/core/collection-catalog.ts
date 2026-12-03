@@ -1,0 +1,169 @@
+/**
+ * idolmaps COLLECTION card catalogue: pure, framework-free.
+ *
+ * A card is identified by its member id (one base card per member), never by
+ * a name or a photo URL, so renames and new photos keep existing collections.
+ */
+import { normalizeMemberColor } from './collection-color.utils';
+import { isPublicMemberRecord } from './public-record.utils';
+
+export interface CollectionCard {
+  /** Stable card id. Base edition: the member id. */
+  id: string;
+  memberId: string;
+  name: string;
+  roman: string | null;
+  /** Current groups, name order. Empty for solo members and for members who are no longer current. */
+  groups: readonly { id: string; name: string }[];
+  /** Normalised `#rrggbb`, or null when the member has no (usable) colour. */
+  color: string | null;
+  colorName: string | null;
+  /** Null when there is no photo or the card is disabled (taken down). */
+  photo: string | null;
+  /** Current member (same rule as 顏控9選): only current cards are drawn. */
+  isCurrent: boolean;
+  /** Disabled cards are never drawn and never show their photo. */
+  active: boolean;
+  shareEligible: boolean;
+}
+
+export interface CatalogGroup {
+  id: string;
+  name: string;
+  /** Ids of the drawable cards in this group. */
+  cardIds: readonly string[];
+}
+
+export interface Catalog {
+  cards: ReadonlyMap<string, CollectionCard>;
+  /** Every drawable card id: current, active, with a photo. */
+  pool: readonly string[];
+  /** Groups with at least one drawable card, in a neutral (name) order. */
+  groups: readonly CatalogGroup[];
+  /** 'rpc' once migration 122 is live; 'fallback' reads the 顏控9選 candidates. */
+  source: 'rpc' | 'fallback';
+}
+
+/** Row of get_collection_cards() (migration 122). */
+export interface CardRow {
+  id: string;
+  name: string;
+  name_roman: string | null;
+  photo_url: string | null;
+  color: string | null;
+  color_name: string | null;
+  group_ids: string[] | null;
+  group_names: string[] | null;
+  is_current: boolean | null;
+  card_status: string | null;
+  share_eligible: boolean | null;
+}
+
+/** Row of get_sukigao_candidates() (migration 108): no group ids, no colour names, no card status. */
+export interface CandidateRow {
+  id: string;
+  name: string;
+  name_roman: string | null;
+  nickname?: string | null;
+  photo_url: string | null;
+  color: string | null;
+  group_names: string[] | null;
+  is_current?: boolean | null;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const isCardId = (value: unknown): value is string => typeof value === 'string' && UUID.test(value);
+
+const cleanPhoto = (url: string | null | undefined) => url?.trim() || null;
+
+/** A member with two current history rows in one group must still count once toward its progress. */
+const uniqueGroups = (groups: { id: string; name: string }[]) => groups.filter((g, i) => groups.findIndex(o => o.id === g.id) === i);
+
+/** Card rows from migration 122. Rows with a malformed id are dropped. */
+export function cardsFromRpc(rows: readonly CardRow[]): CollectionCard[] {
+  return rows.filter(r => isCardId(r.id) && isPublicMemberRecord(r)).map(r => {
+    const ids = r.group_ids ?? [];
+    const names = r.group_names ?? [];
+    const active = (r.card_status ?? 'active') === 'active';
+    return {
+      id: r.id,
+      memberId: r.id,
+      name: r.name.trim(),
+      roman: r.name_roman,
+      groups: uniqueGroups(ids.map((id, i) => ({ id, name: names[i] ?? '' })).filter(g => isCardId(g.id) && g.name)),
+      color: normalizeMemberColor(r.color),
+      colorName: r.color_name?.trim() || null,
+      photo: active ? cleanPhoto(r.photo_url) : null,
+      isCurrent: r.is_current === true,
+      active,
+      shareEligible: active && r.share_eligible !== false,
+    };
+  });
+}
+
+/**
+ * Before migration 122: the 顏控9選 candidates, with group ids looked up by
+ * name (group names are unique today) and colour names from `members`.
+ * Every card counts as active and shareable.
+ */
+export function cardsFromFallback(
+  rows: readonly CandidateRow[],
+  groupIdByName: ReadonlyMap<string, string>,
+  colorNames: ReadonlyMap<string, string | null>,
+): CollectionCard[] {
+  return rows.filter(r => isCardId(r.id) && isPublicMemberRecord(r)).map(r => {
+    const isCurrent = r.is_current !== false;
+    // For former members the RPC returns their last group; that is not a current group.
+    const groups = isCurrent
+      ? uniqueGroups((r.group_names ?? [])
+          .map(name => ({ id: groupIdByName.get(name) ?? '', name }))
+          .filter(g => g.id)
+          .sort((a, b) => a.name.localeCompare(b.name)))
+      : [];
+    return {
+      id: r.id,
+      memberId: r.id,
+      name: r.name.trim(),
+      roman: r.name_roman,
+      groups,
+      color: normalizeMemberColor(r.color),
+      colorName: colorNames.get(r.id)?.trim() || null,
+      photo: cleanPhoto(r.photo_url),
+      isCurrent,
+      active: true,
+      shareEligible: true,
+    };
+  });
+}
+
+export const isDrawable = (card: CollectionCard) => card.isCurrent && card.active && !!card.photo;
+
+export function buildCatalog(cards: readonly CollectionCard[], source: Catalog['source']): Catalog {
+  const byId = new Map(cards.map(c => [c.id, c]));
+  const pool = [...byId.values()].filter(isDrawable).map(c => c.id);
+  const groups = new Map<string, { name: string; cardIds: string[] }>();
+  for (const id of pool) {
+    for (const g of byId.get(id)!.groups) {
+      const entry = groups.get(g.id) ?? { name: g.name, cardIds: [] };
+      entry.cardIds.push(id);
+      groups.set(g.id, entry);
+    }
+  }
+  return {
+    cards: byId,
+    pool,
+    groups: [...groups].map(([id, g]) => ({ id, ...g })).sort((a, b) => a.name.localeCompare(b.name, 'ja')),
+    source,
+  };
+}
+
+/** The pool a pack draws from: everyone, or one group. Unknown group → empty. */
+export function packPool(catalog: Catalog, groupId: string | null): readonly string[] {
+  if (!groupId) return catalog.pool;
+  return catalog.groups.find(g => g.id === groupId)?.cardIds ?? [];
+}
+
+/** Cards in name order: a neutral order, never popularity. */
+export function byName(a: CollectionCard, b: CollectionCard): number {
+  return a.name.localeCompare(b.name, 'ja');
+}

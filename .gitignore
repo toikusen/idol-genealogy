@@ -97,3 +97,7 @@ docs/superpowers/specs/2026-05-13-venues-tab-design.md
 
 # One-off view-data backups (contain session tokens) — never commit
 view-backup-*.json
+
+# playwright test output
+test-results/
+playwright-report/

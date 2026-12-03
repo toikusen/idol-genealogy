@@ -1,0 +1,87 @@
+.bk { max-width: 1120px; margin: 0 auto; padding: 20px 16px 0; }
+.bk__title { margin: 0; font: 600 clamp(24px, 6vw, 34px)/1.25 var(--serif-jp); letter-spacing: 0.04em; }
+.bk__lead { margin: 8px 0 0; max-width: 640px; font-size: 13px; line-height: 1.7; color: var(--ink-soft); }
+.bk__state { margin: 32px 0; font-size: 14px; color: var(--ink-soft); }
+
+.bk__stats { display: flex; gap: 32px; margin: 20px 0 0; }
+.bk__stats div { display: grid; gap: 2px; }
+.bk__stats dt { font-size: 12px; letter-spacing: 0.08em; color: var(--ink-soft); }
+.bk__stats dd { margin: 0; font: 500 16px/1 var(--serif-latin); }
+.bk__stats strong { font: 600 34px/1 var(--serif-latin); }
+
+.bk__empty { display: grid; justify-items: start; gap: 14px; margin: 28px 0 8px; padding: 20px; border: 1px dashed var(--line); border-radius: 8px; font-size: 14px; }
+.bk__empty p { margin: 0; }
+
+.bk__section { margin-top: 32px; }
+.bk__section h2 { margin: 0 0 12px; font: 600 17px/1.3 var(--serif-jp); letter-spacing: 0.06em; }
+
+.bk__cardbtn { display: block; width: 100%; padding: 0; border: 0; border-radius: 5%; background: none; cursor: pointer; }
+@media (hover: hover) { .bk__cardbtn:hover { transform: translateY(-4px); transition: transform 0.2s ease; } }
+
+/* Recent: one row that scrolls sideways; cards ≥ 150 px so the printed name stays ≥ 12 px. */
+.bk__recent {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 150px;
+  gap: 12px;
+  margin: 0 -16px;
+  padding: 4px 16px 12px;
+  list-style: none;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+}
+.bk__recent li { scroll-snap-align: start; }
+
+.bk__groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 4px 24px; margin: 0; padding: 0; list-style: none; }
+.bk__groups a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 4px 10px;
+  min-height: 48px;
+  color: inherit;
+  text-decoration: none;
+  font-size: 14px;
+}
+.bk__groups .cx-bar { grid-column: 1 / -1; }
+.bk__gname { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.bk__gnum { font: 600 16px/1 var(--serif-latin); }
+.bk__done { padding: 2px 8px; background: var(--ink); color: var(--blush); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; }
+.bk__more { min-height: 44px; margin-top: 4px; font-size: 13px; }
+
+.bk__filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.bk__search, .bk__select {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid rgba(33, 27, 56, 0.3);
+  border-radius: 6px;
+  background: #fff;
+  font-size: 16px;
+}
+.bk__search { flex: 1 1 220px; min-width: 0; }
+.bk__select { flex: 0 1 220px; min-width: 0; }
+.bk__seg { display: inline-flex; border: 1px solid var(--ink); border-radius: 6px; overflow: hidden; }
+.bk__seg button { min-height: 42px; padding: 0 14px; border: 0; background: transparent; font-size: 14px; cursor: pointer; }
+.bk__seg button + button { border-left: 1px solid var(--ink); }
+.bk__seg button[aria-pressed='true'] { background: var(--ink); color: var(--blush); }
+.bk__count { margin: 12px 0 8px; font-size: 12px; color: var(--ink-soft); }
+
+/* Two columns at 375 px (≈ 166 px cards), never narrower than 150 px. */
+.bk__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 16px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 700px) { .bk__grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 24px 18px; } }
+@media (min-width: 1100px) { .bk__grid { grid-template-columns: repeat(auto-fill, minmax(200px, 220px)); } }
+.bk__none { grid-column: 1 / -1; padding: 24px 0; font-size: 14px; color: var(--ink-soft); }
+.bk__loadmore { display: flex; margin: 24px auto 0; }
+
+.bk__contrib { margin: 48px 0 0; padding: 16px; border-top: 1px solid var(--line); font-size: 13px; line-height: 1.7; color: var(--ink-soft); }
+.bk__contrib strong { color: var(--ink); font-family: var(--serif-jp); }
+.bk__contrib a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); font-weight: 600; }
+
+@media (prefers-reduced-motion: reduce) { .bk__cardbtn:hover { transform: none; } }

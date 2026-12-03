@@ -24,6 +24,7 @@ export async function cachedRpc(
   fn: string,
   args: Record<string, unknown>,
   ttlSeconds: number,
+  staleSeconds = STALE_SECONDS,
 ): Promise<Response> {
   const cache = caches.default;
   const key = new Request(cacheKey, { method: 'GET' });
@@ -66,7 +67,7 @@ export async function cachedRpc(
   const stale = new Response(body, {
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': `public, max-age=30, s-maxage=${STALE_SECONDS}`,
+      'Cache-Control': `public, max-age=30, s-maxage=${staleSeconds}`,
     },
   });
   ctx.waitUntil(Promise.all([cache.put(key, response.clone()), cache.put(staleKey, stale)]));

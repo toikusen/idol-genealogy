@@ -1,0 +1,104 @@
+<div class="cx" lang="zh-TW">
+  <header class="cx-head">
+    <a class="cx-brand" routerLink="/gacha"><span>IDOLMAPS</span><strong>{{ t.brand }}</strong></a>
+    <a class="cx-book" routerLink="/gacha">{{ t.goOpen }}</a>
+  </header>
+
+  <main class="bk" id="main-content">
+    <h1 class="bk__title">{{ t.bookTitle }}</h1>
+    <p class="bk__lead">{{ t.bookLead }} {{ t.storedHere }}</p>
+    @if (storage.issue(); as issue) { <p class="cx-warn" role="status">{{ t.issue[issue] }}</p> }
+
+    @switch (loadState()) {
+      @case ('loading') { <p class="bk__state" aria-live="polite">{{ t.loading }}</p> }
+      @case ('failed') { <p class="bk__state">{{ t.loadFailed }} <button type="button" class="cx-link" (click)="load()">{{ t.retry }}</button></p> }
+      @default {
+        <dl class="bk__stats">
+          <div><dt>{{ t.total }}</dt><dd><strong>{{ owned() }}</strong> / {{ catalog()?.pool?.length }}</dd></div>
+          <div><dt>{{ t.groupsDone }}</dt><dd><strong>{{ groupsDone() }}</strong> / {{ groups().length }}</dd></div>
+        </dl>
+
+        @if (storage.count() === 0) {
+          <div class="bk__empty">
+            <p>{{ t.emptyBook }}</p>
+            <a class="cx-btn cx-btn--primary" routerLink="/gacha">{{ t.goOpen }}</a>
+          </div>
+        } @else {
+          <section class="bk__section" aria-labelledby="bk-recent">
+            <h2 id="bk-recent">{{ t.recent }}</h2>
+            <ul class="bk__recent">
+              @for (card of recent(); track card.id) {
+                <li><button type="button" class="bk__cardbtn" [attr.aria-label]="card.name" (click)="open(card)">
+                  <app-collection-card [card]="card" [photoWidth]="480" />
+                </button></li>
+              }
+            </ul>
+          </section>
+        }
+
+        <section class="bk__section" aria-labelledby="bk-groups">
+          <h2 id="bk-groups">{{ t.groupProgress }}</h2>
+          <ul class="bk__groups">
+            @for (g of visibleGroups(); track g.id) {
+              <li>
+                <a [routerLink]="['/collection/groups', g.id]">
+                  <span class="bk__gname">{{ g.name }}</span>
+                  @if (g.have === g.total) { <span class="bk__done">{{ t.complete }}</span> }
+                  <span class="bk__gnum">{{ t.progress(g.have, g.total) }}</span>
+                  <span class="cx-bar"><i [style.width.%]="(g.have / g.total) * 100"></i></span>
+                </a>
+              </li>
+            }
+          </ul>
+          <button type="button" class="cx-link bk__more" (click)="showAllGroups.set(!showAllGroups())">
+            {{ showAllGroups() ? t.showOwned : t.allGroups + '（' + groups().length + '）' }}
+          </button>
+        </section>
+
+        <section class="bk__section" aria-labelledby="bk-cards">
+          <h2 id="bk-cards" class="cx-sr">{{ t.bookTitle }}</h2>
+          <div class="bk__filters">
+            <input type="search" class="bk__search" [placeholder]="t.search" [attr.aria-label]="t.search"
+                   [value]="query()" (input)="setFilter('query', $any($event.target).value)" autocomplete="off">
+            <select class="bk__select" [attr.aria-label]="t.filterLabel" (change)="setFilter('groupId', $any($event.target).value)">
+              <option value="" [selected]="groupId() === ''">{{ t.allGroups }}</option>
+              @for (g of groups(); track g.id) { <option [value]="g.id" [selected]="groupId() === g.id">{{ g.name }}</option> }
+            </select>
+            <div class="bk__seg" role="group" [attr.aria-label]="t.show">
+              <button type="button" [attr.aria-pressed]="show() === 'all'" (click)="setFilter('show', 'all')">{{ t.showAll }}</button>
+              <button type="button" [attr.aria-pressed]="show() === 'owned'" (click)="setFilter('show', 'owned')">{{ t.showOwned }}</button>
+              <button type="button" [attr.aria-pressed]="show() === 'missing'" (click)="setFilter('show', 'missing')">{{ t.showMissing }}</button>
+            </div>
+            <div class="bk__seg" role="group" [attr.aria-label]="t.sortLabel">
+              <button type="button" [attr.aria-pressed]="sort() === 'name'" (click)="setFilter('sort', 'name')">{{ t.sortName }}</button>
+              <button type="button" [attr.aria-pressed]="sort() === 'date'" (click)="setFilter('sort', 'date')">{{ t.sortDate }}</button>
+            </div>
+          </div>
+          <p class="bk__count" aria-live="polite">{{ t.cardsDrawn(list().length) }}</p>
+          <ul class="bk__grid">
+            @for (card of page(); track card.id) {
+              <li>
+                <button type="button" class="bk__cardbtn" (click)="open(card)"
+                        [attr.aria-label]="card.name + (isOwned(card) ? '' : '，' + t.missing)">
+                  <app-collection-card [card]="card" [missing]="!isOwned(card)" [photoWidth]="480" [lazy]="true" />
+                </button>
+              </li>
+            } @empty {
+              <li class="bk__none">{{ t.noMatch }}</li>
+            }
+          </ul>
+          @if (list().length > page().length) {
+            <button type="button" class="cx-btn cx-btn--small bk__loadmore" (click)="limit.set(limit() + 48)">{{ t.showMore(list().length - page().length) }}</button>
+          }
+        </section>
+      }
+    }
+
+    <div class="bk__contrib">
+      <strong>{{ t.missingIdol }}</strong> {{ t.missingIdolText }}
+      <a routerLink="/guide">{{ t.missingIdolLink }} →</a>
+    </div>
+  </main>
+
+  <app-collection-detail />
+</div>

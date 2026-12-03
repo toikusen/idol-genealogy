@@ -1,0 +1,239 @@
+/* Every length inside the card is in cqw, so a card looks the same at any size.
+   Reference width 250 px: 1cqw = 2.5 px. */
+:host {
+  display: block;
+  --paper: #f6f2e9;
+  --ink: #211b38;
+  --serif-jp: 'Shippori Mincho', 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif JP', 'Noto Serif CJK JP', 'Songti TC', serif;
+  --serif-latin: 'Cormorant Garamond', 'Didot', 'Bodoni 72', 'Hoefler Text', Georgia, serif;
+  --sans: 'Hiragino Sans', 'Noto Sans JP', 'PingFang TC', 'Noto Sans TC', system-ui, sans-serif;
+}
+
+.card {
+  position: relative;
+  container-type: inline-size;
+  aspect-ratio: 5 / 7;
+  perspective: 1100px;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.tilt,
+.inner {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+
+.is-tilt .tilt {
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform 0.18s ease-out;
+}
+
+.inner { transition: transform var(--flip, 360ms) cubic-bezier(0.3, 0.1, 0.2, 1); }
+.is-up .inner { transform: rotateY(180deg); }
+
+.face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 5cqw;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  box-shadow: 0 0.5cqw 1.2cqw rgba(20, 16, 30, 0.2), 0 1.6cqw 4cqw rgba(20, 16, 30, 0.16);
+}
+
+/* ── Back: one design for every card, nothing about the member ── */
+.back {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-50 -50 100 100'%3E%3Cg fill='%23f0eade'%3E%3Ccircle cx='0' cy='-19' r='16.5'/%3E%3Ccircle cx='18.07' cy='-5.87' r='16.5'/%3E%3Ccircle cx='11.17' cy='15.37' r='16.5'/%3E%3Ccircle cx='-11.17' cy='15.37' r='16.5'/%3E%3Ccircle cx='-18.07' cy='-5.87' r='16.5'/%3E%3C/g%3E%3Ccircle r='4' fill='%23f6f2e9'/%3E%3C/svg%3E") 0 0 / 20cqw 20cqw,
+    var(--paper);
+}
+
+.back__frame {
+  position: absolute;
+  inset: 5cqw;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4cqw;
+  border: 0.35cqw solid var(--ink);
+  border-radius: 2cqw;
+  outline: 0.2cqw solid rgba(33, 27, 56, 0.35);
+  outline-offset: -1.6cqw;
+}
+
+/* A plain Blush disc behind the mark keeps the pattern out of its clear space. */
+.back__mark {
+  width: 46cqw;
+  height: 46cqw;
+  padding: 7cqw;
+  border-radius: 50%;
+  background: #fdf4f9;
+  box-shadow: 0 0 0 0.3cqw var(--ink);
+}
+
+.back__label {
+  padding: 1.2cqw 3cqw 1cqw 4.4cqw;
+  background: var(--paper);
+  color: var(--ink);
+  font: 600 5.4cqw/1 var(--serif-latin);
+  letter-spacing: 1.4cqw;
+}
+
+/* ── Front: the photo is the card ── */
+.front {
+  transform: rotateY(180deg);
+  background: #1b1726;
+  color: #fff;
+}
+
+.photo { position: absolute; inset: 0; overflow: hidden; background: #2a2438; }
+
+/* Square sources fill the 5:7 frame by height. No sharpening, no grain: the photo is shown as it is. */
+.photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 40%;
+}
+
+/* Circle-on-black source: the frame's corners sit at 0.614 of the photo's radius-to-corner,
+   so 1.28× puts them inside the circle with a margin for the soft rim. */
+.photo.is-disc img { object-position: 50% 50%; transform: scale(1.28); }
+
+/* The fade the name sits on: the same on every card, strong enough for white type on a white wall. */
+.photo::after {
+  content: '';
+  position: absolute;
+  inset: 44% 0 0;
+  background: linear-gradient(to top, rgba(18, 14, 28, 0.9) 0, rgba(18, 14, 28, 0.62) 42%, rgba(18, 14, 28, 0) 100%);
+}
+
+.photo__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5cqw;
+  height: 72%;
+  background: #e9e3d8;
+  color: rgba(33, 27, 56, 0.5);
+  font: 600 3.2cqw/1 var(--serif-latin);
+  letter-spacing: 0.9cqw;
+}
+.photo__empty svg { width: 34cqw; }
+.photo__empty g { fill: none; stroke: currentColor; stroke-width: 0.8; opacity: 0.7; }
+/* With no photo the paper runs to the bottom, and the fade stays for the white type. */
+.photo:has(.photo__empty) { background: #e9e3d8; }
+
+.caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 0 5.6cqw 4.4cqw;
+  text-align: left;
+  text-shadow: 0 0.2cqw 1cqw rgba(18, 14, 28, 0.45);
+}
+
+/* 21 / 24 px at 250 px; long names 18 / 21 px, two lines at most, Latin runs may break. */
+.name {
+  margin: 0;
+  font: 600 8.4cqw/9.6cqw var(--serif-jp);
+  letter-spacing: 0.02em;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.name[data-long] { font-size: 7.2cqw; line-height: 8.4cqw; }
+
+.roman {
+  margin: 0.4cqw 0 0;
+  font: italic 500 4.8cqw/5.6cqw var(--serif-latin);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0.92;
+}
+.no-roman .roman { display: none; }
+
+/* Group 13 / 16 px, one line; the colour (7 px dot + its name) on the right, 8 px apart. */
+.meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3.2cqw;
+  margin-top: 1.6cqw;
+  font: 500 5.2cqw/6.4cqw var(--sans);
+  letter-spacing: 0.02em;
+}
+.group { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.tone {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 1.6cqw;
+  max-width: 40%;
+  font: 500 4.4cqw/6.4cqw var(--sans);
+}
+.tone__name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* One neutral 1 px ring on every dot: white, navy and black all stay visible. No colour: the ring alone. */
+.swatch {
+  flex: none;
+  width: 2.8cqw;
+  height: 2.8cqw;
+  border-radius: 50%;
+  background: var(--mc, transparent);
+  box-shadow: 0 0 0 0.4cqw rgba(255, 255, 255, 0.78);
+}
+.no-color .swatch { background: transparent; }
+
+.sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(112deg, transparent 32%, rgba(255, 255, 255, 0.45) 49%, transparent 64%) var(--gx, 50%) 0 / 260% 100%;
+  mix-blend-mode: soft-light;
+  opacity: var(--glow, 0);
+  transition: opacity 0.25s ease;
+}
+
+/* ── Not collected yet: the same frame on paper, name and colour kept, nothing grey or crossed out ── */
+.is-missing .front { background: var(--paper); color: var(--ink); }
+.is-missing .photo { background: var(--paper); }
+.is-missing .photo::after { display: none; }
+.is-missing .photo__empty { height: 70%; background: none; color: rgba(33, 27, 56, 0.28); }
+.is-missing .face { box-shadow: inset 0 0 0 0.4cqw rgba(33, 27, 56, 0.26); }
+.is-missing .caption { text-shadow: none; }
+.is-missing .swatch { box-shadow: 0 0 0 0.4cqw rgba(33, 27, 56, 0.4); }
+
+.new {
+  position: absolute;
+  top: -2.4cqw;
+  right: 5cqw;
+  padding: 1.5cqw 3cqw 1.3cqw 3.6cqw;
+  background: #fdf4f9;
+  color: #211b38;
+  box-shadow: 0 0.4cqw 1.2cqw rgba(20, 16, 30, 0.25);
+  font: 600 3.8cqw/1 var(--serif-latin);
+  letter-spacing: 0.9cqw;
+  animation: new-in 0.3s 0.3s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+}
+@keyframes new-in { from { opacity: 0; transform: translateY(2cqw); } }
+
+@media (prefers-reduced-motion: reduce) {
+  /* No rotation: the faces swap with a short fade instead. */
+  .inner, .is-up .inner, .is-tilt .tilt { transform: none; transition: none; }
+  .front { transform: none; opacity: 0; transition: opacity 0.15s linear; }
+  .back { transition: opacity 0.15s linear; }
+  .is-up .front { opacity: 1; }
+  .is-up .back { opacity: 0; }
+  .new { animation: none; }
+}

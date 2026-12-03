@@ -1,0 +1,58 @@
+<div class="cx" lang="zh-TW">
+  <header class="cx-head">
+    <a class="cx-brand" routerLink="/gacha"><span>IDOLMAPS</span><strong>{{ t.brand }}</strong></a>
+    <a class="cx-book" routerLink="/collection">{{ t.bookCount(storage.count()) }}</a>
+  </header>
+
+  <main class="bk" id="main-content">
+    <a class="gp__back" routerLink="/collection">← {{ t.backToBook }}</a>
+    @switch (loadState()) {
+      @case ('loading') { <p class="bk__state" aria-live="polite">{{ t.loading }}</p> }
+      @case ('failed') { <p class="bk__state">{{ t.loadFailed }} <button type="button" class="cx-link" (click)="load()">{{ t.retry }}</button></p> }
+      @default {
+        @if (group(); as g) {
+          <div class="gp__head">
+            <div class="gp__photo" aria-hidden="true">
+              @if (photo(); as src) { <img [src]="src | supabaseImg: 192" alt="" width="96" height="96"> }
+            </div>
+            <div class="gp__titles">
+              <p class="gp__eyebrow">GROUP COLLECTION</p>
+              <h1 class="bk__title">{{ g.name }}</h1>
+              <p class="gp__count"><strong>{{ have() }}</strong> / {{ cards().length }}</p>
+            </div>
+          </div>
+          <span class="cx-bar gp__bar"><i [style.width.%]="(have() / cards().length) * 100"></i></span>
+
+          @if (complete()) {
+            <div class="gp__complete" role="status">
+              <p class="gp__stamp"><span>{{ t.completeLong }}</span><strong>{{ t.complete }}！</strong></p>
+              <button type="button" class="cx-btn cx-btn--primary cx-btn--small" (click)="share.open()">{{ t.share }}</button>
+            </div>
+          }
+
+          <div class="gp__actions">
+            <a class="cx-btn cx-btn--primary cx-btn--small" routerLink="/gacha" [queryParams]="{ group: g.id }">{{ t.openGroupPack }}</a>
+            <a class="cx-btn cx-btn--small" [routerLink]="['/group', g.id]" (click)="trackGroupDetail()">{{ t.groupPage }}</a>
+          </div>
+
+          <ul class="bk__grid gp__grid">
+            @for (card of cards(); track card.id) {
+              <li>
+                <button type="button" class="bk__cardbtn" (click)="open(card)"
+                        [attr.aria-label]="card.name + (isOwned(card) ? '' : '，' + t.missing)">
+                  <app-collection-card [card]="card" [missing]="!isOwned(card)" [photoWidth]="480" />
+                </button>
+              </li>
+            }
+          </ul>
+          <app-collection-share #share [cards]="cards()" kind="complete" [title]="g.name" [path]="'/gacha?group=' + g.id" />
+        } @else {
+          <p class="bk__state">{{ t.groupNotFound }}</p>
+          <a class="cx-btn cx-btn--small" routerLink="/collection">{{ t.backToBook }}</a>
+        }
+      }
+    }
+  </main>
+
+  <app-collection-detail [sharePath]="group() ? '/gacha?group=' + group()!.id : '/gacha'" />
+</div>

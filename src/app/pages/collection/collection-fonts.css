@@ -1,0 +1,23 @@
+/* Self-hosted Cormorant Garamond (SIL OFL, public/collection/fonts/OFL.txt), Latin subset.
+   Japanese and Chinese use the system Mincho / sans stacks. Included by each COLLECTION page. */
+@font-face {
+  font-family: 'Cormorant Garamond';
+  src: url('/collection/fonts/cormorant-garamond-500.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Cormorant Garamond';
+  src: url('/collection/fonts/cormorant-garamond-600.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Cormorant Garamond';
+  src: url('/collection/fonts/cormorant-garamond-500-italic.woff2') format('woff2');
+  font-weight: 500;
+  font-style: italic;
+  font-display: swap;
+}

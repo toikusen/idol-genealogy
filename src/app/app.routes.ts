@@ -226,6 +226,19 @@ export const routes: Routes = [
     path: 'wanted',
     loadComponent: () => import('./pages/wanted/wanted.component').then(m => m.WantedComponent)
   },
+  // idolmaps COLLECTION
+  {
+    path: 'gacha',
+    loadComponent: () => import('./pages/collection/gacha.component').then(m => m.GachaComponent),
+  },
+  {
+    path: 'collection',
+    loadComponent: () => import('./pages/collection/collection-book.component').then(m => m.CollectionBookComponent),
+  },
+  {
+    path: 'collection/groups/:id',
+    loadComponent: () => import('./pages/collection/collection-group.component').then(m => m.CollectionGroupComponent),
+  },
   {
     path: '**',
     loadComponent: () => import('./pages/not-found/not-found.component').then(m => m.NotFoundComponent)
