@@ -2,9 +2,29 @@
 
 這個分支**沒有**套用 migration、沒有部署。程式在 migration 未套用時也能動：`COLLECTION_RPC_LIVE = false`（`src/app/core/collection-catalog.service.ts`）時，卡池讀既有的 `get_sukigao_candidates` ＋ `groups` ＋ `members.color_name`，每張卡都當作 active。
 
+## 上線前檢查：本機重現正式環境（必做，過了才合併）
+
+`ng serve`、`pnpm build` 與一般 e2e 都不經過 Cloudflare Pages 的資產伺服器與 `_redirects`，而 middleware 的去尾斜線只在 hostname 為 `idolmaps.com` 時生效。2026-12-03 第一次上線的 `/gacha` 轉址迴圈（Pages 308 → `/gacha/`，middleware 301 → `/gacha`）就是這樣漏掉的。
+
+```sh
+pnpm -s test:functions        # 含 scripts/redirects.test.ts：每個 prerender 靜態路由都要有 `<route> <route>/ 200`
+pnpm build
+npx wrangler pages dev dist/idol-genealogy/browser --port 8790 --ip 127.0.0.1 --compatibility-date=2026-05-25
+# 另一個終端：一定要帶正式站的 Host，middleware 才會套用正式站規則
+for p in /gacha /gacha/ "/gacha?group=<group id>" /collection /collection/groups/<group id> /groups /companies /members /; do
+  curl -s -o /dev/null -w "%{http_code} %{redirect_url}  $p\n" -H "Host: idolmaps.com" "http://127.0.0.1:8790$p"
+done
+E2E_BASE_URL=http://idolmaps.com E2E_HOST_MAP=127.0.0.1:8790 npx playwright test
+```
+
+預期：`/gacha`、`/groups`、`/companies`、`/members`、`/` 為 200；`/gacha/`、`/collection/` 為 301 到無斜線版本（只跳一次）；`/gacha?group=` 200 且 `X-Robots-Tag: noindex, follow`；`/collection*` 200 且 `X-Robots-Tag: noindex, nofollow`；e2e 全過。
+
+- `--compatibility-date`：wrangler 4.93 內建的 runtime 最新只支援到 2026-05-25，不指定會用今天的日期而啟動失敗。
+- `E2E_HOST_MAP` 模式下，e2e 把 `idolmaps.com`（含 Chrome 因 HSTS 升級成 https 的請求）轉送到本機 Pages 並帶正式站 Host，同時封鎖 Service Worker（它的請求會繞過 Playwright 直達正式站）與 AdSense（自動廣告的插頁 `#google_vignette` 會攔下連結點擊）。
+
 ## 階段 A：不套 migration 直接上線（可行）
 
-1. 合併到 master → Cloudflare Pages 照常 build（`pnpm build` 會重產 prerender／sitemap，/gacha 進 sitemap）。
+1. 先完成上面的「上線前檢查」。合併到 master → Cloudflare Pages 照常 build（`pnpm build` 會重產 prerender／sitemap，/gacha 進 sitemap）。
 2. 上線後檢查：
    - `https://idolmaps.com/gacha` 回 200，`<link rel=canonical>` 為 `https://idolmaps.com/gacha`，robots `index, follow`。
    - `/collection`、`/collection/groups/<id>` 回 SPA shell，`X-Robots-Tag: noindex`（`functions/_middleware.ts` 的 `isSpaRoute`）。
