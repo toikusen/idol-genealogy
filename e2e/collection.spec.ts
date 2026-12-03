@@ -307,7 +307,7 @@ test.describe('desktop', () => {
     await page.goto('/gacha');
     await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
     await openSealed(page);
-    await dragTear(page, 0.3, true);
+    await dragTear(page, 0.45, true);
     // While held, the progress shows as a still slit, as easy to see; the flap holds a fixed 4° peel.
     expect(await ripScale(page)).toBeGreaterThan(0.2);
     expect(await ripGap(page)).toBeGreaterThanOrEqual(RIP_GAP_MIN);

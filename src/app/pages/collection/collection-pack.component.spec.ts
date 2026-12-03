@@ -177,6 +177,10 @@ describe('CollectionPackComponent', () => {
     const fixedBox = el.querySelector('.win:not(.win--lifted)')!.getBoundingClientRect();
     // The two windows meet at the rip's end; the fixed one is not lifted.
     expect(Math.abs(fixedBox.left - (win.right))).toBeLessThan(1);
+    // The pouch below the line does not move, and the offsets are whole device pixels (no resampling).
+    expect((el.querySelector('.body') as HTMLElement).style.transform).toBe('');
+    const shift = new DOMMatrix(getComputedStyle(el.querySelector('.win:not(.win--lifted)')!).transform).e * devicePixelRatio;
+    expect(shift).toBeCloseTo(Math.round(shift), 6);
     expect(fixedBox.top).toBeCloseTo((el.querySelector('.seal') as HTMLElement).getBoundingClientRect().top, 3);
     fixture.destroy();
   });

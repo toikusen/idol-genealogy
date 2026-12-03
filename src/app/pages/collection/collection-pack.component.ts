@@ -323,22 +323,26 @@ export class CollectionPackComponent {
     const { notchX, endX } = this.art();
     const tip = notchX + p * (endX - notchX);
     const lift = flapLift(p, this.reduced());
+    // Whole device pixels: a window and its content shifted by a fractional amount would be resampled,
+    // and the untorn strip would no longer match the closed pack pixel for pixel.
+    const width = this.packRef().nativeElement.getBoundingClientRect().width;
+    const dpr = globalThis.devicePixelRatio || 1;
+    const at = Math.round((tip / 100) * width * dpr) / dpr;
+    const off = at - width;
     const set = (el: HTMLElement | null, transform: string) => {
       if (el) el.style.transform = transform;
     };
-    set(this.part('fixed'), `translateX(${tip}%)`);
-    set(this.part('fixedIn'), `translateX(${-tip}%)`);
-    set(this.part('lifted'), `translateX(${tip - 100}%) skewY(${lift}deg)`);
-    set(this.part('liftedIn'), `translateX(${100 - tip}%)`);
+    set(this.part('fixed'), `translateX(${at}px)`);
+    set(this.part('fixedIn'), `translateX(${-at}px)`);
+    set(this.part('lifted'), `translateX(${off}px) skewY(${lift}deg)`);
+    set(this.part('liftedIn'), `translateX(${-off}px)`);
     // The inside of the pouch shows from the notch to the rip's end: another window, same trick.
     const rip = this.part('rip');
-    set(rip, `translateX(${tip - 100}%)`);
-    set(this.part('ripIn'), `translateX(${100 - tip}%)`);
+    set(rip, `translateX(${off}px)`);
+    set(this.part('ripIn'), `translateX(${-off}px)`);
     if (rip) rip.dataset['progress'] = p.toFixed(3);
-    set(this.part('tip'), `translateX(${tip}%)`);
-    const nudge = `translateX(${(Math.min(p, 1) * 2).toFixed(2)}px)`;
-    set(this.part('body'), nudge);
-    set(this.part('sink'), nudge);
+    set(this.part('tip'), `translateX(${at}px)`);
+    // The pouch below the line stays put: the untorn strip must meet it exactly as on the closed pack.
   }
 
   private readonly onDown = (e: PointerEvent): void => {
