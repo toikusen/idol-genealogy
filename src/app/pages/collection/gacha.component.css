@@ -34,10 +34,20 @@
 .cx-cta .cx-btn--primary { flex: 1 1 auto; min-width: 0; }
 .cx-cta .cx-btn { padding: 0 16px; white-space: nowrap; }
 
-.cx-switch { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 6px; font-size: 14px; cursor: pointer; }
+.cx-switch { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px 0 8px; font-size: 14px; white-space: nowrap; cursor: pointer; }
 .cx-switch input { width: 18px; height: 18px; accent-color: var(--ink); }
 
-.cx-pool { margin: 6px 0 0; min-height: 20px; font-size: 13px; color: var(--ink-soft); }
+/* Short screens (375×667, 1024×768): the first-visit cookie banner covers the bottom ~210 px, so the pack
+   gives up height until the pack chips, the quick-open switch and both open buttons sit above it. */
+@media (max-height: 800px) {
+  .cx-hero { padding-top: 12px; }
+  .cx-eyebrow { display: none; }
+  .cx-headline { margin-top: 0; }
+  .cx-hero__pack { width: min(52vw, 280px, 18dvh); margin: 10px 0; }
+  .cx-cta { margin-top: 10px; }
+}
+
+.cx-pool { margin: 8px 0 0; min-height: 20px; font-size: 13px; color: var(--ink-soft); }
 
 /* ── How it works, storage, contribution ── */
 .cx-about {

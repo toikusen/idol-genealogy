@@ -110,3 +110,19 @@ test('reduced motion and keyboard: no rotation, Enter flips, results are announc
   await page.keyboard.press('Escape');
   await expect(stage(page)).toHaveCount(0);
 });
+
+for (const [width, height] of [[375, 667], [390, 844], [1024, 768]]) {
+  test(`first visit at ${width}×${height}: the cookie banner covers none of the pack controls`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/gacha');
+    await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
+    const banner = page.locator('.cookie-banner');
+    await expect(banner).toBeVisible();
+    const top = (await banner.boundingBox())!.y;
+    const controls = page.locator('.cx-packs .cx-chip, .cx-packs .cx-switch, .cx-cta .cx-btn');
+    expect(await controls.count()).toBe(5);
+    for (const box of await controls.evaluateAll(els => els.map(e => e.getBoundingClientRect().bottom))) {
+      expect(box).toBeLessThanOrEqual(top);
+    }
+  });
+}

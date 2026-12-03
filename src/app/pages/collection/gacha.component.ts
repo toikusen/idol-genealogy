@@ -102,7 +102,8 @@ export class GachaComponent implements OnDestroy {
   protected readonly announcement = signal('');
   /** Groups this pack added a new card to, with the progress after the pack. */
   protected readonly touchedGroups = signal<GroupProgress[]>([]);
-  protected readonly sharePath = computed(() => (this.stageKind() === 'group' && this.groupId() ? `/gacha?group=${this.groupId()}` : '/gacha'));
+  /** Snapshotted with stageTitle when the pack opens, so a later ?group= change cannot split link and image. */
+  protected readonly sharePath = signal('/gacha');
 
   private readonly heroPack = viewChild<ElementRef<HTMLElement>>('heroPack');
   private readonly stagePack = viewChild<CollectionPackComponent>('stagePack');
@@ -179,7 +180,8 @@ export class GachaComponent implements OnDestroy {
     this.groupId.set(id);
     this.packKind.set('group');
     this.unknownGroup.set(false);
-    // No group id: pack choices must not add up to a group popularity table.
+    // No group id in the event. The URL below does carry it; AnalyticsService strips it from
+    // page_location (analyticsPath), so neither path adds up to a group popularity table.
     this.analytics.trackEvent('pack_select', { pack_type: 'group' });
     void this.router.navigate([], { queryParams: { group: id }, replaceUrl: true });
   }
@@ -225,6 +227,7 @@ export class GachaComponent implements OnDestroy {
     this.openedCount.set(ids.length);
     this.stageKind.set(packId === 'all' ? 'all' : 'group');
     this.stageTitle.set(this.group()?.name ?? '');
+    this.sharePath.set(sharePathFor(packId));
     this.packStage.set('sealed');
     this.packLeaving.set(false);
     this.announcement.set('');
@@ -445,4 +448,9 @@ export class GachaComponent implements OnDestroy {
       return img.decode();
     }));
   }
+}
+
+/** The link shared with a pack: the pack the reader can open themselves. */
+export function sharePathFor(packId: string): string {
+  return packId === 'all' ? '/gacha' : `/gacha?group=${packId}`;
 }

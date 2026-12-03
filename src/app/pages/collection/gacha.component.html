@@ -20,6 +20,11 @@
               (click)="openGroupPicker()">
         @if (packKind() === 'group' && group(); as g) { {{ g.name }} ▾ } @else { {{ t.packGroup }} ▾ }
       </button>
+      <!-- Up here, not under the buttons: on a phone's first visit the cookie banner covers the space below them. -->
+      <label class="cx-switch">
+        <input type="checkbox" [checked]="storage.doc().settings.fast" (change)="setFast($any($event.target).checked)">
+        <span>{{ t.fast }}</span>
+      </label>
     </div>
     @if (unknownGroup()) { <p class="cx-note" role="status">{{ t.unknownGroup }}</p> }
 
@@ -27,10 +32,6 @@
       <button type="button" class="cx-btn cx-btn--primary" [disabled]="!ready()" (click)="open(5)">{{ t.open(packCount() || 5) }}</button>
       <button type="button" class="cx-btn" [disabled]="!ready()" (click)="open(1)">{{ t.openOne }}</button>
     </div>
-    <label class="cx-switch">
-      <input type="checkbox" [checked]="storage.doc().settings.fast" (change)="setFast($any($event.target).checked)">
-      <span>{{ t.fast }}</span>
-    </label>
 
     <p class="cx-pool" aria-live="polite">
       @switch (loadState()) {

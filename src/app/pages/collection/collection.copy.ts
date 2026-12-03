@@ -35,7 +35,7 @@ export const COPY = {
   newCards: (n: number) => `其中 ${n} 張是新收藏`,
   allSeen: '都已經在收藏冊裡了',
   groupProgress: '團體收藏進度',
-  complete: 'コンプリート',
+  complete: '收集完成',
   completeLong: 'COMPLETE COLLECTION',
   share: '分享',
   card: (i: number) => `第 ${i} 張`,
@@ -92,7 +92,7 @@ export const COPY = {
   othersLead: '已不在現役名單或照片已下架的卡，會一直留在你的收藏冊裡。',
 
   // Contribution
-  missingIdol: '推しがいない？',
+  missingIdol: '找不到你的推？',
   missingIdolText: '找不到喜歡的偶像或團體？資料由粉絲一起維護，你也可以提案新增。',
   missingIdolLink: '看看怎麼提案新增',
 
@@ -102,7 +102,7 @@ export const COPY = {
   shareFormatStory: '直式（限動）',
   shareText: '分享文字',
   shareDefault: (pack: boolean) => (pack ? 'idolmaps 開了一包偶像卡！你也來遇見新的推吧。' : 'idolmaps 抽到這張偶像卡！你也來遇見新的推吧。'),
-  shareTags: '#idolmaps #アイドルコレクション',
+  shareTags: '#idolmaps #偶像收藏卡',
   shareGenerating: '正在產生圖片…',
   shareFailed: '圖片產生失敗，請再試一次。',
   shareNative: '分享圖片',

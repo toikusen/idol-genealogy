@@ -33,6 +33,11 @@ for (const [w, h] of sizes) {
   await page.waitForFunction(() => !document.querySelector('.cx-cta .cx-btn--primary')?.hasAttribute('disabled'), null, { timeout: 30000 });
   await page.waitForTimeout(1500);
   await shot('1-home-first-visit');
+  const covered = await page.evaluate(() => {
+    const top = document.querySelector('.cookie-banner')?.getBoundingClientRect().top ?? Infinity;
+    return [...document.querySelectorAll('.cx-packs .cx-chip, .cx-packs .cx-switch, .cx-cta .cx-btn')]
+      .filter(e => e.getBoundingClientRect().bottom > top).map(e => e.textContent.trim());
+  });
   const consent = page.getByRole('button', { name: '我了解，繼續瀏覽' });
   if (await consent.isVisible().catch(() => false)) await consent.click();
   await shot('1-home');
@@ -85,7 +90,7 @@ for (const [w, h] of sizes) {
 
   const cls = await page.evaluate(() => window.__cls);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
-  report.push({ width: w, errors, cls: Number(cls.toFixed(4)), horizontalScroll: overflow });
+  report.push({ width: w, errors, cls: Number(cls.toFixed(4)), horizontalScroll: overflow, coveredByCookieBanner: covered });
   await context.close();
 }
 await browser.close();
