@@ -13,7 +13,7 @@ export type PackVariant = 'all' | 'group';
  *           <stem>@2x.webp, <stem>.png (transparent, the tear line straight across). The group pack
  *           leaves out the group name, which is set live. null: the CSS pouch and CSS print.
  *   open    the same pack after the tear (same canvas, cap gone). null: the CSS mouth.
- *           Stems carry the art round (pack-all-r3): /collection/* is cached for 30 days
+ *           Stems carry the art round (pack-all-r4): /collection/* is cached for 30 days
  *           (public/_headers), so a new picture ships under a new name and only these strings change.
  *   height  pack height as a % of its width (the picture's aspect ratio × 100).
  *   tearY   the tear line, % of the width down from the top edge (measured on the picture).
@@ -32,8 +32,8 @@ export const PACK_ARTS = {
    * tear line y = 367 (deepest point of the notch), notch tip x = 76, right edge x = 1186.
    */
   fullart: {
-    base: { all: 'pack-all-r3', group: 'pack-group-r3' },
-    open: { all: 'open-all-r3', group: 'open-group-r3' },
+    base: { all: 'pack-all-r4', group: 'pack-group-r4' },
+    open: { all: 'open-all-r4', group: 'open-group-r4' },
     height: 164, tearY: 29.36, notchX: 6.08, endX: 94.88,
   },
   /** The CSS pouch from IDOL-016: the fallback when the picture does not load. */

@@ -326,7 +326,7 @@
 .has-image .wall { left: var(--notch); right: calc(100% - var(--end)); top: var(--tear); }
 
 /* Group name on the group pack (IDOL-017 compose.py, 1250-px canvas: 1 px = 0.08cqw): left 112, cap top 1862,
-   60 px shrinking to fit 1020 px, #FFF8FD with a soft #311345 halo (blur 8, laid twice). */
+   60 px shrinking to fit 1020 px, #FFF8FD with a soft #311345 halo. */
 .pack-name {
   position: absolute;
   left: 8.96cqw;
@@ -334,8 +334,10 @@
   max-width: 81.6cqw;
   margin: 0;
   color: #fff8fd;
-  font: 400 calc(var(--name) * 0.08cqw)/1 'Heiti TC', 'STHeiti', 'PingFang TC', 'Hiragino Sans', 'Noto Sans TC', 'Noto Sans JP', var(--sans);
-  text-shadow: 0 0 1.28cqw #311345, 0 0 1.28cqw #311345;
+  /* Regular, not Medium: a browser sets this face heavier than the art's renderer, and one soft halo keeps the
+     strokes thin (checked against pack-group-sample.png). PingFang first: Heiti is not on iOS. */
+  font: 400 calc(var(--name) * 0.08cqw)/1 'PingFang TC', 'Heiti TC', 'Hiragino Sans', 'Noto Sans TC', 'Noto Sans JP', var(--sans);
+  text-shadow: 0 0 1.28cqw rgba(49, 19, 69, 0.85);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

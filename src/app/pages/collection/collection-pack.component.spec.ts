@@ -18,7 +18,7 @@ describe('collection pack art', () => {
   });
 
   it('serves 1x and 2x WebP', () => {
-    expect(packSrcset('pack-all-r3')).toBe('/collection/pack/pack-all-r3.webp 1x, /collection/pack/pack-all-r3@2x.webp 2x');
+    expect(packSrcset('pack-all-r4')).toBe('/collection/pack/pack-all-r4.webp 1x, /collection/pack/pack-all-r4@2x.webp 2x');
   });
 
   it('sets the group name at 60 px and shrinks it 2 px at a time to fit 1020 px', () => {

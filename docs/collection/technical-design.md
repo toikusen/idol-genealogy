@@ -72,3 +72,7 @@ interface DrawResult { drawId: string; packId: string; cardIds: string[]; create
 **Phase 2**：色彩卡包（需色系歸類）、每日主題、新邂逅卡包、挑戰、成就、會員同步。地區卡包要先有地區資料。
 
 **Phase 3**：活動卡包、授權衣裝系列、官方合作。
+
+## 卡包圖載入（IDOL-016／017）
+
+- 已知且接受（PM 2026-12-03）：從 `/gacha?group=<id>` 進站時，預渲染的 HTML 是全偶像包，首屏會先載入 `pack-all` 再換成 `pack-group`，多一張圖（1x 約 34 KB／2x 約 93 KB）。
