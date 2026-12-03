@@ -384,11 +384,15 @@ export class GachaComponent implements OnDestroy {
   }
 
   private goTo(index: number): void {
+    // Focus follows only when it was on the cards (that card is about to hide) or nowhere; a focused
+    // control elsewhere (the step button, close, share) keeps it.
+    const active = document.activeElement;
+    const list = this.cardsEl()?.nativeElement;
+    const onCards = !active || active === document.body || !!list?.contains(active);
     this.current.set(index);
     this.announcement.set(COPY.position(index + 1, this.cards().length));
-    // The card that had focus is now hidden: hand focus to the new one, unless the step button has it.
+    if (!onCards) return;
     void nextFrame().then(() => {
-      if (document.activeElement === this.soloBtn()?.nativeElement) return;
       (this.cardsEl()?.nativeElement.querySelector('li.is-current button') as HTMLElement | null)?.focus({ preventScroll: true });
     });
   }

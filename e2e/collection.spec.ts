@@ -286,6 +286,30 @@ test('phone: one card at a time, swipe to the next, the fifth offers the whole p
   await expect(solo).toHaveText('翻開');
   // The card that had focus went off stage: focus follows to the one on screen.
   await expect(stage(page).locator('.cx-cards li.is-current .cx-slot')).toBeFocused();
+  // Focus elsewhere (the skip button) stays put on a swipe.
+  const skipButton = page.getByRole('button', { name: '跳過', exact: true });
+  await skipButton.focus();
+  await stage(page).locator('.cx-cards').evaluate(list => {
+    const box = list.getBoundingClientRect();
+    const y = box.top + box.height / 2;
+    const send = (type: string, x: number) =>
+      list.dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, clientX: x, clientY: y }));
+    send('pointerdown', box.left + box.width * 0.7);
+    send('pointerup', box.left + box.width * 0.7 - 120);
+  });
+  await expect(stage(page).locator('.cx-stage__pos')).toHaveText('4 / 5');
+  await page.waitForTimeout(100);
+  await expect(skipButton).toBeFocused();
+  // Back to card 3 (a right swipe) for the rest of the walk.
+  await stage(page).locator('.cx-cards').evaluate(list => {
+    const box = list.getBoundingClientRect();
+    const y = box.top + box.height / 2;
+    const send = (type: string, x: number) =>
+      list.dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, clientX: x, clientY: y }));
+    send('pointerdown', box.left + box.width * 0.3);
+    send('pointerup', box.left + box.width * 0.3 + 120);
+  });
+  await expect(stage(page).locator('.cx-stage__pos')).toHaveText('3 / 5');
   await page.setViewportSize({ width: 1024, height: 768 });
   await expect(stage(page).locator('.cx-cards li:visible')).toHaveCount(5);
   await expect(page.getByText('已翻開 1 / 5')).toBeVisible();

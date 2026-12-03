@@ -76,3 +76,5 @@ interface DrawResult { drawId: string; packId: string; cardIds: string[]; create
 ## 卡包圖載入（IDOL-016／017）
 
 - 已知且接受（PM 2026-12-03）：從 `/gacha?group=<id>` 進站時，預渲染的 HTML 是全偶像包，首屏會先載入 `pack-all` 再換成 `pack-group`，多一張圖（1x 約 34 KB／2x 約 93 KB）。
+- 已知限制（Seri 複審 49b1d35e，不改）：首頁卡包在全偶像／團體之間切換時，新的圖不經 decode 閘（首頁卡包本來就不能撕，只可能短暫空白），decode 閘只在卡包元件第一次畫出時檢查一次。
+- 已知限制（同上，不改）：`setPointerCapture` 失敗時（極少見），撕到一半在卡包外放開不會收到 pointerup，手勢會停在 tearing，要再撕需先在卡包上點一下讓 pointerup 送達；「直接撕開」按鈕不受影響。
