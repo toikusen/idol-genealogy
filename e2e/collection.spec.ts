@@ -11,6 +11,33 @@ const seedRandom = (page: Page, seed: number) => page.addInitScript(s => {
   };
 }, seed);
 
+// Production-like run against `wrangler pages dev` (playwright.config.ts): every idolmaps.com request
+// (http, or https after Chrome's HSTS upgrade) goes to the local Pages server with the production
+// Host header, redirects included.
+const hostMap = process.env['E2E_HOST_MAP'];
+if (hostMap) {
+  test.beforeEach(async ({ context }) => {
+    // A production build loads AdSense, whose auto ads can open a full-page vignette on a link tap
+    // (#google_vignette) and hold the navigation. The flow under test is ours, so ads stay out.
+    await context.route(/googlesyndication\.com|doubleclick\.net|adtrafficquality\.google/, route => route.abort());
+    await context.route(/^https?:\/\/idolmaps\.com\//, async route => {
+      const request = route.request();
+      const url = new URL(request.url());
+      try {
+        const response = await route.fetch({
+          url: `http://${hostMap}${url.pathname}${url.search}`,
+          headers: { ...request.headers(), host: 'idolmaps.com' },
+          maxRedirects: 0,
+        });
+        await route.fulfill({ response });
+      } catch {
+        // The page closed with this request still in flight (end of test): nothing to deliver.
+        await route.abort().catch(() => undefined);
+      }
+    });
+  });
+}
+
 const openButton = (page: Page) => page.getByRole('button', { name: /^開啟 \d 張卡包$/ }).last();
 const stage = (page: Page) => page.locator('.cx-stage');
 const resultNames = async (page: Page) =>
