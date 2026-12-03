@@ -82,7 +82,7 @@ interface DrawResult { drawId: string; packId: string; cardIds: string[]; create
   - 根因：IDOL-016 只有缺口上 44×44 px 的 grip 能開始拖曳（1440 時一半在卡包外），其他地方按下都算點擊，點擊直接 emit `tear`；所以 owner 點卡包就自動撕完，在封口中段拖則完全沒反應。
   - 起點：封口一帶都可以（`inTearBand`）：卡包頂端到撕線下方 max(32 px, 14cqw)，整個寬度；袋身按下不撕。橫向移動超過 6 px 且橫多於直才算開始撕，否則交給捲頁（卡包 `touch-action: pan-y`，橫拖不被捲動搶走，直滑照常捲頁）。
   - 方向：左右都可以，方向在開始撕的那一刻定；裂口永遠從左側缺口往右走（圖只有一個缺口），進度＝該方向位移／撕線長度，拖回去裂口跟著合上。
-  - 放開：< 60%（`TEAR_DONE` 沿用）彈回（`TEAR_BACK_MS` 200 ms × 已撕比例；reduced motion 直接歸零）；≥ 60% 或拖到底自動撕完。pointercancel、第二根手指（非 primary）一律不撕、彈回。彈回途中再按下會從當下位置接著撕。
+  - 放開：< 60%（`TEAR_DONE` 沿用）彈回（`TEAR_BACK_MS` 200 ms × 已撕比例；reduced motion 直接歸零）；≥ 60% 或拖到底自動撕完。pointercancel 一律不撕、彈回；第二根手指（非 primary）被忽略，第一指繼續拉。`tear` 送出後到切到 opening 之前，再按下不會起新手勢。彈回途中再按下會從當下位置接著撕。
   - 點一下：不撕；封口輕晃（`seal-wiggle`，reduced motion 不晃）＋顯示提示「按住封口往旁邊拉開」。提示第一包自動出現，之後的包只在點擊後出現。
   - 替代：「幫我撕開」次要（ghost）按鈕，開包時自動聚焦，Enter／Space 可撕；卡包本身不加 tab stop（按鈕已涵蓋鍵盤）。快速模式與 reduced motion 行為不變。
   - 寫入：結果在進入 SEALED 前就寫入；`tear` 只把等待中的 promise resolve 一次，拖一半切頁／重整不會再寫（e2e 驗證）。

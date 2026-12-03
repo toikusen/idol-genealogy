@@ -198,11 +198,25 @@ describe('CollectionPackComponent', () => {
     send('pointerup', 190, 31);
     expect(tears()).toBe(0);
     expect(progress(el)).toBe(0);
-    // A second finger is ignored.
+    // A second finger is ignored; the first keeps pulling.
     drag(send, 10, 30, 40);
     send('pointermove', 240, 31, { pointerId: 2, isPrimary: false });
     send('pointerup', 240, 31, { pointerId: 2, isPrimary: false });
     expect(progress(el)).toBeLessThan(0.3);
+    send('pointermove', 110, 31);
+    expect(progress(el)).toBeGreaterThan(0.4);
+    fixture.destroy();
+  });
+
+  it('takes no new press once the tear went out, before the parent opens it', async () => {
+    const { fixture, el, send, tears } = await ready(true);
+    drag(send, 10, 30, 180);
+    send('pointerup', 190, 31);
+    expect(tears()).toBe(1);
+    drag(send, 10, 30, 300);
+    send('pointerup', 310, 31);
+    expect(tears()).toBe(1);
+    expect(el.querySelector('.pack')!.classList).not.toContain('is-nudged');
     fixture.destroy();
   });
 

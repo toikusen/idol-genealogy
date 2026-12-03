@@ -222,6 +222,8 @@ export class CollectionPackComponent {
 
   private progress = 0;
   private gesture: Gesture | null = null;
+  /** `tear` went out: no new gesture until the parent takes over (phase → opening). */
+  private torn = false;
   private suppressClick = false;
   /** The rip springing shut after a short release; a new press stops it where it is. */
   private springing: AbortController | null = null;
@@ -339,7 +341,7 @@ export class CollectionPackComponent {
   private readonly onDown = (e: PointerEvent): void => {
     // A press that never got its pointerup (released outside the pack, say) is simply replaced;
     // only a tear in progress holds the pointer, and it has it captured.
-    if (!this.canTear() || this.gesture?.state === 'tearing' || !e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (!this.canTear() || this.torn || this.gesture?.state === 'tearing' || !e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
     const box = this.packRef().nativeElement.getBoundingClientRect();
     const { tearY, notchX, endX } = this.art();
     const inBand = inTearBand(e.clientY - box.top, (tearY * box.width) / 100, box.width);
@@ -389,7 +391,7 @@ export class CollectionPackComponent {
     this.gesture = null;
   };
 
-  /** The system took the gesture (scroll, call, palm, a second finger): never a tear, the rip springs shut. */
+  /** The system took the gesture (scroll, call, palm): never a tear, the rip springs shut. */
   private readonly onCancel = (e: PointerEvent): void => {
     if (!this.gesture || e.pointerId !== this.gesture.id) return;
     this.suppressClick = true;
@@ -411,6 +413,7 @@ export class CollectionPackComponent {
   private release(outcome: 'complete' | 'back'): void {
     this.gesture = null;
     if (outcome === 'complete') {
+      this.torn = true;
       this.zone.run(() => this.tear.emit());
       return;
     }
