@@ -109,9 +109,6 @@ if __name__ == "__main__":
     open("idolmaps-horizontal.svg", "w").write(svg(f"32 0 {W-32} 256", h))
     hr = f'<g>{two_tone(mic, bloom, "#9d90f7", "#e879a0")}</g><g transform="translate(248 {base:.1f})">{words("#ffffff", "#e879a0")}</g>'
     open("idolmaps-horizontal-reversed.svg", "w").write(svg(f"32 0 {W-32} 256", hr))
-    # one colour (§4): Stage Purple only, e.g. printed straight on the COLLECTION pack foil
-    hm = f'<g>{two_tone(mic, bloom, DEEP, DEEP)}</g><g transform="translate(248 {base:.1f})">{words(DEEP, DEEP)}</g>'
-    open("idolmaps-horizontal-mono.svg", "w").write(svg(f"32 0 {W-32} 256", hm))
     # stacked: symbol above, wordmark centred
     SW = max(256, int(width + 32)); sx = (SW - 256) / 2; tx = (SW - width) / 2
     st = f'<g transform="translate({sx:.1f} 0)">{two_tone(mic, bloom)}</g><g transform="translate({tx:.1f} {256 + 24 + cap:.1f})">{words(INK, PINK)}</g>'

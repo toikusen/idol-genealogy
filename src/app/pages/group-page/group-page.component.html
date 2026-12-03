@@ -1065,9 +1065,6 @@
 
       <div class="px-4 sm:px-6">
         <app-sukigao-entry page="group" />
-        @if (group && !group.disbanded_at) {
-          <app-collection-entry page="group" [groupId]="group.id" />
-        }
       </div>
 
       <!-- ══ Popular videos (auto-fetched from the group's YouTube channel) ══ -->

@@ -1,6 +1,6 @@
 import {
   Component, OnInit, signal, PLATFORM_ID, inject,
-  DestroyRef, ElementRef, viewChild, effect, input, computed,
+  DestroyRef, ElementRef, viewChild, effect,
 } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -25,9 +25,6 @@ export class PwaInstallPromptComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly visible = signal(false);
-  /** Hides the sheet without unmounting, so a beforeinstallprompt caught here is kept for later pages. */
-  readonly suppressed = input(false);
-  readonly shown = computed(() => this.visible() && !this.suppressed());
   readonly mode = signal<InstallMode>(null);
   readonly installing = signal(false);
   dismissToday = false;
@@ -40,7 +37,7 @@ export class PwaInstallPromptComponent implements OnInit {
   constructor() {
     // Focus close button whenever sheet opens for keyboard/AT users
     effect(() => {
-      if (this.shown()) {
+      if (this.visible()) {
         // One tick delay to let @if render the DOM
         setTimeout(() => this.closeBtn()?.nativeElement.focus(), 50);
       }

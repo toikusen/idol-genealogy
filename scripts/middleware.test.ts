@@ -33,13 +33,6 @@ test('client-rendered pages are served the SPA shell', () => {
   assert.equal(isSpaRoute('/members'), false);
 });
 
-test('COLLECTION books are personal: SPA shell; /gacha is prerendered', () => {
-  assert.equal(isSpaRoute('/collection'), true);
-  assert.equal(isSpaRoute('/collection/groups/0b6f0c43-6d50-4b3c-9f0a-2f8f3c1d9e11'), true);
-  assert.equal(isSpaRoute('/gacha'), false);
-  assert.equal(isSpaRoute('/collections'), false);
-});
-
 test('/view with junk glued on goes back to /view, the real paths are left alone', () => {
   for (const p of ['/view%E3%80%82', '/view%F0%9F%91%80', '/view)', '/View', '/VIEW/']) assert.equal(viewAliasPath(p), '/view', p);
   for (const p of ['/view', '/view/', '/view/assets/og.png', '/venue/abc', '/members']) assert.equal(viewAliasPath(p), null, p);

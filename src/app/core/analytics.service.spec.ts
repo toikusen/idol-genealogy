@@ -1,6 +1,6 @@
 import { NgZone } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { AnalyticsService, analyticsPath } from './analytics.service';
+import { AnalyticsService } from './analytics.service';
 
 describe('AnalyticsService', () => {
   let service: AnalyticsService;
@@ -28,17 +28,6 @@ describe('AnalyticsService', () => {
     });
   });
 
-  it('drops the group from COLLECTION locations, for page views and for the events that follow', () => {
-    const id = '00000000-0000-4000-8000-000000000001';
-    service.trackPageView(`/gacha?group=${id}`);
-    expect(gtagSpy).toHaveBeenCalledWith('set', { page_location: window.location.origin + '/gacha' });
-    expect(gtagSpy).toHaveBeenCalledWith('event', 'page_view', { page_location: window.location.origin + '/gacha' });
-    expect(analyticsPath(`/collection/groups/${id}`)).toBe('/collection/groups');
-    expect(analyticsPath('/collection?x=1')).toBe('/collection');
-    expect(analyticsPath('/member/1?tab=a')).toBe('/member/1?tab=a');
-    expect(analyticsPath('/gachapon')).toBe('/gachapon');
-  });
-
   it('calls gtag outside the Angular zone so its timers cannot block stability', () => {
     const inZone: boolean[] = [];
     gtagSpy.and.callFake(() => inZone.push(NgZone.isInAngularZone()));
@@ -48,7 +37,7 @@ describe('AnalyticsService', () => {
       service.trackEvent('view_member');
     });
 
-    expect(inZone).toEqual([false, false, false]);
+    expect(inZone).toEqual([false, false]);
   });
 
   it('trackPageView() should skip admin pages', () => {

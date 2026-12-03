@@ -127,10 +127,6 @@ export class AppComponent {
     return this.router.url.startsWith('/admin');
   }
 
-  get isGachaRoute(): boolean {
-    return this.router.url.startsWith('/gacha');
-  }
-
   get isFavoritesRoute(): boolean {
     return this.router.url.startsWith('/my-favorites');
   }

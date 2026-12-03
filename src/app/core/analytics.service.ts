@@ -7,18 +7,6 @@ type AnalyticsWindow = Window & {
 
 export type AnalyticsParams = Record<string, string | number | boolean | null | undefined>;
 
-/**
- * The location GA sees. COLLECTION pages drop their query and the group id in the path:
- * /gacha?group=ID and /collection/groups/ID would otherwise rank groups by packs opened.
- */
-export function analyticsPath(url: string): string {
-  const path = url.split(/[?#]/)[0];
-  if (path === '/gacha' || path.startsWith('/gacha/')) return '/gacha';
-  if (path.startsWith('/collection/groups/')) return '/collection/groups';
-  if (path === '/collection' || path.startsWith('/collection/')) return path;
-  return url;
-}
-
 @Injectable({ providedIn: 'root' })
 export class AnalyticsService {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
@@ -34,12 +22,7 @@ export class AnalyticsService {
     if (!gtag) return;
     // page_location, not page_path: GA4 derives the path from the location, and a
     // page_path that already carries a query string gets the query appended twice.
-    // `set` too, so events on this page report the same location instead of the address bar.
-    const page_location = window.location.origin + analyticsPath(url);
-    this.zone.runOutsideAngular(() => {
-      gtag('set', { page_location });
-      gtag('event', 'page_view', { page_location });
-    });
+    this.zone.runOutsideAngular(() => gtag('event', 'page_view', { page_location: window.location.origin + url }));
   }
 
   trackEvent(eventName: string, params?: AnalyticsParams): void {

@@ -37,7 +37,6 @@ import { SupabaseImgPipe } from '../../shared/supabase-img.pipe';
 import { GroupEventsComponent } from '../../shared/group-events/group-events.component';
 import { FavoriteToggleComponent } from '../../shared/favorite-toggle/favorite-toggle.component';
 import { PhotoLightboxComponent } from '../../shared/photo-lightbox/photo-lightbox.component';
-import { CollectionEntryComponent } from '../../shared/collection-entry/collection-entry.component';
 import { SukigaoEntryComponent } from '../../shared/sukigao-entry/sukigao-entry.component';
 import { GanttTooltipComponent } from '../../shared/gantt-tooltip/gantt-tooltip.component';
 import {
@@ -62,7 +61,7 @@ interface GanttRow {
 @Component({
   selector: 'app-group-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, GroupTreeComponent, GroupConnectionGraphComponent, SafeUrlPipe, ProposalPanelComponent, RecordEditHistoryComponent, SupabaseImgPipe, GroupEventsComponent, FavoriteToggleComponent, PhotoLightboxComponent, GanttTooltipComponent, SukigaoEntryComponent, CollectionEntryComponent],
+  imports: [CommonModule, FormsModule, RouterLink, GroupTreeComponent, GroupConnectionGraphComponent, SafeUrlPipe, ProposalPanelComponent, RecordEditHistoryComponent, SupabaseImgPipe, GroupEventsComponent, FavoriteToggleComponent, PhotoLightboxComponent, GanttTooltipComponent, SukigaoEntryComponent],
   templateUrl: './group-page.component.html',
   styleUrl: './group-page.component.css',
 })
