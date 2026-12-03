@@ -7,6 +7,8 @@ export function isSpaRoute(pathname: string): boolean {
   if (pathname === '/upload-plan' || pathname === '/upload-plan/') return true;
   if (pathname === '/admin' || pathname.startsWith('/admin/')) return true;
   if (pathname.startsWith('/@')) return true;
+  // idolmaps COLLECTION books are personal (localStorage): SPA shell, noindex.
+  if (pathname === '/collection' || pathname === '/collection/' || pathname.startsWith('/collection/groups/')) return true;
   return false;
 }
 
