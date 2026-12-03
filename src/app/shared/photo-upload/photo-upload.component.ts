@@ -94,6 +94,7 @@ const OUTPUT_MAX = 1000; // 輸出圖片尺寸上限 px(不超過來源實際像
           <div class="text-center">
             <h3 class="text-sm font-semibold text-gray-800">調整圖片範圍</h3>
             <p class="text-xs text-gray-400 mt-0.5">拖動移動位置 · 滾輪或滑桿縮放</p>
+            <p class="text-xs text-gray-400 mt-0.5 mx-auto" [style.max-width.px]="CONTAINER">圓＝頁面顯示範圍，方框＝卡片會用到的範圍；卡片是直式，人物請放中間</p>
           </div>
 
           <!-- 裁切區 -->
@@ -120,11 +121,12 @@ const OUTPUT_MAX = 1000; // 輸出圖片尺寸上限 px(不超過來源實際像
               [style.top.px]="CONTAINER/2 + offsetY - naturalH * scale / 2"
               style="user-select:none;pointer-events:none;"/>
 
-            <!-- 暗色遮罩（圓形鏤空） -->
-            <div style="position:absolute;inset:0;pointer-events:none;"
-              [style.-webkit-mask]="circleMask"
-              [style.mask]="circleMask"
-              style="background:rgba(0,0,0,0.6);"></div>
+            <!-- 暗色遮罩：實際存檔的正方形以外變暗（容器 overflow:hidden 收掉陰影） -->
+            <div style="position:absolute;pointer-events:none;box-shadow:0 0 0 9999px rgba(0,0,0,0.6);"
+              [style.width.px]="CIRCLE_R*2"
+              [style.height.px]="CIRCLE_R*2"
+              [style.left.px]="CONTAINER/2 - CIRCLE_R"
+              [style.top.px]="CONTAINER/2 - CIRCLE_R"></div>
 
             <!-- 圓形邊框 -->
             <div style="position:absolute;border-radius:50%;border:2px solid rgba(255,255,255,0.6);pointer-events:none;"
@@ -204,10 +206,6 @@ export class PhotoUploadComponent implements ControlValueAccessor, AfterViewChec
   private lastY = 0;
   private lastTouchDist = 0;
   private wheelListenerAdded = false;
-
-  get circleMask(): string {
-    return `radial-gradient(circle ${CIRCLE_R}px at 50% 50%, transparent ${CIRCLE_R - 1}px, black ${CIRCLE_R}px)`;
-  }
 
   private onChange: (v: string) => void = () => {};
   private onTouched: () => void = () => {};
