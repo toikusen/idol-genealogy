@@ -60,7 +60,12 @@ pnpm run verify:prod-sim                 # build + check, about 70 s on an M-ser
 pnpm run verify:prod-sim -- --skip-build # reuse the last dist/ and prerender-routes.txt
 ```
 
-It runs `pnpm build` (prerender included), serves `dist/` with `wrangler pages dev` on
+It takes the shared heavy-work lock first (team rule 2026-12-03): `mkdir`
+`~/vjflow.worktrees/lyric-vj/out/.heavy-lock` (`HEAVY_LOCK` to change; skipped with a note if its
+parent directory does not exist). If the lock is taken, or the 1-minute load average is above 12,
+it prints `waiting for heavy lock` and retries every 10 s; it never skips or fails on it. The lock
+is held through build, wrangler and Playwright and removed at the end or on Ctrl-C, only by the
+run that created it. Then it runs `pnpm build` (prerender included), serves `dist/` with `wrangler pages dev` on
 `127.0.0.1:8792` (`PROD_SIM_PORT` to change; the launch.md checks use 8790–8791) and runs
 `e2e/prod-sim.spec.ts` with Playwright in the installed Google Chrome, sending every request with the production `Host: idolmaps.com`:
 
@@ -69,8 +74,11 @@ It runs `pnpm build` (prerender included), serves `dist/` with `wrangler pages d
 - Every route in `prerender-routes.txt`: 200 at the same URL, no redirect.
 
 Screenshots and `results.jsonl` go to `prod-sim-results/` (gitignored); the summary at the end lists
-passes, failures and screenshot paths. It only reads production data (public key from
-`environment.ts`, no secrets). Login-only pages (`/login`, `/my-favorites`, `/my-contributions`,
+passes, failures and screenshot paths. It reads production data (public key from
+`environment.ts`, no secrets) but must not write it: the view-counter and related-click RPCs
+(`increment_view`, `log_related_click`) are answered locally, any other Supabase write (PATCH, PUT,
+DELETE, or a POST to a table under `/rest/v1/`) is aborted and fails the test, and the service
+worker is blocked so every request goes through that interception. Login-only pages (`/login`, `/my-favorites`, `/my-contributions`,
 `/upload-plan`, `/admin`) are not covered. It is not in GitHub CI because it needs production data
 and a browser.
 

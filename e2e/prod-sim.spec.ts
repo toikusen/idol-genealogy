@@ -3,8 +3,9 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 // Production-simulation check (IDOL-CI-02). Run through `pnpm run verify:prod-sim`, which builds,
-// serves dist/ with `wrangler pages dev` and sets PROD_SIM_HOST / PROD_SIM_OUT. Read-only: it only
-// GETs pages; the app itself reads production Supabase with the public key from environment.ts.
+// serves dist/ with `wrangler pages dev` and sets PROD_SIM_HOST / PROD_SIM_OUT. It must not write
+// production data: the app reads production Supabase with the public key from environment.ts, its
+// write RPCs (view counter, related-click log) are fulfilled locally, any other write is aborted.
 const host = process.env['PROD_SIM_HOST'];
 const outDir = process.env['PROD_SIM_OUT'] ?? 'prod-sim-results';
 const SITE = 'idolmaps.com';
@@ -69,12 +70,42 @@ const CORE_PAGES = [
 // AdSense is not ours and its auto-ad vignette can hold a page; its blocked requests are not our errors.
 const BLOCKED = /googlesyndication\.com|doubleclick\.net|adtrafficquality\.google|googletagmanager\.com|google-analytics\.com/;
 
+const SUPABASE = /^https:\/\/[a-z0-9]+\.supabase\.co\//;
+// RPCs that write (ViewCountService); answered here so nothing reaches production.
+const WRITE_RPCS = ['increment_view', 'log_related_click'];
+
+/** A write that is not a known write RPC: PATCH/PUT/DELETE, or a POST to a table under /rest/v1/. */
+const isWrite = (method: string, pathname: string) =>
+  ['PATCH', 'PUT', 'DELETE'].includes(method) ||
+  (method === 'POST' && pathname.startsWith('/rest/v1/') && !pathname.startsWith('/rest/v1/rpc/'));
+
 for (const [device, viewport] of Object.entries(VIEWPORTS)) {
   test.describe(`core pages, ${device}`, () => {
-    test.use({ viewport });
+    // The Angular service worker claims the page and its fetches bypass context.route, which would
+    // let the view counter reach production; without it every request goes through the routes below.
+    test.use({ viewport, serviceWorkers: 'block' });
+
+    let errors: string[] = [];
+    let intercepted: string[] = [];
 
     test.beforeEach(async ({ context }) => {
+      errors = [];
+      intercepted = [];
       await context.route(BLOCKED, route => route.abort());
+      await context.route(SUPABASE, async route => {
+        const request = route.request();
+        const { pathname } = new URL(request.url());
+        const rpc = pathname.match(/^\/rest\/v1\/rpc\/([^/?]+)/)?.[1];
+        if (rpc && WRITE_RPCS.includes(rpc)) {
+          intercepted.push(rpc);
+          return route.fulfill({ status: 200, contentType: 'application/json', body: 'null' });
+        }
+        if (isWrite(request.method(), pathname)) {
+          errors.push(`blocked production write: ${request.method()} ${pathname}`);
+          return route.abort();
+        }
+        return route.fallback();
+      });
       // Every idolmaps.com request (http, or https after Chrome's HSTS upgrade) goes to the local server.
       await context.route(/^https?:\/\/idolmaps\.com\//, async route => {
         const request = route.request();
@@ -95,7 +126,6 @@ for (const [device, viewport] of Object.entries(VIEWPORTS)) {
     for (const { name, path } of CORE_PAGES) {
       test(`${name} (${path ?? 'no prerendered route'})`, async ({ page }) => {
         expect(path, `a ${name} route in prerender-routes.txt`).toBeTruthy();
-        const errors: string[] = [];
         page.on('pageerror', e => errors.push(`pageerror: ${e.message}`));
         page.on('console', msg => {
           if (msg.type() !== 'error') return;
@@ -120,11 +150,13 @@ for (const [device, viewport] of Object.entries(VIEWPORTS)) {
           await expect(h1).toBeVisible({ timeout: 20_000 });
           await expect(h1).not.toHaveText(/找不到|無法載入|404/);
           await page.waitForLoadState('networkidle').catch(() => undefined);
-          expect(errors, 'console errors').toEqual([]);
+          // Proves the write guard works: the member page counts a view, answered locally above.
+          if (name === 'member') await expect.poll(() => intercepted, { timeout: 15_000 }).toContain('increment_view');
+          expect(errors, 'console errors and blocked writes').toEqual([]);
           ok = true;
         } finally {
           await page.screenshot({ path: screenshot, fullPage: false }).catch(() => undefined);
-          record({ kind: 'page', device, name, path, ok, screenshot, errors });
+          record({ kind: 'page', device, name, path, ok, screenshot, errors, intercepted });
         }
       });
     }
