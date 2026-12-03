@@ -72,20 +72,25 @@ as $$
     left join collection_cards c on c.member_id = m."id" and c.edition = 'base'
     -- Same "current" rule as get_sukigao_candidates() (migration 108).
     left join lateral (
-      select array_agg(g."id" order by g.name) filter (where g."id" is not null) as ids,
-             array_agg(g.name order by g.name) filter (where g."id" is not null) as names,
-             bool_or(h.group_id is null) as solo
-        from history h
-        left join groups g on g."id" = h.group_id
-       where h.member_id = m."id"
-         and h.is_approved is not false
-         and h.status in ('active', 'trainee', 'concurrent', 'support')
-         and (h.left_at is null or h.left_at::date >= t.d)
-         and (
-           (h.group_id is not null and g."id" is not null
-              and (g.disbanded_at is null or g.disbanded_at::date > t.d))
-           or (h.group_id is null and h.external_country is null)
-         )
+      -- One row per current group: a member can hold several current history rows in one group
+      -- (e.g. trainee then active), which must not count twice. ids and names stay index-aligned.
+      select array_agg(x.gid order by x.gname, x.gid) filter (where x.gid is not null) as ids,
+             array_agg(x.gname order by x.gname, x.gid) filter (where x.gid is not null) as names,
+             bool_or(x.gid is null) as solo
+        from (
+          select distinct g."id" as gid, g.name as gname
+            from history h
+            left join groups g on g."id" = h.group_id
+           where h.member_id = m."id"
+             and h.is_approved is not false
+             and h.status in ('active', 'trainee', 'concurrent', 'support')
+             and (h.left_at is null or h.left_at::date >= t.d)
+             and (
+               (h.group_id is not null and g."id" is not null
+                  and (g.disbanded_at is null or g.disbanded_at::date > t.d))
+               or (h.group_id is null and h.external_country is null)
+             )
+        ) x
     ) cur on true
    order by m."id";
 $$;

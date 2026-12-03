@@ -76,6 +76,9 @@ export const isCardId = (value: unknown): value is string => typeof value === 's
 
 const cleanPhoto = (url: string | null | undefined) => url?.trim() || null;
 
+/** A member with two current history rows in one group must still count once toward its progress. */
+const uniqueGroups = (groups: { id: string; name: string }[]) => groups.filter((g, i) => groups.findIndex(o => o.id === g.id) === i);
+
 /** Card rows from migration 122. Rows with a malformed id are dropped. */
 export function cardsFromRpc(rows: readonly CardRow[]): CollectionCard[] {
   return rows.filter(r => isCardId(r.id) && isPublicMemberRecord(r)).map(r => {
@@ -87,7 +90,7 @@ export function cardsFromRpc(rows: readonly CardRow[]): CollectionCard[] {
       memberId: r.id,
       name: r.name.trim(),
       roman: r.name_roman,
-      groups: ids.map((id, i) => ({ id, name: names[i] ?? '' })).filter(g => isCardId(g.id) && g.name),
+      groups: uniqueGroups(ids.map((id, i) => ({ id, name: names[i] ?? '' })).filter(g => isCardId(g.id) && g.name)),
       color: normalizeMemberColor(r.color),
       colorName: r.color_name?.trim() || null,
       photo: active ? cleanPhoto(r.photo_url) : null,
@@ -112,10 +115,10 @@ export function cardsFromFallback(
     const isCurrent = r.is_current !== false;
     // For former members the RPC returns their last group; that is not a current group.
     const groups = isCurrent
-      ? (r.group_names ?? [])
+      ? uniqueGroups((r.group_names ?? [])
           .map(name => ({ id: groupIdByName.get(name) ?? '', name }))
           .filter(g => g.id)
-          .sort((a, b) => a.name.localeCompare(b.name))
+          .sort((a, b) => a.name.localeCompare(b.name)))
       : [];
     return {
       id: r.id,

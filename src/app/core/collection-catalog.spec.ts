@@ -27,6 +27,12 @@ describe('collection catalogue', () => {
     expect(catalog.cards.size).toBe(4);
   });
 
+  it('counts a member once per group even if the RPC repeats the group', () => {
+    const catalog = buildCatalog(cardsFromRpc([row(1, { group_ids: [G1, G1], group_names: ['Alpha', 'Alpha'] }), row(2)]), 'rpc');
+    expect(catalog.cards.get(uuid(1))!.groups.length).toBe(1);
+    expect(catalog.groups.find(g => g.id === G1)!.cardIds).toEqual([uuid(1), uuid(2)]);
+  });
+
   it('a disabled card keeps its name but loses its photo and its share rights', () => {
     const card = cardsFromRpc([row(4, { card_status: 'disabled' })])[0];
     expect(card.name).toBe('Member 4');

@@ -12,24 +12,26 @@ import {
  *   2. get_collection_cards()  directly (ng serve, or the edge is down)
  *   3. get_sukigao_candidates() + groups + member colour names, every card active
  *
- * Step 3 is what runs until migration 122 is applied.
+ * Step 3 is what runs until migration 122 is applied. Once live, step 3 is never used: it would treat
+ * every card as active and bring disabled cards back, so a failed RPC is a failed load instead.
  */
 // ponytail: flip to true in the same deploy that follows migration 122 (docs/collection/launch.md).
-// Left true without the migration it still works, via step 3, but every visit logs two failed requests.
+// Left true without the migration the pages show the load error, so flip it only after the RPC answers.
 export const COLLECTION_RPC_LIVE = false;
 
 @Injectable({ providedIn: 'root' })
 export class CollectionCatalogService {
   private readonly supabase = inject(SupabaseService);
   private readonly cache = new TtlCache<Catalog>(5 * 60_000);
+  /** Overridable in tests only. */
+  live = COLLECTION_RPC_LIVE;
 
   load(): Promise<Catalog> {
     return this.cache.get('catalog', async () => {
-      if (COLLECTION_RPC_LIVE) {
-        const rows = (await fetchEdge<CardRow[]>('/api/collection-cards')) ?? (await this.rpcRows());
-        if (rows) return buildCatalog(cardsFromRpc(rows), 'rpc');
-      }
-      return buildCatalog(await this.fallbackCards(), 'fallback');
+      if (!this.live) return buildCatalog(await this.fallbackCards(), 'fallback');
+      const rows = (await fetchEdge<CardRow[]>('/api/collection-cards')) ?? (await this.rpcRows());
+      if (!rows) throw new Error('get_collection_cards failed');
+      return buildCatalog(cardsFromRpc(rows), 'rpc');
     });
   }
 
@@ -45,14 +47,32 @@ export class CollectionCatalogService {
         if (r.error) throw r.error;
         return (r.data ?? []) as CandidateRow[];
       })),
-      db.from('groups').select('id,name'),
-      db.from('members').select('id,color_name'),
+      fetchAllPages<{ id: string; name: string }>((from, to) => db.from('groups').select('id,name').order('id').range(from, to)),
+      // Colour names are a nicety: without them the card prints the colour dot alone.
+      fetchAllPages<{ id: string; color_name: string | null }>((from, to) =>
+        db.from('members').select('id,color_name').order('id').range(from, to)).catch(() => []),
     ]);
-    if (groups.error) throw groups.error;
-    const groupIdByName = new Map(((groups.data ?? []) as { id: string; name: string }[]).map(g => [g.name, g.id]));
-    // Colour names are a nicety: without them the card prints the colour dot alone.
-    const colorNames = new Map(((colors.data ?? []) as { id: string; color_name: string | null }[]).map(m => [m.id, m.color_name]));
+    const groupIdByName = new Map(groups.map(g => [g.name, g.id]));
+    const colorNames = new Map(colors.map(m => [m.id, m.color_name]));
     return cardsFromFallback(candidates, groupIdByName, colorNames);
+  }
+}
+
+/**
+ * Reads every row past PostgREST's max-rows cap one page at a time. It advances by the rows actually
+ * returned and stops on an empty page, so a server cap smaller than `size` cannot cut the list short.
+ */
+export async function fetchAllPages<T>(
+  page: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown }>,
+  size = 1000,
+): Promise<T[]> {
+  const all: T[] = [];
+  for (;;) {
+    const { data, error } = await page(all.length, all.length + size - 1);
+    if (error) throw error;
+    const rows = (data ?? []) as T[];
+    if (!rows.length) return all;
+    all.push(...rows);
   }
 }
 
