@@ -155,3 +155,11 @@ delete from supabase_migrations.schema_migrations where version = '122' and name
 - Cloudflare Pages（idol-maps）部署完成：2026-12-04 03:16:14 CST（GitHub check 19:16:14Z；03:17:07 正式站 /gacha 回傳新的 `main-DFAAR2ZI.js`，lazy chunk 含 55/85）。佇列比平常慢約 17 分鐘。
 - 正式站驗證（Playwright Chrome，390×844 與 1440×900，先載入再重新整理換掉舊 SW）：開包五張、單張大卡、結果頁、詳情、收藏冊、團體頁、分享圖橫式／直式皆正常；桌機卡 220×340、卡包 250×410；無橫向捲動；沒有 pageerror。console 的 `net::ERR_FAILED` 是測試自己擋掉的廣告請求；1440 另有一條 google.com frame-ancestors report-only 與一條 504，推論來自第三方廣告，來源網址未查明。截圖不進版控。
 - 回復：`git revert -m 1 3a71f790` 後 push master。不涉及資料庫；localStorage 收藏不受影響。
+
+## 上線紀錄：IDOL-012 成員照片存成方形原圖（2026-12-04）
+
+- owner 睡覺中授權 coordinator 判斷；Seri 複審 342feedd 可合、無必修。純前端，沒有 migration、沒動正式資料庫或 storage。
+- 合併 commit：`76ab3630`（`--no-ff` 合併 `toikusen/idol-012-square-photo` 的 0bd52a17），2026-12-04 04:29:22 CST push。合併前（重工鎖下）ng test 1080/1080、`test:functions` 8/8、production build（750 路由預渲染）、`wrangler pages dev` 加正式站 Host 的轉址檢查（/gacha 200、/gacha/ 301 一次）與 e2e 13 passed／1 skipped（sw-update 沒有新路由，照規定 skip）。
+- Cloudflare Pages（idol-maps）部署完成：2026-12-04 04:40:06 CST（GitHub check 20:40:06Z；04:40:11 起正式站 /gacha 引用 `main-4AJZDDPC.js`，與本機 build 相同）。
+- 正式站驗證（Playwright Chrome，390×844 與 1440×900，載入後重新整理以換掉舊 SW；擋掉廣告請求，沒有上傳任何檔案）：成員頁舊照片 `img.member-portrait` 的 border-radius 為 50%、圓形顯示正常；/gacha 開 5 張包、幫我撕開、全部翻開，10 張卡照片全部載入，舊圓形照片 `is-disc`（1.24×）、IG 照片不放大，外觀正常；我們的程式沒有 console error 或 pageerror。正式站目前沒有 `sq-` 照片，新方形照片要等第一次有人用裁切器上傳後才會出現（本機已用攔截上傳驗過）。截圖在 `docs/collection/screenshots/prod-idol012-*.png`（不進版控）。
+- 回復：`git revert -m 1 76ab3630` 後 push master。已上傳的 `sq-` 照片在頁面上仍是 CSS 圓框，卡面會被當舊圖放大 1.24×（只是裁多一點，不露黑角）；不需要動 storage。
