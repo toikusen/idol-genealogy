@@ -11,6 +11,7 @@
     "test:functions": "node --experimental-strip-types --no-warnings --test scripts/middleware.test.ts scripts/redirects.test.ts",
     "serve:ssr:idol-genealogy": "node dist/idol-genealogy/server/server.mjs",
     "seo:audit": "node scripts/seo-audit.mjs",
+    "verify:prod-sim": "node scripts/verify-prod-sim.mjs",
     "sync:wiki": "node scripts/sync-from-wikiversity.mjs",
     "sync:wiki:dry": "node scripts/sync-from-wikiversity.mjs --dry-run"
   },

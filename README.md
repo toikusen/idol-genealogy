@@ -46,6 +46,34 @@ Open http://localhost:4200
 
 See [SETUP.md](./SETUP.md) for Supabase configuration and deployment instructions.
 
+### Production-simulation check (`verify:prod-sim`)
+
+PR CI (`.github/workflows/ci.yml`) only type-checks, unit-tests and builds. It never goes through
+Cloudflare Pages' asset server, `public/_redirects` or the production-host rules in
+`functions/_middleware.ts`, so a redirect loop like the 2026-12-03 `/gacha` one passes it.
+
+Run this locally **before merging anything that touches routes, `_redirects`, `_middleware.ts`,
+prerender or the build, and before a release**; attach the summary to the ticket:
+
+```bash
+pnpm run verify:prod-sim                 # build + check, about 70 s on an M-series Mac
+pnpm run verify:prod-sim -- --skip-build # reuse the last dist/ and prerender-routes.txt
+```
+
+It runs `pnpm build` (prerender included), serves `dist/` with `wrangler pages dev` on
+`127.0.0.1:8792` (`PROD_SIM_PORT` to change; the launch.md checks use 8790–8791) and runs
+`e2e/prod-sim.spec.ts` with Playwright in the installed Google Chrome, sending every request with the production `Host: idolmaps.com`:
+
+- Home, the first prerendered member page, the first venue page and `/gacha`, at 1440 and 390 wide:
+  HTTP 200, no redirect loop, no console error, `h1` visible.
+- Every route in `prerender-routes.txt`: 200 at the same URL, no redirect.
+
+Screenshots and `results.jsonl` go to `prod-sim-results/` (gitignored); the summary at the end lists
+passes, failures and screenshot paths. It only reads production data (public key from
+`environment.ts`, no secrets). Login-only pages (`/login`, `/my-favorites`, `/my-contributions`,
+`/upload-plan`, `/admin`) are not covered. It is not in GitHub CI because it needs production data
+and a browser.
+
 ## Contributing
 
 Data corrections and additions go through the proposal system — login with Google and submit edits from any member or group page. Admin users review and approve proposals.
