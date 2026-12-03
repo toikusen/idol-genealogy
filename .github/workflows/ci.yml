@@ -1,0 +1,58 @@
+# PR checks: type check, unit tests, production build.
+#
+# Uses no secrets and never talks to Supabase: the build skips
+# scripts/generate-routes.mjs and prerendering (both read production data),
+# so it checks compilation, bundling and budgets only. Cloudflare Pages still
+# runs the real `pnpm run build` on deploy.
+
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  NG_CLI_ANALYTICS: 'false'
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.1.3
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Type check (app + specs)
+        run: |
+          pnpm exec tsc -p tsconfig.app.json --noEmit
+          pnpm exec tsc -p tsconfig.spec.json --noEmit
+
+      - name: Script tests (middleware, _redirects vs prerender routes, indexability, crawler UA)
+        run: |
+          pnpm run test:functions
+          node --test scripts/indexability.test.mjs scripts/crawler-ua.test.mjs
+
+      - name: Unit tests (Karma, headless Chrome)
+        run: pnpm exec ng test --watch=false --browsers=ChromeHeadless --no-progress
+
+      - name: Production build (no prerender, no Supabase)
+        run: pnpm exec ng build --prerender=false
