@@ -1,5 +1,5 @@
 import {
-  afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, NgZone, output, signal, viewChild,
+  afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, input, NgZone, output, signal, viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { finishDuration, tearIntent, tearProgress, tearSettles } from '../../core/collection-tear';
@@ -9,55 +9,60 @@ export type PackVariant = 'all' | 'group';
 
 /**
  * Pack artwork. Changing the picture only touches this file:
- *   base    base pouch, no print: /collection/pack/<base>.webp, <base>@2x.webp, <base>.png (transparent,
- *           the tear line straight across). null: the CSS foil stands in, with the CSS print.
- *   open    the pouch after the tear (same canvas, cap gone, mouth open). null: the CSS mouth.
- *           File stems carry the art round (pack-lilac-r2): /collection/* is cached for 30 days
+ *   base    the finished pack per variant, print and foil baked in: /collection/pack/<stem>.webp,
+ *           <stem>@2x.webp, <stem>.png (transparent, the tear line straight across). The group pack
+ *           leaves out the group name, which is set live. null: the CSS pouch and CSS print.
+ *   open    the same pack after the tear (same canvas, cap gone). null: the CSS mouth.
+ *           Stems carry the art round (pack-all-r3): /collection/* is cached for 30 days
  *           (public/_headers), so a new picture ships under a new name and only these strings change.
  *   height  pack height as a % of its width (the picture's aspect ratio × 100).
  *   tearY   the tear line, % of the width down from the top edge (measured on the picture).
  *   notchX  where tearing starts: the tip of the V notch, % of the width from the left edge.
  *   endX    where the tear line leaves the pouch on the right, % of the width.
- * Picture packs share one print overlay (/collection/pack/print-<variant>.svg, same canvas as the
- * picture) with the logo, group name and card count laid over it live.
  */
-export interface PackArt { base: string | null; open: string | null; height: number; tearY: number; notchX: number; endX: number }
+export interface PackArt {
+  base: Readonly<Record<PackVariant, string>> | null;
+  open: Readonly<Record<PackVariant, string>> | null;
+  height: number; tearY: number; notchX: number; endX: number;
+}
 
-/** Measured on the 1250 × 2050 originals (IDOL-015 r2): tear line y = 304 / 307, notch tip x = 75 / 73. */
 export const PACK_ARTS = {
-  /** B: lilac-edged pearl (recommended by Ui and PM). */
-  lilac: { base: 'pack-lilac-r2', open: 'pack-open-r2', height: 164, tearY: 24.32, notchX: 6, endX: 95.2 },
-  /** A: soft pearl. No torn picture of its own: the CSS mouth stands in after the tear. */
-  pearl: { base: 'pack-pearl-r2', open: null, height: 164, tearY: 24.56, notchX: 5.84, endX: 96 },
-  /** The CSS pouch from IDOL-016, kept as the no-picture fallback. */
+  /**
+   * Full-bleed illustrated pack (IDOL-017 final, owner 2026-12-03). Measured on the 1250 × 2050 originals:
+   * tear line y = 367 (deepest point of the notch), notch tip x = 76, right edge x = 1186.
+   */
+  fullart: {
+    base: { all: 'pack-all-r3', group: 'pack-group-r3' },
+    open: { all: 'open-all-r3', group: 'open-group-r3' },
+    height: 164, tearY: 29.36, notchX: 6.08, endX: 94.88,
+  },
+  /** The CSS pouch from IDOL-016: the fallback when the picture does not load. */
   css: { base: null, open: null, height: 164, tearY: 12, notchX: 3, endX: 100 },
 } satisfies Record<string, PackArt>;
 
-/** The owner picks A or B: switch this one value ('lilac' | 'pearl'). */
-export const PACK_ART: PackArt = PACK_ARTS.lilac;
+export const PACK_ART: PackArt = PACK_ARTS.fullart;
 
 const PACK_DIR = '/collection/pack/';
 export const packSrcset = (stem: string) => `${PACK_DIR}${stem}.webp 1x, ${PACK_DIR}${stem}@2x.webp 2x`;
 
 /**
  * Rough set width of a name in ems: CJK and full-width 1, Latin capitals 0.72, spaces 0.3, the rest 0.58.
- * Errs wide: an overestimate only means a smaller size or an earlier wrap.
+ * Errs wide: an overestimate only means a smaller size.
  */
 export const nameWidth = (text: string) =>
   [...text].reduce((w, ch) => w + (/[⺀-鿿＀-￯]/.test(ch) ? 1 : /\s/.test(ch) ? 0.3 : /[A-Z\u{1D400}-\u{1D7FF}]/u.test(ch) ? 0.72 : 0.58), 0);
 
-/** Width of the group-name field on the print overlay, in its 250-unit canvas (x 44 → 214). */
-const NAME_FIELD = 170;
+/** Group name on the art, in its 1250-px canvas (IDOL-017 compose.py): 60 px, at most 1020 px wide. */
+const NAME_MAX = 60;
+const NAME_FIELD = 1020;
+const NAME_MIN = 28;
 
-/**
- * Type size (canvas units) for a group name in the label box: one line at up to 17, shrinking to 11;
- * longer names wrap onto two lines at 9–13 and are clamped there, never spilling out of the box.
- */
-export function packNameSize(name: string): { size: number; lines: 1 | 2 } {
-  const width = Math.max(1, nameWidth(name));
-  const one = Math.min(17, NAME_FIELD / width);
-  if (one >= 11) return { size: one, lines: 1 };
-  return { size: Math.max(9, Math.min(13, ((2 * NAME_FIELD) / width) * 0.92)), lines: 2 };
+/** The art's rule: 60 px, 2 px smaller at a time while wider than the field. Past the minimum it is clipped. */
+export function packNameSize(name: string): number {
+  const width = nameWidth(name);
+  let size = NAME_MAX;
+  while (size > NAME_MIN && width * size > NAME_FIELD) size -= 2;
+  return size;
 }
 
 /** Tilt of the lifted seal strip while dragging, and once it has fallen back. */
@@ -67,10 +72,10 @@ const LIFT_REST = 1;
 interface Gesture { id: number; x: number; y: number; from: number; length: number; state: 'tap' | 'pending' | 'tearing' | 'off' }
 
 /**
- * The pack is three layers: the pouch artwork, a sheen on it that follows the
- * pointer, and the print over both. The seal strip above the tear line is the same
+ * The pack is one finished picture (print and foil baked in), plus the group name
+ * set live on the group pack. The seal strip above the tear line is the same
  * artwork seen through two clipping windows that split at the rip's end; the
- * windows move one way and their contents the other, so the foil never shifts.
+ * windows move one way and their contents the other, so the print never shifts.
  * Every pack uses the same artwork and the same timing; only the printed pack
  * name and its label colour differ.
  *
@@ -84,32 +89,26 @@ interface Gesture { id: number; x: number; y: number; from: number; length: numb
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './collection-pack.component.css',
   template: `
-    <div class="pack" #pack [attr.data-variant]="variant()" [class.has-image]="!!art().base" [class.has-open]="!!art().open"
+    <div class="pack" #pack [attr.data-variant]="variant()" [class.has-image]="!!baseStem()" [class.has-open]="!!openStem()"
          [class.is-interactive]="canTear()" [class.is-repeat]="!firstHint()" [class.is-reduced]="reduced()"
          [style.aspect-ratio]="'100 / ' + art().height" [style.--h]="art().height + 'cqw'" [style.--tear]="art().tearY + 'cqw'"
-         [style.--notch]="art().notchX + '%'" [style.--end]="art().endX + '%'"
-         [style.--art-mask]="art().base ? 'url(' + dir + art().base + '.webp)' : null">
+         [style.--notch]="art().notchX + '%'" [style.--end]="art().endX + '%'">
       <div class="shadow" data-part="sink"></div>
       <div class="wall" data-part="wall"></div>
       <div class="stack" #stack aria-hidden="true">
         <i></i><i></i><i><img src="/collection/idolmaps-symbol.svg" alt=""></i>
       </div>
       <div class="body" data-part="body">
-        <div class="art"><ng-container *ngTemplateOutlet="pic; context: { $implicit: art().base }" /></div>
-        @if (art().open) {
-          <div class="mouth"><ng-container *ngTemplateOutlet="pic; context: { $implicit: art().open }" /></div>
+        <div class="art"><ng-container *ngTemplateOutlet="pic; context: { $implicit: baseStem() }" /></div>
+        @if (openStem() && wantMouth()) {
+          <div class="mouth"><ng-container *ngTemplateOutlet="pic; context: { $implicit: openStem() }" /></div>
         }
         <div class="sheen"></div>
-        @if (art().base) {
-          <!-- Ui's print overlay: multiplied onto the foil like ink (IDOL-015). -->
-          <div class="overlay">
-            <img class="overlay__print" [src]="dir + 'print-' + variant() + '.svg'" alt="" draggable="false">
-            <img class="overlay__logo" src="/collection/idolmaps-horizontal.svg" alt="Idol Maps" width="744" height="256" draggable="false">
-            @if (variant() === 'group') {
-              <p class="overlay__name" [style.--name]="name().size" [class.is-two]="name().lines === 2"><span>{{ title() }}</span></p>
-            }
-            <p class="overlay__count">{{ count() }} CARDS</p>
-          </div>
+        @if (baseStem()) {
+          @if (variant() === 'group') {
+            <!-- The group pack picture leaves the name line empty: set here, as IDOL-017 compose.py does. -->
+            <p class="pack-name" [style.--name]="nameSize()">{{ title() }}</p>
+          }
         } @else {
         <div class="print">
           <div class="print__top"><span>OPEN</span><span>{{ count() }} CARDS</span></div>
@@ -150,7 +149,7 @@ interface Gesture { id: number; x: number; y: number; from: number; length: numb
       }
     </ng-template>
     <ng-template #sealArt>
-      <div class="art"><ng-container *ngTemplateOutlet="pic; context: { $implicit: art().base }" /></div>
+      <div class="art"><ng-container *ngTemplateOutlet="pic; context: { $implicit: baseStem() }" /></div>
       <div class="sheen"></div>
       <div class="crimp css-art"></div>
       <span class="cut css-art"></span>
@@ -186,10 +185,14 @@ export class CollectionPackComponent {
     if (this.artState() === 'failed') return PACK_ARTS.css;
     return this.openFailed() && art.open ? { ...art, open: null } : art;
   });
+  protected readonly baseStem = computed(() => this.art().base?.[this.variant()] ?? null);
+  protected readonly openStem = computed(() => this.art().open?.[this.variant()] ?? null);
+  /** The torn picture is fetched once the pack can be torn (the stage), never for the page's pack. */
+  protected readonly wantMouth = signal(false);
   protected readonly canTear = computed(() => this.interactive() && this.artState() !== 'loading');
   protected readonly dir = PACK_DIR;
   protected readonly srcset = packSrcset;
-  protected readonly name = computed(() => packNameSize(this.title()));
+  protected readonly nameSize = computed(() => packNameSize(this.title()));
   private readonly zone = inject(NgZone);
   private readonly packRef = viewChild.required<ElementRef<HTMLElement>>('pack');
   private readonly stackRef = viewChild.required<ElementRef<HTMLElement>>('stack');
@@ -204,11 +207,14 @@ export class CollectionPackComponent {
 
   constructor() {
     const destroyRef = inject(DestroyRef);
+    effect(() => {
+      if (this.interactive()) this.wantMouth.set(true);
+    });
     afterNextRender(() => {
       const el = this.packRef().nativeElement;
-      const base = this.artwork().base ? el.querySelector<HTMLImageElement>('.body > .art img') : null;
+      const base = this.baseStem() ? el.querySelector<HTMLImageElement>('.body > .art img') : null;
       if (!base) this.artState.set('ready');
-      else base.decode().then(() => this.artState.update(s => (s === 'loading' ? 'ready' : s)), () => this.artFailed(this.artwork().base));
+      else base.decode().then(() => this.artState.update(s => (s === 'loading' ? 'ready' : s)), () => this.artFailed(this.baseStem()));
       const listeners: [string, (e: PointerEvent) => void][] = [
         ['pointerdown', this.onDown], ['pointermove', this.onMove], ['pointerup', this.onUp], ['pointercancel', this.onCancel],
       ];
@@ -226,7 +232,7 @@ export class CollectionPackComponent {
 
   /** A pack picture failed to load: the base falls back to the CSS pouch, the torn one to the CSS mouth. */
   protected artFailed(stem: string | null): void {
-    if (stem && stem === this.artwork().open) this.openFailed.set(true);
+    if (stem && stem === this.openStem()) this.openFailed.set(true);
     else this.artState.set('failed');
   }
 

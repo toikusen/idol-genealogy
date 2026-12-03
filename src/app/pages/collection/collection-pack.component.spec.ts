@@ -2,42 +2,36 @@ import { TestBed } from '@angular/core/testing';
 import { CollectionPackComponent, nameWidth, PACK_ART, PackArt, PACK_ARTS, packNameSize, packSrcset } from './collection-pack.component';
 
 describe('collection pack art', () => {
-  it('uses pack B, with its torn picture', () => {
-    expect(PACK_ART).toBe(PACK_ARTS.lilac);
-    expect(PACK_ART.base).toBe('pack-lilac-r2');
-    expect(PACK_ART.open).toBe('pack-open-r2');
-    expect(PACK_ARTS.pearl.open).toBeNull();
+  it('uses the full-bleed pack, a closed and a torn picture per variant, with versioned names', () => {
+    expect(PACK_ART).toBe(PACK_ARTS.fullart);
+    for (const stems of [PACK_ART.base!, PACK_ART.open!]) {
+      expect(Object.keys(stems).sort()).toEqual(['all', 'group']);
+      for (const stem of Object.values(stems)) expect(stem).toMatch(/-r\d+$/);
+    }
   });
 
-  it('keeps the tear line inside the pouch, measured on the 1250 × 2050 canvas', () => {
-    for (const art of [PACK_ARTS.lilac, PACK_ARTS.pearl]) {
-      expect(art.height).toBe(164);
-      expect(art.notchX).toBeLessThan(art.endX);
-    }
-    expect(PACK_ARTS.lilac.tearY * 12.5).toBeCloseTo(304, 0);
-    expect(PACK_ARTS.pearl.tearY * 12.5).toBeCloseTo(307, 0);
+  it('keeps the tear inside the pouch, measured on the 1250 × 2050 canvas', () => {
+    expect(PACK_ART.height).toBe(164);
+    expect(PACK_ART.tearY * 12.5).toBeCloseTo(367, 0);
+    expect(PACK_ART.notchX).toBeLessThan(PACK_ART.endX);
+    expect(PACK_ART.endX).toBeLessThanOrEqual(100);
   });
 
   it('serves 1x and 2x WebP', () => {
-    expect(packSrcset('pack-lilac-r2')).toBe('/collection/pack/pack-lilac-r2.webp 1x, /collection/pack/pack-lilac-r2@2x.webp 2x');
+    expect(packSrcset('pack-all-r3')).toBe('/collection/pack/pack-all-r3.webp 1x, /collection/pack/pack-all-r3@2x.webp 2x');
   });
 
-  it('sets short group names on one line at full size, shrinks, then wraps onto two lines', () => {
-    expect(packNameSize('AXIA')).toEqual({ size: 17, lines: 1 });
-    const mid = packNameSize('月宵◇クレシェンテ');
-    expect(mid.lines).toBe(1);
-    expect(mid.size).toBeLessThanOrEqual(17);
-    expect(mid.size).toBeGreaterThanOrEqual(11);
-    const long = packNameSize('とっても長いアイドルグループの名前がここに入りますプロジェクト');
-    expect(long.lines).toBe(2);
-    expect(long.size).toBeGreaterThanOrEqual(9);
-    expect(long.size).toBeLessThanOrEqual(13);
-    // Capitals are wide: a mixed name that would just fit by character count wraps instead (seen in WebKit).
-    expect(packNameSize('存在証明 NO FACE NO REaLiTY').lines).toBe(2);
-    for (const name of ['AXIA', '月宵◇クレシェンテ', 'Very Long English Group Name']) {
-      const { size, lines } = packNameSize(name);
-      if (lines === 1) expect(size * nameWidth(name)).toBeLessThanOrEqual(170.01);
+  it('sets the group name at 60 px and shrinks it 2 px at a time to fit 1020 px', () => {
+    expect(packNameSize('AXIA')).toBe(60);
+    // 12 full-width characters (the sample on the art) need 1020 / 12 = 85 → still 60.
+    expect(packNameSize('月宵クレシェンテ偶像研究部')).toBe(60);
+    for (const name of ['存在証明 NO FACE NO REaLiTY', 'とっても長いアイドルグループの名前がここに入ります', 'Very Long English Group Name Here']) {
+      const size = packNameSize(name);
+      expect(size % 2).toBe(0);
+      expect(size).toBeGreaterThanOrEqual(28);
+      if (size > 28) expect(size * nameWidth(name)).toBeLessThanOrEqual(1020);
     }
+    expect(packNameSize('とっても長いアイドルグループの名前がここに入ります')).toBeLessThan(60);
   });
 });
 
@@ -58,7 +52,7 @@ describe('CollectionPackComponent', () => {
   };
 
   it('falls back to the CSS pouch when the picture does not load, and only then takes a tear', async () => {
-    const fixture = create({ ...PACK_ARTS.lilac, base: 'pack-missing-r0' });
+    const fixture = create({ ...PACK_ARTS.fullart, base: { all: 'pack-missing-r0', group: 'pack-missing-r0' } });
     const el = fixture.nativeElement as HTMLElement;
     // Not decoded yet: a blank pack must not be tearable.
     expect(el.querySelector('.grip')).toBeNull();

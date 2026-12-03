@@ -1,8 +1,9 @@
 /* Lengths are cqw of the pack width (250 px reference: 1cqw = 2.5 px).
    Geometry comes from PACK_ART (collection-pack.component.ts) as custom properties:
    --h pack height, --tear the tear line (seal strip above it, pouch below), --notch where tearing starts.
-   Layers, bottom up: .art (pouch artwork: CSS foil now, a picture later) → .sheen (light moving on the foil) → .print (ink).
-   .css-art parts (heat-seal ridges, dashed tear line) only exist to stand in for the picture. */
+   Picture packs (PACK_ART): one finished picture per variant, print and foil baked in, plus the live group name.
+   CSS pouch (the fallback): .art (foil) → .sheen (light moving on the foil) → .print (ink), with .css-art parts
+   (heat-seal ridges, dashed tear line). */
 :host {
   display: block;
   --ink: #211b38;
@@ -302,8 +303,7 @@
 :host(.is-spent) .stack { opacity: 0; }
 
 /* ── Picture packs (PACK_ART.base) ──
-   The pouch is a photo on a transparent canvas the size of the pack; the print overlay is a second
-   canvas of the same size, multiplied onto it like ink (Ui, IDOL-015). Canvas units: 250 = 100cqw. */
+   The finished pack on a transparent canvas the size of the pack (IDOL-017). Canvas: 1250 px = 100cqw. */
 .art picture,
 .art img,
 .mouth img { display: block; width: 100%; height: 100%; }
@@ -315,65 +315,31 @@
 .has-image .body { top: 0; overflow: visible; clip-path: none; border-radius: 0; isolation: isolate; }
 .has-image .body > .art,
 .has-image .body > .sheen { top: 0; clip-path: inset(var(--tear) 0 0 0); }
-/* Restrained light: it moves over the folds without washing them out, and stays inside the pouch outline. */
-.has-image .sheen {
-  opacity: 0.4;
-  -webkit-mask: var(--art-mask) 0 0 / 100% 100% no-repeat;
-  mask: var(--art-mask) 0 0 / 100% 100% no-repeat;
-}
-/* After the tear: the torn picture (open mouth, lips above the old line) replaces the pouch. */
+/* The finished picture has its foil light baked in: no moving sheen over it. */
+.has-image .sheen { display: none; }
+/* After the tear: the torn picture (cap gone) replaces the pouch. */
 .mouth { position: absolute; left: 0; right: 0; top: 0; height: var(--h); opacity: 0; }
 .is-opening .mouth { opacity: 1; }
 .has-open.is-opening .body > .art { opacity: 0; }
 .has-open .wall { display: none; }
-/* No torn picture (pack A): the CSS mouth, kept inside the pouch outline. */
+/* No torn picture (it failed to load): the CSS mouth, kept inside the pouch outline. */
 .has-image .wall { left: var(--notch); right: calc(100% - var(--end)); top: var(--tear); }
 
-.overlay {
+/* Group name on the group pack (IDOL-017 compose.py, 1250-px canvas: 1 px = 0.08cqw): left 112, cap top 1862,
+   60 px shrinking to fit 1020 px, #FFF8FD with a soft #311345 halo (blur 8, laid twice). */
+.pack-name {
   position: absolute;
-  left: 0;
-  top: 0;
-  width: 100%;
-  height: var(--h);
-  mix-blend-mode: multiply;
-  opacity: 0.94;
-  pointer-events: none;
-}
-.overlay__print { position: absolute; inset: 0; width: 100%; height: 100%; }
-/* Brand file docs/brand/idolmaps-horizontal.svg at the overlay's slot: x 26, y 80, 125 × 43. */
-.overlay__logo { position: absolute; left: 10.4cqw; top: 32cqw; width: 50cqw; height: 17.2cqw; }
-/* Group name field: x 44–214, y 289–319, in the label box (baseline 306 at size 17 on Ui's layout). */
-.overlay__name {
-  position: absolute;
-  left: 17.6cqw;
-  top: 115.6cqw;
-  width: 68cqw;
-  height: 12cqw;
+  left: 8.96cqw;
+  top: 149.56cqw;
+  max-width: 81.6cqw;
   margin: 0;
-  display: flex;
-  align-items: center;
-  color: #2d2440;
-  font: 400 calc(var(--name) * 0.4cqw)/1.12 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Noto Sans TC', var(--sans);
+  color: #fff8fd;
+  font: 400 calc(var(--name) * 0.08cqw)/1 'Heiti TC', 'STHeiti', 'PingFang TC', 'Hiragino Sans', 'Noto Sans TC', 'Noto Sans JP', var(--sans);
+  text-shadow: 0 0 1.28cqw #311345, 0 0 1.28cqw #311345;
   white-space: nowrap;
   overflow: hidden;
-}
-.overlay__name span { overflow: hidden; text-overflow: clip; }
-.overlay__name.is-two { white-space: normal; }
-.overlay__name.is-two span {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow-wrap: anywhere;
-}
-.overlay__count {
-  position: absolute;
-  left: 10cqw;
-  top: 136.2cqw;
-  margin: 0;
-  color: #4b3a8f;
-  font: 400 3.2cqw/1 Arial, 'Helvetica Neue', var(--sans);
-  letter-spacing: 0.4cqw;
+  text-overflow: ellipsis;
+  pointer-events: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
