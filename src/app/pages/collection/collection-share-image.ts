@@ -24,7 +24,7 @@ export const SHARE_SIZE: Record<ShareFormat, { w: number; h: number }> = {
 
 export interface Rect { x: number; y: number; w: number; h: number }
 
-const CARD_RATIO = 7 / 5;
+const CARD_RATIO = 85 / 55;
 const PAPER = '#f3f0e9';
 const INK = '#211b38';
 const SERIF_LATIN = '"Cormorant Garamond", Didot, "Bodoni 72", Georgia, serif';
@@ -202,7 +202,7 @@ function drawCard(ctx: CanvasRenderingContext2D, card: CollectionCard, photo: HT
   roundRect(ctx, r.x, r.y, r.w, r.h, 5 * u);
   ctx.clip();
   if (photo) {
-    const zoom = isDiscPhoto(card.photo) ? 1.28 : 1;
+    const zoom = isDiscPhoto(card.photo) ? 1.24 : 1;
     const side = r.h * zoom; // square source, fills the height
     const dx = r.x + (r.w - side) / 2;
     const dy = r.y + (r.h - side) / 2;

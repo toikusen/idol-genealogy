@@ -122,10 +122,10 @@
   color: var(--blush);
   overscroll-behavior: contain;
   --pw: min(50vw, 250px, calc((100dvh - 330px) / 1.3));
-  --cw: min(240px, calc((100vw - 104px) / 5), calc((100dvh - 300px) / 1.4));
+  --cw: min(220px, calc((100vw - 104px) / 5), calc((100dvh - 300px) * 55 / 85));
   --gap: 16px;
 }
-.cx-stage[data-count='1'] { --cw: min(64vw, 300px, calc((100dvh - 300px) / 1.4)); }
+.cx-stage[data-count='1'] { --cw: min(64vw, 272px, calc((100dvh - 300px) * 55 / 85)); }
 
 .cx-stage__dim {
   position: absolute;
@@ -235,7 +235,7 @@
 
 /* Phones (NARROW in gacha.component.ts): one large card at a time while revealing, two columns for the results. */
 @media (max-width: 699px) {
-  .cx-stage { --cw: min(60vw, 280px, calc((100dvh - 290px) / 1.4)); --gap: 5vw; }
+  .cx-stage { --cw: min(60vw, 254px, calc((100dvh - 290px) * 55 / 85)); --gap: 5vw; }
   /* One card at a time, centred where the stack rose; the rest wait off stage. */
   .cx-stage[data-phase='reveal'] .cx-cards { touch-action: pan-y; }
   .cx-stage[data-phase='reveal'] .cx-cards li:not(.is-current) { display: none; }
