@@ -211,6 +211,7 @@
   padding: 8px 16px 22px;
 }
 .cx-stage__hint { flex-basis: 100%; margin: 0; text-align: center; font-size: 13px; letter-spacing: 0.06em; opacity: 0.75; }
+.cx-stage__pos { font: 600 15px/1 var(--serif-latin); letter-spacing: 0.12em; opacity: 0.9; }
 .cx-stage__buttons { flex-basis: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .cx-stage__buttons .cx-btn { min-height: 48px; padding: 0 20px; }
 
@@ -232,19 +233,12 @@
 .cx-progress__bar { grid-column: 1 / -1; height: 3px; background: rgba(253, 244, 249, 0.2); border-radius: 2px; overflow: hidden; }
 .cx-progress__bar i { display: block; height: 100%; background: var(--blush); }
 
-/* Phones: one large card at a time while revealing, two columns for the results. */
+/* Phones (NARROW in gacha.component.ts): one large card at a time while revealing, two columns for the results. */
 @media (max-width: 699px) {
   .cx-stage { --cw: min(60vw, 280px, calc((100dvh - 290px) / 1.4)); --gap: 5vw; }
-  .cx-stage[data-phase='reveal']:not([data-count='1']) .cx-cards {
-    justify-content: flex-start;
-    width: 100%;
-    padding: 28px calc(50% - var(--cw) / 2);
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    scrollbar-width: none;
-  }
-  .cx-stage[data-phase='reveal'] .cx-cards::-webkit-scrollbar { display: none; }
-  .cx-stage[data-phase='reveal'] .cx-cards li { scroll-snap-align: center; }
+  /* One card at a time, centred where the stack rose; the rest wait off stage. */
+  .cx-stage[data-phase='reveal'] .cx-cards { touch-action: pan-y; }
+  .cx-stage[data-phase='reveal'] .cx-cards li:not(.is-current) { display: none; }
   .cx-stage[data-phase='results'] { display: block; }
   .cx-stage[data-phase='results']:not([data-count='1']) { --gap: 10px; }
   .cx-stage[data-phase='results'] .cx-cards { width: 100%; box-sizing: border-box; }

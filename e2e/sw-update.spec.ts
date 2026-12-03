@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { spawn, type ChildProcess } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 
 // A returning visitor's service worker answers a navigation from the old app shell, so a route added by
 // the new deploy first renders the old app's 404 (IDOL-013). This drives that upgrade on a local Pages
@@ -50,6 +52,12 @@ test('a visitor holding the previous service worker opens a newly added route', 
     await visit.goto('/gacha');
     await expect(visit).not.toHaveTitle(/404/, { timeout: 30_000 });
     await expect(visit.locator('h1.cx-headline')).toBeVisible();
+    // The pack picture is the new deploy's (its versioned name is in the new build, and it loaded).
+    const pack = visit.locator('.cx-hero__pack .body > .art img');
+    await expect.poll(() => pack.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0), { timeout: 30_000 }).toBe(true);
+    const packPath = new URL(await pack.evaluate((img: HTMLImageElement) => img.currentSrc)).pathname;
+    expect(existsSync(join(NEW!, packPath)), `${packPath} is in the new build`).toBe(true);
+    test.info().annotations.push({ type: 'pack image', description: packPath });
     // No refresh loop: at most the one automatic reload, and it stays that way.
     await visit.waitForTimeout(8_000);
     expect(loads).toBeLessThanOrEqual(2);

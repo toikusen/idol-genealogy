@@ -72,3 +72,11 @@ interface DrawResult { drawId: string; packId: string; cardIds: string[]; create
 **Phase 2**：色彩卡包（需色系歸類）、每日主題、新邂逅卡包、挑戰、成就、會員同步。地區卡包要先有地區資料。
 
 **Phase 3**：活動卡包、授權衣裝系列、官方合作。
+
+## 卡包圖載入（IDOL-016／017）
+
+- 已知且接受（PM 2026-12-03）：從 `/gacha?group=<id>` 進站時，預渲染的 HTML 是全偶像包，首屏會先載入 `pack-all` 再換成 `pack-group`，多一張圖（1x 約 34 KB／2x 約 93 KB）。
+- 已知限制（Seri 複審 49b1d35e，不改）：首頁卡包在全偶像／團體之間切換時，新的圖不經 decode 閘（首頁卡包本來就不能撕，只可能短暫空白），decode 閘只在卡包元件第一次畫出時檢查一次。
+- 已知限制（同上，不改）：`setPointerCapture` 失敗時（極少見），撕到一半在卡包外放開不會收到 pointerup，手勢會停在 tearing，要再撕需先在卡包上點一下讓 pointerup 送達；「直接撕開」按鈕不受影響。
+- 撕口（PM 驗收 56bffa4a 後補強）：撕開的那段上蓋隨進度翹起（`flapLift`：最多 7°、上移 1.2cqw，放手保留當下角度），底下露出近黑深紫的袋內與鋸齒狀亮邊，撕到的位置有小翹角亮點；reduced motion 不旋轉，只讓上蓋離線 2cqw，裂縫仍看得到。E2E 用截圖像素量 40% 時的暗縫高度（≥ 5 CSS px，目前 7）。
+- 卡包張數（Item 269）：圖檔不含張數，`.pack-count` 以即時文字疊在袋身（1250×2050 座標右上對齊 (1138,1800)，Arial Narrow Bold 52px 的對應樣式），數字是這一包實際開出的張數（5、單抽 1、不足 5 人的團體為實際人數），單數 CARD、複數 CARDS；`aria-hidden`，張數由按鈕唸。

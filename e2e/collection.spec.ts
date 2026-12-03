@@ -40,102 +40,373 @@ if (hostMap) {
 
 const openButton = (page: Page) => page.getByRole('button', { name: /^開啟 \d 張卡包$/ }).last();
 const stage = (page: Page) => page.locator('.cx-stage');
+const tearButton = (page: Page) => page.getByRole('button', { name: '直接撕開' });
+const skipPackButton = (page: Page) => page.getByRole('button', { name: '跳過開包' });
 const resultNames = async (page: Page) =>
   (await stage(page).locator('.cx-slot').evaluateAll(els => els.map(e => e.getAttribute('aria-label') ?? '')))
     .map(label => label.replace(/^第 \d 張：/, '').replace(/，NEW$/, ''));
 const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('idolmaps.collection') ?? 'null'));
+const draws = async (page: Page) => (await stored(page))?.draws.length ?? 0;
+const owned = async (page: Page) => Object.keys((await stored(page))?.entries ?? {}).length;
+const DESKTOP = { width: 1440, height: 900 };
+/** The open rip at about 40 %, at the least: CSS px of dark gap on the pack (1440 × 900: the pack is about 250 px wide; 7 px when set). */
+const RIP_GAP_MIN = 5;
 
-test('guest opens a pack, reveals, opens another, and the collection survives a reload', async ({ page }) => {
-  const errors: string[] = [];
-  page.on('pageerror', e => errors.push(e.message));
-  await seedRandom(page, 11);
-  await page.goto('/gacha');
-  await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
-
+/** Opens a pack and waits for the sealed pack on stage. */
+async function openSealed(page: Page) {
   await openButton(page).click();
-  await expect(stage(page)).toHaveAttribute('data-phase', 'reveal', { timeout: 10_000 });
-  // Cards take taps once the deal has landed.
-  await expect(page.getByText('已翻開 0 / 5')).toBeVisible();
-  await page.waitForTimeout(800);
-  await stage(page).locator('.cx-slot').first().click();
-  await expect(page.getByText('已翻開 1 / 5')).toBeVisible();
-  await page.getByRole('button', { name: '全部翻開' }).click();
-  await expect(stage(page)).toHaveAttribute('data-phase', 'results', { timeout: 10_000 });
-  await expect(page.getByText(/其中 5 張是新收藏/)).toBeVisible();
-  const first = await resultNames(page);
-  expect(first.length).toBe(5);
-  expect(new Set(first).size).toBe(5);
-  expect(Object.keys((await stored(page)).entries).length).toBe(5);
+  await expect(stage(page)).toHaveAttribute('data-phase', 'sealed', { timeout: 10_000 });
+}
 
-  await page.getByRole('button', { name: '再開一包' }).click();
-  await expect(stage(page)).toHaveAttribute('data-phase', /preparing|opening|reveal/);
-  await page.getByRole('button', { name: '跳過' }).click();
-  await expect(stage(page)).toHaveAttribute('data-phase', 'results');
-  const doc = await stored(page);
-  expect(doc.draws.length).toBe(2);
-  const total = Object.values(doc.entries as Record<string, { quantity: number }>).reduce((n, e) => n + e.quantity, 0);
-  expect(total).toBe(10);
+/** Drags from the rip's end `share` of the tear line to the right (mouse pointer), and lets go. */
+async function dragTear(page: Page, share: number) {
+  const grip = (await stage(page).locator('.grip').boundingBox())!;
+  const pack = (await stage(page).locator('.pack').boundingBox())!;
+  const x = grip.x + grip.width / 2;
+  const y = grip.y + grip.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + pack.width * 0.97 * share, y + 3, { steps: 12 });
+  await page.mouse.up();
+}
 
-  await page.locator('.cx-stage').getByRole('link', { name: '收藏冊' }).click();
-  await expect(page).toHaveURL(/\/collection$/);
-  const owned = Object.keys(doc.entries).length;
-  await expect(page.locator('.bk__stats strong').first()).toHaveText(String(owned), { timeout: 30_000 });
+const ripScale = (page: Page) => stage(page).locator('.rip').evaluate(el => Number((el as HTMLElement).dataset['progress'] ?? 0));
 
-  await page.reload();
-  await expect(page.locator('.bk__stats strong').first()).toHaveText(String(owned), { timeout: 30_000 });
-  expect((await stored(page)).draws.length).toBe(2);
-  expect(errors).toEqual([]);
-});
+/**
+ * How tall the open rip looks, in CSS px: on a screenshot of the pack, the longest run of near-black pixels
+ * around the tear line, in the worst of two columns inside the first 40 % of the line (a quarter and half way).
+ * Reads pixels, not the DOM, so it fails if the rip stops showing on the picture.
+ */
+async function ripGap(page: Page): Promise<number> {
+  const pack = stage(page).locator('.pack');
+  const box = (await pack.boundingBox())!;
+  const geo = await pack.evaluate(el => {
+    const css = getComputedStyle(el);
+    return { notch: parseFloat(css.getPropertyValue('--notch')), end: parseFloat(css.getPropertyValue('--end')), tear: parseFloat(css.getPropertyValue('--tear')) };
+  });
+  const png = (await page.screenshot({ clip: box })).toString('base64');
+  return page.evaluate(async ({ png, geo, width }) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${png}`;
+    await img.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = img.width;
+    canvas.height = img.height;
+    const ctx = canvas.getContext('2d')!;
+    ctx.drawImage(img, 0, 0);
+    const px = img.width / width;
+    const cqw = width / 100;
+    const tearY = geo.tear * cqw;
+    const runs = [0.25, 0.5].map(f => {
+      const x = Math.round((geo.notch + f * 0.4 * (geo.end - geo.notch)) * cqw * px);
+      const top = Math.round((tearY - 16 * cqw) * px);
+      const data = ctx.getImageData(x, top, 1, Math.round(20 * cqw * px)).data;
+      let best = 0;
+      let run = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        run = data[i] + data[i + 1] + data[i + 2] < 130 ? run + 1 : 0;
+        best = Math.max(best, run);
+      }
+      return best / px;
+    });
+    return Math.min(...runs);
+  }, { png, geo, width: box.width });
+}
 
-test('skipping the animation does not change what was drawn', async ({ page }) => {
-  await page.goto('/gacha');
-  await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
-  for (const when of ['preparing', 'reveal']) {
-    const before = Object.keys((await stored(page))?.entries ?? {});
-    await openButton(page).click();
-    // The pack is drawn and stored on the tap, before any animation frame.
-    const drawn = Object.keys((await stored(page)).entries).filter(id => !before.includes(id));
-    if (when === 'reveal') await expect(stage(page)).toHaveAttribute('data-phase', 'reveal', { timeout: 10_000 });
-    await page.getByRole('button', { name: '跳過' }).click();
+test.describe('desktop', () => {
+  test.use({ viewport: DESKTOP });
+
+  test('drag tear: the pack opens by hand, the cards flip, the collection grows once', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await seedRandom(page, 11);
+    await page.goto('/gacha');
+    await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
+    await openSealed(page);
+    // Saved on the tap that opened it, before any tearing.
+    expect(await draws(page)).toBe(1);
+    await expect(page.locator('.cx-sr')).toContainText('直接撕開');
+    await dragTear(page, 1.05);
+    await expect(stage(page)).toHaveAttribute('data-phase', 'reveal', { timeout: 10_000 });
+    await expect(page.getByText('已翻開 0 / 5')).toBeVisible();
+    await expect(stage(page).locator('.cx-slot').first()).toBeFocused({ timeout: 5_000 });
+    await stage(page).locator('.cx-slot').first().click();
+    await expect(page.getByText('已翻開 1 / 5')).toBeVisible();
+    await page.getByRole('button', { name: '全部翻開' }).click();
+    await expect(stage(page)).toHaveAttribute('data-phase', 'results', { timeout: 10_000 });
+    await expect(page.getByText(/其中 5 張是新收藏/)).toBeVisible();
+    const first = await resultNames(page);
+    expect(new Set(first).size).toBe(5);
+    expect(await draws(page)).toBe(1);
+    expect(await owned(page)).toBe(5);
+
+    await page.getByRole('button', { name: '再開一包' }).click();
+    await expect(stage(page)).toHaveAttribute('data-phase', 'sealed', { timeout: 10_000 });
+    await skipPackButton(page).click();
+    await page.getByRole('button', { name: '跳過', exact: true }).click();
     await expect(stage(page)).toHaveAttribute('data-phase', 'results');
-    const shown = await stage(page).locator('.cx-slot').evaluateAll(els => els.map(e => e.getAttribute('data-card-id')));
-    expect(shown.filter(id => !before.includes(id!)).sort()).toEqual(drawn.sort());
-    expect(shown.length).toBe(5);
+    const doc = await stored(page);
+    expect(doc.draws.length).toBe(2);
+    expect(Object.values(doc.entries as Record<string, { quantity: number }>).reduce((n, e) => n + e.quantity, 0)).toBe(10);
+
+    await page.locator('.cx-stage').getByRole('link', { name: '收藏冊' }).click();
+    await expect(page).toHaveURL(/\/collection$/);
+    await expect(page.locator('.bk__stats strong').first()).toHaveText(String(Object.keys(doc.entries).length), { timeout: 30_000 });
+    expect(errors).toEqual([]);
+  });
+
+  test('half a tear holds; a reload keeps the pack; the next drag carries on from the rip', async ({ page }) => {
+    await page.goto('/gacha');
+    await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
+    await openSealed(page);
+    await page.waitForTimeout(300);
+    const sealedGap = await ripGap(page);
+    await dragTear(page, 0.37);
+    // Short of 60 %: still sealed, the rip stays open (and the mouse release was not taken as a tap).
+    await page.waitForTimeout(300);
+    await expect(stage(page)).toHaveAttribute('data-phase', 'sealed');
+    expect(await ripScale(page)).toBeGreaterThan(0.35);
+    expect(await ripScale(page)).toBeLessThan(0.45);
+    // About 40 %, let go: the rip shows as a dark gap you can see at a glance, not a hairline.
+    expect(sealedGap).toBeLessThan(2);
+    expect(await ripGap(page)).toBeGreaterThanOrEqual(RIP_GAP_MIN);
+
+    // Leaving mid-tear loses nothing and writes nothing more.
+    await page.reload();
+    await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
+    expect(await draws(page)).toBe(1);
+    expect(await owned(page)).toBe(5);
+
+    await openSealed(page);
+    await dragTear(page, 0.3);
+    await page.waitForTimeout(200);
+    const held = await ripScale(page);
+    expect(held).toBeGreaterThan(0.2);
+    // A drag back to the left does not close the rip.
+    const grip = (await stage(page).locator('.grip').boundingBox())!;
+    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(grip.x + grip.width / 2 + 10, grip.y + grip.height / 2, { steps: 3 });
+    await page.mouse.move(grip.x - 60, grip.y + grip.height / 2, { steps: 5 });
+    await page.mouse.up();
+    expect(await ripScale(page)).toBeGreaterThanOrEqual(held - 0.001);
+    await expect(stage(page)).toHaveAttribute('data-phase', 'sealed');
+    // Carry on: from 30 % another 35 % passes 60 %, and the rest tears by itself.
+    await dragTear(page, 0.35);
+    await expect(stage(page)).toHaveAttribute('data-phase', 'reveal', { timeout: 10_000 });
+    expect(await draws(page)).toBe(2);
+  });
+
+  test('"tear it open" and a tap on the pack both open it', async ({ page }) => {
+    await page.goto('/gacha');
+    await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
+    await openSealed(page);
+    await expect(tearButton(page)).toBeVisible();
+    await expect(skipPackButton(page)).toBeVisible();
+    await tearButton(page).click();
+    await expect(stage(page)).toHaveAttribute('data-phase', 'reveal', { timeout: 10_000 });
+    await expect(page.getByText('已翻開 0 / 5')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(stage(page)).toHaveAttribute('data-phase', 'results');
     await page.getByRole('button', { name: '回到卡包' }).click();
-  }
-});
 
-test('a double tap opens one pack and writes once', async ({ page }) => {
-  await page.goto('/gacha');
-  await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
-  await openButton(page).dblclick();
-  await page.getByRole('button', { name: '跳過' }).click();
-  await expect(stage(page)).toHaveAttribute('data-phase', 'results');
-  const doc = await stored(page);
-  expect(doc.draws.length).toBe(1);
-  expect(Object.keys(doc.entries).length).toBe(5);
-});
+    await openSealed(page);
+    await stage(page).locator('.pack .body').click();
+    await expect(stage(page)).toHaveAttribute('data-phase', 'reveal', { timeout: 10_000 });
+    expect(await draws(page)).toBe(2);
+    expect(await owned(page)).toBeGreaterThanOrEqual(5);
+  });
 
-test('reduced motion and keyboard: no rotation, Enter flips, results are announced', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/gacha');
-  await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
-  await openButton(page).focus();
-  await page.keyboard.press('Enter');
-  await expect(stage(page)).toHaveAttribute('data-phase', 'reveal', { timeout: 10_000 });
-  await expect(stage(page).locator('.cx-slot').first()).toBeFocused({ timeout: 5_000 });
-  await page.keyboard.press('Enter');
-  await expect(page.getByText('已翻開 1 / 5')).toBeVisible();
-  const transform = await stage(page).locator('.inner').first().evaluate(el => getComputedStyle(el).transform);
-  expect(transform).toBe('none');
-  for (let i = 1; i < 5; i++) {
+  test('keyboard only: Tab, Enter and Space open, tear and flip', async ({ page }) => {
+    await page.goto('/gacha');
+    await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
+    await openButton(page).focus();
+    await page.keyboard.press('Enter');
+    await expect(stage(page)).toHaveAttribute('data-phase', 'sealed', { timeout: 10_000 });
+    await expect(tearButton(page)).toBeFocused();
     await page.keyboard.press('Tab');
+    await expect(skipPackButton(page)).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
     await page.keyboard.press('Space');
+    await expect(stage(page)).toHaveAttribute('data-phase', 'reveal', { timeout: 10_000 });
+    await expect(stage(page).locator('.cx-slot').first()).toBeFocused({ timeout: 5_000 });
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('已翻開 1 / 5')).toBeVisible();
+    for (let i = 1; i < 5; i++) {
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Space');
+    }
+    await expect(stage(page)).toHaveAttribute('data-phase', 'results', { timeout: 10_000 });
+    await expect(page.locator('.cx-sr')).toContainText('結果：');
+    expect(await draws(page)).toBe(1);
+  });
+
+  test('skip and quick open go to unturned card backs, with the same cards', async ({ page }) => {
+    await page.goto('/gacha');
+    await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
+    for (const when of ['preparing', 'sealed']) {
+      const before = Object.keys((await stored(page))?.entries ?? {});
+      await openButton(page).click();
+      const drawn = Object.keys((await stored(page)).entries).filter(id => !before.includes(id));
+      if (when === 'sealed') await expect(stage(page)).toHaveAttribute('data-phase', 'sealed', { timeout: 10_000 });
+      await skipPackButton(page).click();
+      await expect(stage(page)).toHaveAttribute('data-phase', 'reveal');
+      await expect(page.getByText('已翻開 0 / 5')).toBeVisible();
+      const shown = await stage(page).locator('.cx-slot').evaluateAll(els => els.map(e => e.getAttribute('data-card-id')));
+      expect(shown.filter(id => !before.includes(id!)).sort()).toEqual(drawn.sort());
+      await page.getByRole('button', { name: '跳過', exact: true }).click();
+      await page.getByRole('button', { name: '回到卡包' }).click();
+    }
+    expect(await draws(page)).toBe(2);
+
+    await page.locator('.cx-switch input').check();
+    await openButton(page).click();
+    await expect(stage(page)).toHaveAttribute('data-phase', 'reveal', { timeout: 10_000 });
+    await expect(stage(page).locator('.pack')).toHaveCount(0);
+    await expect(page.getByText('已翻開 0 / 5')).toBeVisible();
+    expect(await draws(page)).toBe(3);
+  });
+
+  test('a double tap opens one pack and writes once', async ({ page }) => {
+    await page.goto('/gacha');
+    await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
+    await openButton(page).dblclick();
+    await expect(stage(page)).toHaveAttribute('data-phase', 'sealed', { timeout: 10_000 });
+    await tearButton(page).click();
+    await page.getByRole('button', { name: '跳過', exact: true }).click();
+    await expect(stage(page)).toHaveAttribute('data-phase', 'results');
+    expect(await draws(page)).toBe(1);
+    expect(await owned(page)).toBe(5);
+  });
+
+  test('the pack says how many cards it opens: 5, 1 for a single, a small group its size', async ({ page }) => {
+    await page.goto('/gacha');
+    await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
+    await expect(page.locator('.cx-hero__pack .pack-count')).toHaveText('5 CARDS');
+    await page.getByRole('button', { name: '單抽 1 張' }).click();
+    await expect(stage(page)).toHaveAttribute('data-phase', 'sealed', { timeout: 10_000 });
+    await expect(stage(page).locator('.pack-count')).toHaveText('1 CARD');
+    await tearButton(page).click();
+    await page.getByRole('button', { name: '跳過', exact: true }).click();
+    await expect(stage(page)).toHaveAttribute('data-phase', 'results');
+    await page.keyboard.press('Escape');
+    await expect(stage(page)).toHaveCount(0);
+
+    // A group with fewer than five members: the pack holds them all, and says so, on the page and on stage.
+    await page.locator('.cx-packs .cx-chip').nth(1).click();
+    const small = page.locator('.cx-picker li button').filter({ has: page.locator('small', { hasText: /^[1-4] 位$/ }) }).first();
+    const n = Number((await small.locator('small').textContent())!.match(/\d+/)![0]);
+    await small.click();
+    const label = `${n} ${n === 1 ? 'CARD' : 'CARDS'}`;
+    await expect(page.locator('.cx-hero__pack .pack-count')).toHaveText(label);
+    await expect(openButton(page)).toHaveAccessibleName(`開啟 ${n} 張卡包`);
+    await openButton(page).click();
+    await expect(stage(page)).toHaveAttribute('data-phase', 'sealed', { timeout: 10_000 });
+    await expect(stage(page).locator('.pack-count')).toHaveText(label);
+    // Torn open, the count stays on the pouch.
+    await tearButton(page).click();
+    await expect(stage(page)).toHaveAttribute('data-phase', 'reveal', { timeout: 10_000 });
+    expect(await owned(page)).toBeGreaterThanOrEqual(n);
+  });
+
+  test('reduced motion: the tear still waits for the player, then cuts to still card backs', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/gacha');
+    await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
+    await openSealed(page);
+    await dragTear(page, 0.3);
+    await page.waitForTimeout(200);
+    // The progress shows as a still slit, as easy to see; the strip does not tilt.
+    expect(await ripScale(page)).toBeGreaterThan(0.2);
+    expect(await ripGap(page)).toBeGreaterThanOrEqual(RIP_GAP_MIN);
+    const tilt = await stage(page).locator('.win--lifted').evaluate(el => new DOMMatrix(getComputedStyle(el).transform).b);
+    expect(tilt).toBe(0);
+    await tearButton(page).click();
+    await expect(stage(page)).toHaveAttribute('data-phase', 'reveal', { timeout: 10_000 });
+    await expect(stage(page).locator('.cx-slot').first()).toBeFocused({ timeout: 5_000 });
+    await page.keyboard.press('Enter');
+    const transform = await stage(page).locator('.inner').first().evaluate(el => getComputedStyle(el).transform);
+    expect(transform).toBe('none');
+    await page.keyboard.press('Escape');
+    await expect(stage(page)).toHaveAttribute('data-phase', 'results');
+    await page.keyboard.press('Escape');
+    await expect(stage(page)).toHaveCount(0);
+    expect(await draws(page)).toBe(1);
+  });
+});
+
+test('phone: one card at a time, swipe to the next, the fifth offers the whole pack', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/gacha');
+  await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
+  await openSealed(page);
+  await tearButton(page).click();
+  await expect(stage(page)).toHaveAttribute('data-phase', 'reveal', { timeout: 10_000 });
+  const visible = () => stage(page).locator('.cx-cards li:visible');
+  await expect(visible()).toHaveCount(1);
+  await expect(stage(page).locator('.cx-stage__pos')).toHaveText('1 / 5');
+  const solo = stage(page).locator('.cx-stage__buttons .cx-btn--light');
+  await expect(solo).toHaveText('翻開');
+  await expect(solo).toBeFocused({ timeout: 5_000 });
+  await solo.click();
+  await expect(solo).toHaveText('下一張');
+  await expect(page.locator('.cx-sr')).toContainText('第 1 張：');
+  await solo.click();
+  await expect(stage(page).locator('.cx-stage__pos')).toHaveText('2 / 5');
+  await expect(solo).toHaveText('翻開');
+
+  // Left swipe moves on without flipping; a resize keeps the place and the flipped cards.
+  const card = (await visible().first().boundingBox())!;
+  await page.mouse.move(card.x + card.width * 0.8, card.y + card.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(card.x + card.width * 0.1, card.y + card.height / 2, { steps: 6 });
+  await page.mouse.up();
+  await expect(stage(page).locator('.cx-stage__pos')).toHaveText('3 / 5');
+  await expect(solo).toHaveText('翻開');
+  // The card that had focus went off stage: focus follows to the one on screen.
+  await expect(stage(page).locator('.cx-cards li.is-current .cx-slot')).toBeFocused();
+  // Focus elsewhere (the skip button) stays put on a swipe.
+  const skipButton = page.getByRole('button', { name: '跳過', exact: true });
+  await skipButton.focus();
+  await stage(page).locator('.cx-cards').evaluate(list => {
+    const box = list.getBoundingClientRect();
+    const y = box.top + box.height / 2;
+    const send = (type: string, x: number) =>
+      list.dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, clientX: x, clientY: y }));
+    send('pointerdown', box.left + box.width * 0.7);
+    send('pointerup', box.left + box.width * 0.7 - 120);
+  });
+  await expect(stage(page).locator('.cx-stage__pos')).toHaveText('4 / 5');
+  await page.waitForTimeout(100);
+  await expect(skipButton).toBeFocused();
+  // Back to card 3 (a right swipe) for the rest of the walk.
+  await stage(page).locator('.cx-cards').evaluate(list => {
+    const box = list.getBoundingClientRect();
+    const y = box.top + box.height / 2;
+    const send = (type: string, x: number) =>
+      list.dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, clientX: x, clientY: y }));
+    send('pointerdown', box.left + box.width * 0.3);
+    send('pointerup', box.left + box.width * 0.3 + 120);
+  });
+  await expect(stage(page).locator('.cx-stage__pos')).toHaveText('3 / 5');
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect(stage(page).locator('.cx-cards li:visible')).toHaveCount(5);
+  await expect(page.getByText('已翻開 1 / 5')).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(stage(page).locator('.cx-stage__pos')).toHaveText('3 / 5');
+
+  for (const n of [3, 4, 5]) {
+    await expect(stage(page).locator('.cx-stage__pos')).toHaveText(`${n} / 5`);
+    await solo.click();
+    if (n < 5) await solo.click();
   }
+  await expect(solo).toHaveText('查看整包');
+  // All five need not be up: card 2 was swiped past. The pack is still whole on the results.
+  await solo.click();
   await expect(stage(page)).toHaveAttribute('data-phase', 'results', { timeout: 10_000 });
-  await expect(page.locator('.cx-sr')).toContainText('結果：');
-  await page.keyboard.press('Escape');
-  await expect(stage(page)).toHaveCount(0);
+  await expect(stage(page).locator('.cx-slot')).toHaveCount(5);
+  expect(await draws(page)).toBe(1);
+  expect(await owned(page)).toBe(5);
 });
 
 for (const [width, height] of [[375, 667], [390, 844], [1024, 768]]) {

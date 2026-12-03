@@ -1,14 +1,17 @@
 import {
-  advance, allRevealed, closeFlow, IDLE_FLOW, OpenFlowState, revealAll, revealCard, showResults, startOpening,
+  advance, allRevealed, closeFlow, IDLE_FLOW, OpenFlowState, revealAll, revealCard, showResults, skipToReveal, startOpening,
 } from './collection-open-flow';
 
 const PACK = ['a', 'b', 'c', 'd', 'e'];
-const toReveal = () => advance(advance(startOpening(IDLE_FLOW, PACK)));
+const toRevealFrom = (s: OpenFlowState) => advance(advance(advance(s)));
+const toReveal = () => advance(advance(advance(startOpening(IDLE_FLOW, PACK))));
 
 describe('collection open flow', () => {
-  it('walks idle → preparing → opening → reveal → results', () => {
+  it('walks idle → preparing → sealed → opening → reveal → results', () => {
     let s = startOpening(IDLE_FLOW, PACK);
     expect(s.phase).toBe('preparing');
+    s = advance(s);
+    expect(s.phase).toBe('sealed');
     s = advance(s);
     expect(s.phase).toBe('opening');
     s = advance(s);
@@ -20,7 +23,8 @@ describe('collection open flow', () => {
   });
 
   it('ignores a second start while a pack is open', () => {
-    for (const busy of [startOpening(IDLE_FLOW, PACK), advance(startOpening(IDLE_FLOW, PACK)), toReveal()]) {
+    const preparing = startOpening(IDLE_FLOW, PACK);
+    for (const busy of [preparing, advance(preparing), advance(advance(preparing)), toReveal()]) {
       expect(startOpening(busy, ['x', 'y'])).toBe(busy);
       expect(closeFlow(busy)).toBe(busy);
     }
@@ -34,8 +38,10 @@ describe('collection open flow', () => {
     const paths: ((s: OpenFlowState) => OpenFlowState)[] = [
       s => showResults(s),                                  // skip before the tear
       s => showResults(advance(s)),                         // skip mid-opening
-      s => showResults(revealCard(advance(advance(s)), 2)), // skip after one reveal
-      s => showResults(revealAll(advance(advance(s)))),     // reveal all
+      s => showResults(advance(advance(s))),                // skip while sealed
+      s => showResults(revealCard(toRevealFrom(s), 2)),     // skip after one reveal
+      s => showResults(revealAll(toRevealFrom(s))),         // reveal all
+      s => showResults(revealAll(skipToReveal(advance(s)))), // skip the pack, then reveal all
     ];
     for (const path of paths) {
       const end = path(startOpening(IDLE_FLOW, PACK));
@@ -45,8 +51,24 @@ describe('collection open flow', () => {
     }
   });
 
+  it('waits in sealed for the tear, and a skip goes to unturned card backs', () => {
+    const sealed = advance(startOpening(IDLE_FLOW, PACK));
+    expect(sealed.phase).toBe('sealed');
+    expect(revealCard(sealed, 0)).toBe(sealed);
+    expect(closeFlow(sealed)).toBe(sealed);
+    for (const from of [startOpening(IDLE_FLOW, PACK), sealed, advance(sealed)]) {
+      const backs = skipToReveal(from);
+      expect(backs.phase).toBe('reveal');
+      expect(backs.cards).toEqual(PACK);
+      expect(backs.revealed).toEqual([false, false, false, false, false]);
+    }
+    const reveal = toReveal();
+    expect(skipToReveal(reveal)).toBe(reveal);
+    expect(skipToReveal(IDLE_FLOW)).toBe(IDLE_FLOW);
+  });
+
   it('reveals cards one at a time, only while revealing', () => {
-    const opening = advance(startOpening(IDLE_FLOW, PACK));
+    const opening = advance(advance(startOpening(IDLE_FLOW, PACK)));
     expect(revealCard(opening, 0)).toBe(opening);
     let s = toReveal();
     s = revealCard(s, 3);
