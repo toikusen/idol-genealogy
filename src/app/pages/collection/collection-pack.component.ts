@@ -1,5 +1,5 @@
 import {
-  afterNextRender, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, input, NgZone, output, viewChild,
+  afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, NgZone, output, viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { finishDuration, tearIntent, tearProgress, tearSettles } from '../../core/collection-tear';
@@ -8,14 +8,55 @@ import { wait } from './collection-motion';
 export type PackVariant = 'all' | 'group';
 
 /**
- * Pack artwork. Swapping the CSS pouch for a picture only touches this object:
- *   src     base pouch, no print (transparent PNG, the tear line runs straight across).
- *           null: the CSS foil stands in. The print overlay and the sheen stay as they are.
+ * Pack artwork. Changing the picture only touches this file:
+ *   base    base pouch, no print: /collection/pack/<base>.webp, <base>@2x.webp, <base>.png (transparent,
+ *           the tear line straight across). null: the CSS foil stands in, with the CSS print.
+ *   open    the pouch after the tear (same canvas, cap gone, mouth open). null: the CSS mouth.
  *   height  pack height as a % of its width (the picture's aspect ratio × 100).
- *   tearY   the tear line, % of the width down from the top edge.
- *   notchX  where tearing starts (the notch), % of the width from the left edge.
+ *   tearY   the tear line, % of the width down from the top edge (measured on the picture).
+ *   notchX  where tearing starts: the tip of the V notch, % of the width from the left edge.
+ *   endX    where the tear line leaves the pouch on the right, % of the width.
+ * Picture packs share one print overlay (/collection/pack/print-<variant>.svg, same canvas as the
+ * picture) with the logo, group name and card count laid over it live.
  */
-export const PACK_ART = { src: null as string | null, height: 164, tearY: 12, notchX: 3 };
+export interface PackArt { base: string | null; open: string | null; height: number; tearY: number; notchX: number; endX: number }
+
+/** Measured on the 1250 × 2050 originals (IDOL-015 r2): tear line y = 304 / 307, notch tip x = 75 / 73. */
+export const PACK_ARTS = {
+  /** B: lilac-edged pearl (recommended by Ui and PM). */
+  lilac: { base: 'lilac', open: 'open', height: 164, tearY: 24.32, notchX: 6, endX: 95.2 },
+  /** A: soft pearl. No torn picture of its own: the CSS mouth stands in after the tear. */
+  pearl: { base: 'pearl', open: null, height: 164, tearY: 24.56, notchX: 5.84, endX: 96 },
+  /** The CSS pouch from IDOL-016, kept as the no-picture fallback. */
+  css: { base: null, open: null, height: 164, tearY: 12, notchX: 3, endX: 100 },
+} satisfies Record<string, PackArt>;
+
+/** The owner picks A or B: switch this one value ('lilac' | 'pearl'). */
+export const PACK_ART: PackArt = PACK_ARTS.lilac;
+
+const PACK_DIR = '/collection/pack/';
+export const packSrcset = (stem: string) => `${PACK_DIR}${stem}.webp 1x, ${PACK_DIR}${stem}@2x.webp 2x`;
+
+/**
+ * Rough set width of a name in ems: CJK and full-width 1, Latin capitals 0.72, spaces 0.3, the rest 0.58.
+ * Errs wide: an overestimate only means a smaller size or an earlier wrap.
+ */
+export const nameWidth = (text: string) =>
+  [...text].reduce((w, ch) => w + (/[⺀-鿿＀-￯]/.test(ch) ? 1 : /\s/.test(ch) ? 0.3 : /[A-Z\u{1D400}-\u{1D7FF}]/u.test(ch) ? 0.72 : 0.58), 0);
+
+/** Width of the group-name field on the print overlay, in its 250-unit canvas (x 44 → 214). */
+const NAME_FIELD = 170;
+
+/**
+ * Type size (canvas units) for a group name in the label box: one line at up to 17, shrinking to 11;
+ * longer names wrap onto two lines at 9–13 and are clamped there, never spilling out of the box.
+ */
+export function packNameSize(name: string): { size: number; lines: 1 | 2 } {
+  const width = Math.max(1, nameWidth(name));
+  const one = Math.min(17, NAME_FIELD / width);
+  if (one >= 11) return { size: one, lines: 1 };
+  return { size: Math.max(9, Math.min(13, ((2 * NAME_FIELD) / width) * 0.92)), lines: 2 };
+}
 
 /** Tilt of the lifted seal strip while dragging, and once it has fallen back. */
 const LIFT_DRAG = 3;
@@ -41,18 +82,33 @@ interface Gesture { id: number; x: number; y: number; from: number; length: numb
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './collection-pack.component.css',
   template: `
-    <div class="pack" #pack [attr.data-variant]="variant()" [class.has-image]="!!art.src" [class.is-interactive]="interactive()"
-         [class.is-repeat]="!firstHint()" [class.is-reduced]="reduced()"
+    <div class="pack" #pack [attr.data-variant]="variant()" [class.has-image]="!!art.base" [class.has-open]="!!art.open"
+         [class.is-interactive]="interactive()" [class.is-repeat]="!firstHint()" [class.is-reduced]="reduced()"
          [style.aspect-ratio]="'100 / ' + art.height" [style.--h]="art.height + 'cqw'" [style.--tear]="art.tearY + 'cqw'"
-         [style.--notch]="art.notchX + '%'" [style.--art]="art.src ? 'url(' + art.src + ')' : null">
+         [style.--notch]="art.notchX + '%'" [style.--end]="art.endX + '%'"
+         [style.--art-mask]="art.base ? 'url(' + dir + art.base + '.webp)' : null">
       <div class="shadow" data-part="sink"></div>
       <div class="wall" data-part="wall"></div>
       <div class="stack" #stack aria-hidden="true">
         <i></i><i></i><i><img src="/collection/idolmaps-symbol.svg" alt=""></i>
       </div>
       <div class="body" data-part="body">
-        <div class="art"></div>
+        <div class="art"><ng-container *ngTemplateOutlet="pic; context: { $implicit: art.base }" /></div>
+        @if (art.open) {
+          <div class="mouth"><ng-container *ngTemplateOutlet="pic; context: { $implicit: art.open }" /></div>
+        }
         <div class="sheen"></div>
+        @if (art.base) {
+          <!-- Ui's print overlay: multiplied onto the foil like ink (IDOL-015). -->
+          <div class="overlay">
+            <img class="overlay__print" [src]="dir + 'print-' + variant() + '.svg'" alt="" draggable="false">
+            <img class="overlay__logo" src="/collection/idolmaps-horizontal.svg" alt="Idol Maps" width="744" height="256" draggable="false">
+            @if (variant() === 'group') {
+              <p class="overlay__name" [style.--name]="name().size" [class.is-two]="name().lines === 2"><span>{{ title() }}</span></p>
+            }
+            <p class="overlay__count">{{ count() }} CARDS</p>
+          </div>
+        } @else {
         <div class="print">
           <div class="print__top"><span>OPEN</span><span>{{ count() }} CARDS</span></div>
           <div class="print__plate">
@@ -67,6 +123,7 @@ interface Gesture { id: number; x: number; y: number; from: number; length: numb
           <p class="print__label">{{ variant() === 'all' ? 'ALL IDOLS' : 'GROUP PACK' }}</p>
           <p class="print__tagline">引くたびに、新しい推しに出会える。</p>
         </div>
+        }
         <div class="crimp crimp--bottom css-art"></div>
       </div>
       <div class="rip" data-part="rip"></div>
@@ -82,8 +139,16 @@ interface Gesture { id: number; x: number; y: number; from: number; length: numb
         <p class="hint" aria-hidden="true">{{ hint() }} <i>→</i></p>
       }
     </div>
+    <ng-template #pic let-stem>
+      @if (stem) {
+        <picture>
+          <source type="image/webp" [attr.srcset]="srcset(stem)">
+          <img [src]="dir + stem + '.png'" alt="" draggable="false">
+        </picture>
+      }
+    </ng-template>
     <ng-template #sealArt>
-      <div class="art"></div>
+      <div class="art"><ng-container *ngTemplateOutlet="pic; context: { $implicit: art.base }" /></div>
       <div class="sheen"></div>
       <div class="crimp css-art"></div>
       <span class="cut css-art"></span>
@@ -106,6 +171,9 @@ export class CollectionPackComponent {
   readonly tear = output<void>();
 
   protected readonly art = PACK_ART;
+  protected readonly dir = PACK_DIR;
+  protected readonly srcset = packSrcset;
+  protected readonly name = computed(() => packNameSize(this.title()));
   private readonly zone = inject(NgZone);
   private readonly packRef = viewChild.required<ElementRef<HTMLElement>>('pack');
   private readonly stackRef = viewChild.required<ElementRef<HTMLElement>>('stack');
@@ -121,7 +189,6 @@ export class CollectionPackComponent {
   constructor() {
     const destroyRef = inject(DestroyRef);
     afterNextRender(() => {
-      if (PACK_ART.src) new Image().src = PACK_ART.src;
       const el = this.packRef().nativeElement;
       const listeners: [string, (e: PointerEvent) => void][] = [
         ['pointerdown', this.onDown], ['pointermove', this.onMove], ['pointerup', this.onUp], ['pointercancel', this.onCancel],
@@ -193,7 +260,7 @@ export class CollectionPackComponent {
 
   /** Places the rip's end at `p` of the tear line: transforms only, no layout. */
   private render(p: number, lift: number): void {
-    const tip = PACK_ART.notchX + p * (100 - PACK_ART.notchX);
+    const tip = PACK_ART.notchX + p * (PACK_ART.endX - PACK_ART.notchX);
     const set = (el: HTMLElement | null, transform: string) => {
       if (el) el.style.transform = transform;
     };
@@ -219,7 +286,7 @@ export class CollectionPackComponent {
     this.suppressClick = false;
     this.gesture = {
       id: e.pointerId, x: e.clientX, y: e.clientY, from: this.progress,
-      length: el.getBoundingClientRect().width * (1 - PACK_ART.notchX / 100),
+      length: el.getBoundingClientRect().width * ((PACK_ART.endX - PACK_ART.notchX) / 100),
       state: onGrip ? 'pending' : 'tap',
     };
   };

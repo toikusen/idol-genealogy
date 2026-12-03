@@ -39,7 +39,6 @@
   border-radius: 0 0 1cqw 1cqw;
   box-shadow: 0 3cqw 5cqw rgba(33, 27, 56, 0.2), 0 0.6cqw 1cqw rgba(33, 27, 56, 0.16);
 }
-.has-image .shadow { box-shadow: none; }
 
 /* Inside of the pouch, seen through the mouth once the seal is off. */
 .wall {
@@ -66,8 +65,6 @@
     linear-gradient(90deg, rgba(74, 62, 92, 0.42), rgba(74, 62, 92, 0.12) 3.4%, rgba(255, 255, 255, 0.5) 5.4%, transparent 9%, transparent 91%, rgba(255, 255, 255, 0.3) 94.6%, rgba(74, 62, 92, 0.16) 96.6%, rgba(74, 62, 92, 0.5)),
     linear-gradient(100deg, #d9d2dd 0%, #f3eef4 22%, #e1dae5 44%, #f6f1f5 60%, #ddd5e1 80%, #c9c0cf 100%);
 }
-.has-image .art { background: var(--art) 0 0 / 100% 100% no-repeat; }
-.has-image .css-art { display: none; }
 
 /* One narrow slanted highlight that follows --sx (the pointer, on the page) and a soft second band.
    On the foil, under the print; masked to the picture's outline once there is one. */
@@ -78,7 +75,6 @@
   transition: background-position 0.5s ease-out;
   pointer-events: none;
 }
-.has-image .sheen { -webkit-mask: var(--art) 0 0 / 100% 100%; mask: var(--art) 0 0 / 100% 100%; }
 
 /* ── Pouch ── */
 .body {
@@ -89,7 +85,6 @@
   /* A slightly uneven cut where the seal comes off. */
   clip-path: polygon(0 0.5cqw, 9% 0, 20% 0.6cqw, 33% 0.1cqw, 47% 0.7cqw, 60% 0.1cqw, 74% 0.6cqw, 88% 0, 100% 0.5cqw, 100% 100%, 0 100%);
 }
-.has-image .body { border-radius: 0; }
 .body .art,
 .body .sheen { top: calc(-1 * var(--tear)); }
 
@@ -197,7 +192,6 @@
   /* The V notch on the left edge points at the tear line. */
   clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 0 97%, 2.4cqw 87%, 0 77%);
 }
-.has-image .win__in { border-radius: 0; clip-path: none; }
 /* Untouched: the lifted window is empty and the fixed one shows the whole strip (also the page's pack, without JS). */
 .win--lifted { transform: translateX(-100%); transform-origin: 100% 100%; transition: transform 0.12s ease-out; }
 .win--lifted > .win__in { transform: translateX(100%); }
@@ -215,7 +209,7 @@
 .rip {
   position: absolute;
   left: var(--notch);
-  right: 0;
+  right: calc(100% - var(--end));
   top: calc(var(--tear) - 0.4cqw);
   height: 1.6cqw;
   background: linear-gradient(rgba(58, 52, 66, 0.95) 0 22%, rgba(33, 27, 56, 0.7) 22% 48%, rgba(33, 27, 56, 0.15) 80%, transparent);
@@ -306,6 +300,81 @@
 .stack img { width: 34%; }
 
 :host(.is-spent) .stack { opacity: 0; }
+
+/* ── Picture packs (PACK_ART.base) ──
+   The pouch is a photo on a transparent canvas the size of the pack; the print overlay is a second
+   canvas of the same size, multiplied onto it like ink (Ui, IDOL-015). Canvas units: 250 = 100cqw. */
+.art picture,
+.art img,
+.mouth img { display: block; width: 100%; height: 100%; }
+.has-image .art { background: none; }
+.has-image .css-art,
+.has-image .shadow { display: none; }
+.has-image .win__in { border-radius: 0; clip-path: none; }
+/* The body spans the whole canvas; only the pouch picture is cut at the tear line (the seal windows show the rest). */
+.has-image .body { top: 0; overflow: visible; clip-path: none; border-radius: 0; isolation: isolate; }
+.has-image .body > .art,
+.has-image .body > .sheen { top: 0; clip-path: inset(var(--tear) 0 0 0); }
+/* Restrained light: it moves over the folds without washing them out, and stays inside the pouch outline. */
+.has-image .sheen {
+  opacity: 0.4;
+  -webkit-mask: var(--art-mask) 0 0 / 100% 100% no-repeat;
+  mask: var(--art-mask) 0 0 / 100% 100% no-repeat;
+}
+/* After the tear: the torn picture (open mouth, lips above the old line) replaces the pouch. */
+.mouth { position: absolute; left: 0; right: 0; top: 0; height: var(--h); opacity: 0; }
+.is-opening .mouth { opacity: 1; }
+.has-open.is-opening .body > .art { opacity: 0; }
+.has-open .wall { display: none; }
+/* No torn picture (pack A): the CSS mouth, kept inside the pouch outline. */
+.has-image .wall { left: var(--notch); right: calc(100% - var(--end)); top: var(--tear); }
+
+.overlay {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: var(--h);
+  mix-blend-mode: multiply;
+  opacity: 0.94;
+  pointer-events: none;
+}
+.overlay__print { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* Brand file docs/brand/idolmaps-horizontal.svg at the overlay's slot: x 26, y 80, 125 × 43. */
+.overlay__logo { position: absolute; left: 10.4cqw; top: 32cqw; width: 50cqw; height: 17.2cqw; }
+/* Group name field: x 44–214, y 289–319, in the label box (baseline 306 at size 17 on Ui's layout). */
+.overlay__name {
+  position: absolute;
+  left: 17.6cqw;
+  top: 115.6cqw;
+  width: 68cqw;
+  height: 12cqw;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  color: #2d2440;
+  font: 400 calc(var(--name) * 0.4cqw)/1.12 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Noto Sans TC', var(--sans);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.overlay__name span { overflow: hidden; text-overflow: clip; }
+.overlay__name.is-two { white-space: normal; }
+.overlay__name.is-two span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+.overlay__count {
+  position: absolute;
+  left: 10cqw;
+  top: 136.2cqw;
+  margin: 0;
+  color: #4b3a8f;
+  font: 400 3.2cqw/1 Arial, 'Helvetica Neue', var(--sans);
+  letter-spacing: 0.4cqw;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .sheen, .fold, .win--lifted { transition: none; }

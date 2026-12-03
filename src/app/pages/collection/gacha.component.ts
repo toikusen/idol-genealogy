@@ -1,6 +1,7 @@
 import {
   afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, OnDestroy, signal, viewChild,
 } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AnalyticsService } from '../../core/analytics.service';
@@ -16,7 +17,7 @@ import { SupabaseImgPipe } from '../../shared/supabase-img.pipe';
 import { CollectionCardComponent } from './collection-card.component';
 import { CollectionDetailComponent } from './collection-detail.component';
 import { MOTION, Motion, motionMode, newDrawId, nextFrame, wait } from './collection-motion';
-import { CollectionPackComponent } from './collection-pack.component';
+import { CollectionPackComponent, PACK_ART, packSrcset } from './collection-pack.component';
 import { CollectionShareComponent } from './collection-share.component';
 import { COPY } from './collection.copy';
 
@@ -142,6 +143,7 @@ export class GachaComponent implements OnDestroy {
 
   constructor() {
     inject(SeoService).setPage(COPY.seoGachaTitle, COPY.seoGachaDescription, '/gacha');
+    preloadPackArt(inject(DOCUMENT));
     // ?group=ID: a group pack straight away (links from group and member pages).
     const destroyRef = inject(DestroyRef);
     this.route.queryParamMap.pipe(takeUntilDestroyed(destroyRef)).subscribe(params => {
@@ -162,6 +164,8 @@ export class GachaComponent implements OnDestroy {
       narrow.addEventListener('change', onWidth);
       destroyRef.onDestroy(() => narrow.removeEventListener('change', onWidth));
       this.analytics.trackEvent('gacha_view');
+      // The torn pouch is needed only once a pack is open: fetched after the first paint.
+      if (PACK_ART.open) Object.assign(new Image(), { srcset: packSrcset(PACK_ART.open) });
       void this.load();
     });
   }
@@ -566,4 +570,19 @@ export class GachaComponent implements OnDestroy {
 /** The link shared with a pack: the pack the reader can open themselves. */
 export function sharePathFor(packId: string): string {
   return packId === 'all' ? '/gacha' : `/gacha?group=${packId}`;
+}
+
+/**
+ * The pack picture is the hero of /gacha: preload it from <head> (also in the prerendered HTML),
+ * with the same srcset the <picture> uses so the browser reuses the response.
+ */
+function preloadPackArt(doc: Document): void {
+  if (!PACK_ART.base || doc.getElementById('pack-art-preload')) return;
+  const link = doc.createElement('link');
+  link.id = 'pack-art-preload';
+  link.rel = 'preload';
+  link.setAttribute('as', 'image');
+  link.setAttribute('type', 'image/webp');
+  link.setAttribute('imagesrcset', packSrcset(PACK_ART.base));
+  doc.head.appendChild(link);
 }
