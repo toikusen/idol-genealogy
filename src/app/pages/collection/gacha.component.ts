@@ -8,7 +8,7 @@ import { Catalog, CollectionCard, isCardId, packPool } from '../../core/collecti
 import { CollectionCatalogService } from '../../core/collection-catalog.service';
 import { drawPack, PACK_SIZE } from '../../core/collection-draw';
 import {
-  advance, allRevealed, closeFlow, IDLE_FLOW, OpenFlowState, revealAll, revealCard, showResults, startOpening,
+  advance, allRevealed, closeFlow, IDLE_FLOW, OpenFlowState, revealAll, revealCard, showResults, skipToReveal, startOpening,
 } from '../../core/collection-open-flow';
 import { CollectionStorageService } from '../../core/collection-storage.service';
 import { SeoService } from '../../core/seo.service';
@@ -16,11 +16,17 @@ import { SupabaseImgPipe } from '../../shared/supabase-img.pipe';
 import { CollectionCardComponent } from './collection-card.component';
 import { CollectionDetailComponent } from './collection-detail.component';
 import { MOTION, Motion, motionMode, newDrawId, nextFrame, wait } from './collection-motion';
-import { CollectionPackComponent, PackStage } from './collection-pack.component';
+import { CollectionPackComponent } from './collection-pack.component';
 import { CollectionShareComponent } from './collection-share.component';
 import { COPY } from './collection.copy';
 
 const CARD_PHOTO_WIDTH = 720;
+/** Same breakpoint as gacha.component.css: below it the reveal shows one card at a time. */
+const NARROW = '(max-width: 699px)';
+const SWIPE_PX = 40;
+
+/** The tear hint nudges once per visit; later packs keep it still. */
+let hintNudged = false;
 
 export interface GroupProgress { id: string; name: string; have: number; total: number }
 
@@ -81,7 +87,6 @@ export class GachaComponent implements OnDestroy {
 
   // ── Opening ──
   protected readonly flow = signal<OpenFlowState>(IDLE_FLOW);
-  protected readonly packStage = signal<PackStage>('sealed');
   protected readonly packLeaving = signal(false);
   protected readonly openedCount = signal(PACK_SIZE);
   /** The pack type that is on stage (the choice on the page may change underneath). */
@@ -92,8 +97,17 @@ export class GachaComponent implements OnDestroy {
     return this.flow().cards.map(id => byId?.get(id)).filter((c): c is CollectionCard => !!c);
   });
   protected readonly revealedCount = computed(() => this.flow().revealed.filter(Boolean).length);
-  protected readonly showPack = computed(() =>
-    this.flow().phase === 'preparing' || this.flow().phase === 'opening' || this.packLeaving());
+  protected readonly inPack = computed(() => ['preparing', 'sealed', 'opening'].includes(this.flow().phase));
+  protected readonly showPack = computed(() => this.inPack() || this.packLeaving());
+  protected readonly firstHint = signal(true);
+  /** Phones: the reveal shows one card at a time; this is the one on screen. Kept across rotation. */
+  protected readonly narrow = signal(false);
+  protected readonly current = signal(0);
+  protected readonly soloAction = computed(() => {
+    const i = this.current();
+    if (!this.flow().revealed[i]) return COPY.flip;
+    return i < this.cards().length - 1 ? COPY.next : COPY.viewPack;
+  });
   protected readonly showCards = computed(() => this.flow().phase === 'reveal' || this.flow().phase === 'results');
   protected readonly newIds = signal<ReadonlySet<string>>(new Set());
   protected readonly newCount = computed(() => this.cards().filter(c => this.newIds().has(c.id)).length);
@@ -110,11 +124,18 @@ export class GachaComponent implements OnDestroy {
   private readonly stagePackEl = viewChild<ElementRef<HTMLElement>>('stagePackEl');
   private readonly cardsEl = viewChild<ElementRef<HTMLElement>>('cardsEl');
   private readonly skipBtn = viewChild<ElementRef<HTMLElement>>('skipBtn');
+  private readonly tearBtn = viewChild<ElementRef<HTMLElement>>('tearBtn');
+  private readonly soloBtn = viewChild<ElementRef<HTMLElement>>('soloBtn');
   private readonly summaryEl = viewChild<ElementRef<HTMLElement>>('summaryEl');
   private readonly groupDialog = viewChild<ElementRef<HTMLDialogElement>>('groupDialog');
   protected readonly detail = viewChild.required(CollectionDetailComponent);
 
   private run: AbortController | null = null;
+  /** The pack part of a run; aborting only this one skips to the card backs. */
+  private packRun: AbortController | null = null;
+  private onTear: (() => void) | null = null;
+  private swipe: { x: number; y: number } | null = null;
+  private swiped = false;
   private onAllRevealed: (() => void) | null = null;
   private reducedMotion = false;
   private returnFocus: HTMLElement | null = null;
@@ -122,7 +143,8 @@ export class GachaComponent implements OnDestroy {
   constructor() {
     inject(SeoService).setPage(COPY.seoGachaTitle, COPY.seoGachaDescription, '/gacha');
     // ?group=ID: a group pack straight away (links from group and member pages).
-    this.route.queryParamMap.pipe(takeUntilDestroyed(inject(DestroyRef))).subscribe(params => {
+    const destroyRef = inject(DestroyRef);
+    this.route.queryParamMap.pipe(takeUntilDestroyed(destroyRef)).subscribe(params => {
       const id = params.get('group');
       this.groupId.set(id && isCardId(id) ? id : null);
       this.packKind.set(id ? 'group' : 'all');
@@ -130,6 +152,15 @@ export class GachaComponent implements OnDestroy {
     });
     afterNextRender(() => {
       this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const narrow = window.matchMedia(NARROW);
+      const onWidth = () => {
+        this.narrow.set(narrow.matches);
+        // Wide again with every card up: carry on to the results as the wide layout does.
+        if (!narrow.matches) this.checkAllRevealed();
+      };
+      onWidth();
+      narrow.addEventListener('change', onWidth);
+      destroyRef.onDestroy(() => narrow.removeEventListener('change', onWidth));
       this.analytics.trackEvent('gacha_view');
       void this.load();
     });
@@ -228,43 +259,28 @@ export class GachaComponent implements OnDestroy {
     this.stageKind.set(packId === 'all' ? 'all' : 'group');
     this.stageTitle.set(this.group()?.name ?? '');
     this.sharePath.set(sharePathFor(packId));
-    this.packStage.set('sealed');
     this.packLeaving.set(false);
+    this.current.set(0);
     this.announcement.set('');
     this.flow.set(started);
 
     try {
       await nextFrame();
       this.skipBtn()?.nativeElement.focus({ preventScroll: true });
-      // PREPARING: the pack travels to the middle of a dimmed stage.
-      this.focusPack(from, motion);
-      await wait(motion.focus, run.signal);
+      const stack = motion.skipPack ? undefined : await this.playPack(run, from, motion, photosReady);
 
-      // OPENING: the seal comes off, the cards push out of the mouth.
-      this.flow.update(advance);
-      this.packStage.set('torn');
-      await wait(motion.tear, run.signal);
-      this.packStage.set('risen');
-      await wait(motion.rise, run.signal);
-      // Photos get a short grace period; after that a card may still be loading when it flips.
-      await Promise.race([photosReady, wait(motion.imageGrace, run.signal)]);
-
-      // REVEAL: the stack hands over to the real cards.
-      const stack = this.stagePack()?.stackRect();
-      this.packLeaving.set(true);
-      this.flow.update(advance);
+      // REVEAL: the stack hands over to the real cards, face down; or, pack skipped, the backs fade in.
+      this.packLeaving.set(!!stack);
+      this.flow.update(skipToReveal);
       await nextFrame();
       this.dealFrom(stack, motion);
-      await wait(motion.deal + motion.stagger * ids.length, run.signal);
+      await wait(stack ? motion.deal + motion.stagger * ids.length : 150, run.signal);
       this.packLeaving.set(false);
-      (this.cardsEl()?.nativeElement.querySelector('button') as HTMLElement | null)?.focus({ preventScroll: true });
+      const first = this.narrow() ? this.soloBtn() : undefined;
+      (first?.nativeElement ?? this.cardsEl()?.nativeElement.querySelector('button') as HTMLElement | null)?.focus({ preventScroll: true });
+      this.announcement.set(COPY.position(this.current() + 1, ids.length));
 
-      if (motion.autoReveal) {
-        for (let i = 0; i < ids.length; i++) {
-          this.reveal(i);
-          await wait(60, run.signal);
-        }
-      } else if (!allRevealed(this.flow())) {
+      if (!allRevealed(this.flow())) {
         await new Promise<void>((resolve, reject) => {
           this.onAllRevealed = resolve;
           run.signal.addEventListener('abort', () => reject(run.signal.reason), { once: true });
@@ -281,8 +297,98 @@ export class GachaComponent implements OnDestroy {
     }
   }
 
+  /**
+   * PREPARING → SEALED → OPENING. Resolves with the stack's place for the deal, or undefined when the
+   * pack was skipped (or reduced motion cut straight to the backs). Only the whole run's abort throws.
+   */
+  private async playPack(
+    run: AbortController, from: DOMRect | undefined, motion: Motion, photosReady: Promise<unknown>,
+  ): Promise<DOMRect | undefined> {
+    const pack = this.packRun = new AbortController();
+    run.signal.addEventListener('abort', () => pack.abort(run.signal.reason), { once: true });
+    try {
+      // PREPARING: the pack travels to the middle of a dimmed stage.
+      this.focusPack(from, motion);
+      await wait(motion.focus, pack.signal);
+
+      // SEALED: wait for the player. The pack is already drawn and saved; leaving now loses nothing.
+      this.firstHint.set(!hintNudged);
+      hintNudged = true;
+      this.flow.update(advance);
+      await nextFrame();
+      this.tearBtn()?.nativeElement.focus({ preventScroll: true });
+      this.announcement.set(COPY.sealedAnnounce);
+      await new Promise<void>((resolve, reject) => {
+        this.onTear = resolve;
+        pack.signal.addEventListener('abort', () => reject(pack.signal.reason), { once: true });
+      });
+
+      // OPENING: the rest of the line tears, the seal comes off, the card backs rise.
+      this.flow.update(advance);
+      await this.stagePack()?.finishTear(pack.signal);
+      if (motion.reduced) return undefined;
+      // Photos get a short grace period; after that a card may still be loading when it flips.
+      await Promise.race([photosReady, wait(motion.imageGrace, pack.signal)]);
+      return this.stagePack()?.stackRect();
+    } catch (reason) {
+      if (run.signal.aborted || !pack.signal.aborted) throw reason;
+      return undefined; // "skip the pack": on to the card backs
+    } finally {
+      this.onTear = null;
+      this.packRun = null;
+    }
+  }
+
+  /** "Tear it open", a tap on the pack, or a drag past the threshold. */
+  protected tearNow(): void {
+    this.onTear?.();
+  }
+
+  /** Skip the pack only: the same cards, face down, ready to flip. */
+  protected skipPack(): void {
+    this.packRun?.abort();
+  }
+
+  /** Phone reveal: flip the card on screen, then move to the next, then the whole pack. */
+  protected soloStep(): void {
+    const i = this.current();
+    if (!this.flow().revealed[i]) {
+      this.reveal(i);
+      this.announcement.set(this.cardLabel(this.cards()[i], i, true));
+    } else if (i < this.cards().length - 1) {
+      this.goTo(i + 1);
+    } else {
+      this.skip();
+    }
+  }
+
+  protected swipeStart(event: PointerEvent): void {
+    this.swipe = this.narrow() && event.isPrimary ? { x: event.clientX, y: event.clientY } : null;
+  }
+
+  /** Left swipe: next card; right swipe: back one. A swipe is not also a tap on the card. */
+  protected swipeEnd(event: PointerEvent): void {
+    const start = this.swipe;
+    this.swipe = null;
+    if (!start || this.flow().phase !== 'reveal') return;
+    const dx = event.clientX - start.x;
+    if (Math.abs(dx) < SWIPE_PX || Math.abs(dx) <= Math.abs(event.clientY - start.y)) return;
+    this.swiped = true;
+    const to = this.current() + (dx < 0 ? 1 : -1);
+    if (to >= 0 && to < this.cards().length) this.goTo(to);
+  }
+
+  private goTo(index: number): void {
+    this.current.set(index);
+    this.announcement.set(COPY.position(index + 1, this.cards().length));
+  }
+
   /** Tap on a card: flip it; a card that is already up moves on to the next one. */
   protected tapCard(index: number, event: Event): void {
+    if (this.swiped) {
+      this.swiped = false;
+      return;
+    }
     const state = this.flow();
     if (state.phase === 'results') {
       const card = this.cards()[index];
@@ -291,6 +397,10 @@ export class GachaComponent implements OnDestroy {
     }
     // Cards take taps once the last one has landed.
     if (state.phase !== 'reveal' || this.packLeaving()) return;
+    if (this.narrow()) {
+      this.soloStep();
+      return;
+    }
     if (!state.revealed[index]) {
       this.reveal(index);
       return;
@@ -321,6 +431,7 @@ export class GachaComponent implements OnDestroy {
   protected onEscape(): void {
     if (document.querySelector('dialog[open]')) return; // a dialog handles its own Esc
     if (this.flow().phase === 'results') this.close();
+    else if (this.inPack()) this.skipPack();
     else if (this.flow().phase !== 'idle') this.skip();
   }
 
@@ -338,7 +449,8 @@ export class GachaComponent implements OnDestroy {
     const before = this.flow();
     this.flow.update(s => revealCard(s, index));
     if (this.flow() !== before) this.analytics.trackEvent('card_reveal', { position: index + 1 });
-    this.checkAllRevealed();
+    // One at a time, the last card waits for "view the whole pack".
+    if (!this.narrow()) this.checkAllRevealed();
   }
 
   private checkAllRevealed(): void {
@@ -378,7 +490,8 @@ export class GachaComponent implements OnDestroy {
     void nextFrame().then(() => {
       this.cardRects().forEach((after, i) => {
         const was = before[i];
-        if (!was || !after.width) return;
+        // Cards that were off screen (phone, one at a time) simply land.
+        if (!was?.width || !after.width) return;
         const el = this.cardsEl()!.nativeElement.children[i] as HTMLElement;
         el.animate([
           { transform: `translate(${was.left - after.left}px, ${was.top - after.top}px) scale(${was.width / after.width})` },

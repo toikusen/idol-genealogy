@@ -1,14 +1,15 @@
 /**
  * Pack-opening flow for idolmaps COLLECTION: a pure state machine.
  *
- *   idle → preparing → opening → reveal → results
+ *   idle → preparing → sealed → opening → reveal → results
  *
+ * `sealed` waits for the player to tear the pack; nothing moves on by itself.
  * The cards are fixed by `startOpening` and never change afterwards: the
  * animation layer only reads this state and asks for the next transition, so
  * skipping, fast mode or a cancelled animation can't alter what was drawn.
  */
 
-export type OpenPhase = 'idle' | 'preparing' | 'opening' | 'reveal' | 'results';
+export type OpenPhase = 'idle' | 'preparing' | 'sealed' | 'opening' | 'reveal' | 'results';
 
 export interface OpenFlowState {
   phase: OpenPhase;
@@ -20,7 +21,8 @@ export interface OpenFlowState {
 
 export const IDLE_FLOW: OpenFlowState = { phase: 'idle', cards: [], revealed: [] };
 
-const isBusy = (phase: OpenPhase) => phase === 'preparing' || phase === 'opening' || phase === 'reveal';
+const isPack = (phase: OpenPhase) => phase === 'preparing' || phase === 'sealed' || phase === 'opening';
+const isBusy = (phase: OpenPhase) => isPack(phase) || phase === 'reveal';
 
 /** Starts an opening with an already-drawn pack. Ignored mid-flow (double taps) and for an empty pack. */
 export function startOpening(state: OpenFlowState, cards: readonly string[]): OpenFlowState {
@@ -28,11 +30,17 @@ export function startOpening(state: OpenFlowState, cards: readonly string[]): Op
   return { phase: 'preparing', cards: [...cards], revealed: cards.map(() => false) };
 }
 
-/** preparing → opening → reveal. Any other phase is left alone. */
+const NEXT: Partial<Record<OpenPhase, OpenPhase>> = { preparing: 'sealed', sealed: 'opening', opening: 'reveal' };
+
+/** preparing → sealed → opening → reveal. Any other phase is left alone. */
 export function advance(state: OpenFlowState): OpenFlowState {
-  if (state.phase === 'preparing') return { ...state, phase: 'opening' };
-  if (state.phase === 'opening') return { ...state, phase: 'reveal' };
-  return state;
+  const phase = NEXT[state.phase];
+  return phase ? { ...state, phase } : state;
+}
+
+/** Skip the pack (button, quick open): straight to the card backs, none of them turned. */
+export function skipToReveal(state: OpenFlowState): OpenFlowState {
+  return isPack(state.phase) ? { ...state, phase: 'reveal' } : state;
 }
 
 /** Turns one card face up. Only valid while revealing. */

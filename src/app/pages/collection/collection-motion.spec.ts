@@ -7,18 +7,16 @@ describe('collection motion', () => {
     expect(motionMode(false, false)).toBe('full');
   });
 
-  it('keeps quick open inside the 0.5–0.8 s target before the cards are ready', () => {
+  it('quick open skips the pack and deals the backs within 0.8 s', () => {
     const m = MOTION.fast;
-    expect(m.focus + m.tear + m.rise + m.deal + m.stagger * 4).toBeLessThanOrEqual(800);
-    const f = MOTION.full;
-    const full = f.focus + f.tear + f.rise + f.deal + f.stagger * 4;
-    expect(full).toBeGreaterThanOrEqual(1500);
-    expect(full).toBeLessThanOrEqual(2500);
+    expect(m.skipPack).toBeTrue();
+    expect(m.deal + m.stagger * 4).toBeLessThanOrEqual(800);
+    expect(MOTION.full.skipPack || MOTION.reduced.skipPack).toBeFalse();
   });
 
   it('reduced motion has nothing that travels', () => {
     expect(MOTION.reduced.reduced).toBeTrue();
-    expect(MOTION.reduced.tear + MOTION.reduced.rise + MOTION.reduced.deal).toBe(0);
+    expect(MOTION.reduced.deal + MOTION.reduced.stagger).toBe(0);
   });
 
   it('mints a different draw id every time', () => {

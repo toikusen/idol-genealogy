@@ -1,14 +1,14 @@
 /* Lengths are cqw of the pack width (250 px reference: 1cqw = 2.5 px).
-   The pack is 100 × 164: seal strip 0–12 (8.4 of heat seal), pouch 12–164. */
+   Geometry comes from PACK_ART (collection-pack.component.ts) as custom properties:
+   --h pack height, --tear the tear line (seal strip above it, pouch below), --notch where tearing starts.
+   Layers, bottom up: .art (pouch artwork: CSS foil now, a picture later) → .sheen (light moving on the foil) → .print (ink).
+   .css-art parts (heat-seal ridges, dashed tear line) only exist to stand in for the picture. */
 :host {
   display: block;
   --ink: #211b38;
   --serif-jp: 'Shippori Mincho', 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif JP', 'Noto Serif CJK JP', 'Songti TC', serif;
   --serif-latin: 'Cormorant Garamond', 'Didot', 'Bodoni 72', 'Hoefler Text', Georgia, serif;
   --sans: 'Hiragino Sans', 'Noto Sans JP', 'PingFang TC', 'Noto Sans TC', system-ui, sans-serif;
-  /* Motion: the parent sets these per mode (full / fast / reduced). */
-  --t-tear: 480ms;
-  --t-rise: 380ms;
 }
 
 .pack {
@@ -17,52 +17,81 @@
   aspect-ratio: 100 / 164;
   color: var(--ink);
   text-align: left;
+  -webkit-user-select: none;
+  user-select: none;
   /* The only thing a pack type changes besides its printed name. */
   --label-bg: var(--ink);
-  filter: drop-shadow(0 3cqw 5cqw rgba(33, 27, 56, 0.2)) drop-shadow(0 0.6cqw 1cqw rgba(33, 27, 56, 0.16));
 }
 .pack[data-variant='group'] { --label-bg: #4b3a8f; }
+.pack.is-interactive { cursor: pointer; touch-action: pan-y; -webkit-tap-highlight-color: transparent; }
+.pack img { -webkit-user-drag: none; }
 
+.shadow,
 .wall,
-.front,
+.body,
 .seal,
 .stack { position: absolute; left: 0; right: 0; }
 
+/* A static box shadow under the pouch (a filter on the pack would repaint on every frame of the tear). */
+.shadow {
+  top: var(--tear);
+  bottom: 0;
+  border-radius: 0 0 1cqw 1cqw;
+  box-shadow: 0 3cqw 5cqw rgba(33, 27, 56, 0.2), 0 0.6cqw 1cqw rgba(33, 27, 56, 0.16);
+}
+.has-image .shadow { box-shadow: none; }
+
 /* Inside of the pouch, seen through the mouth once the seal is off. */
 .wall {
-  top: 10.6cqw;
+  top: calc(var(--tear) - 1.4cqw);
   bottom: 0;
   border-radius: 0 0 1cqw 1cqw;
   background: linear-gradient(#8f8799, #b3acbb 9cqw, #c4bdca);
   opacity: 0;
 }
-[data-stage='torn'] .wall,
-[data-stage='risen'] .wall { opacity: 1; }
+.is-opening .wall { opacity: 1; }
 
-/* ── Foil: silver-white pearl, shaped by its folds rather than by colour ──
-   Layers, top first: one narrow slanted highlight (follows --sx a little), a soft
-   second band, the side gussets (about 5% each, in shade), then the pearl wash. */
-.foil {
+/* ── Artwork: silver-white pearl, shaped by its folds rather than by colour ──
+   The side gussets (about 5% each, in shade) over the pearl wash. A picture replaces both. */
+.art,
+.sheen {
   position: absolute;
-  inset: 0;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: var(--h);
+}
+.art {
   background:
-    linear-gradient(104deg, transparent 46%, rgba(255, 255, 255, 0.95) 48.6%, rgba(255, 255, 255, 0.35) 50%, transparent 52.5%) var(--sx, 42%) 0 / 240% 100%,
-    linear-gradient(104deg, transparent 58%, rgba(255, 255, 255, 0.4) 64%, transparent 71%),
     linear-gradient(90deg, rgba(74, 62, 92, 0.42), rgba(74, 62, 92, 0.12) 3.4%, rgba(255, 255, 255, 0.5) 5.4%, transparent 9%, transparent 91%, rgba(255, 255, 255, 0.3) 94.6%, rgba(74, 62, 92, 0.16) 96.6%, rgba(74, 62, 92, 0.5)),
     linear-gradient(100deg, #d9d2dd 0%, #f3eef4 22%, #e1dae5 44%, #f6f1f5 60%, #ddd5e1 80%, #c9c0cf 100%);
-  transition: background-position 0.5s ease-out;
 }
+.has-image .art { background: var(--art) 0 0 / 100% 100% no-repeat; }
+.has-image .css-art { display: none; }
+
+/* One narrow slanted highlight that follows --sx (the pointer, on the page) and a soft second band.
+   On the foil, under the print; masked to the picture's outline once there is one. */
+.sheen {
+  background:
+    linear-gradient(104deg, transparent 46%, rgba(255, 255, 255, 0.95) 48.6%, rgba(255, 255, 255, 0.35) 50%, transparent 52.5%) var(--sx, 42%) 0 / 240% 100%,
+    linear-gradient(104deg, transparent 58%, rgba(255, 255, 255, 0.4) 64%, transparent 71%);
+  transition: background-position 0.5s ease-out;
+  pointer-events: none;
+}
+.has-image .sheen { -webkit-mask: var(--art) 0 0 / 100% 100%; mask: var(--art) 0 0 / 100% 100%; }
 
 /* ── Pouch ── */
-.front {
-  top: 12cqw;
+.body {
+  top: var(--tear);
   bottom: 0;
   overflow: hidden;
   border-radius: 0 0 1cqw 1cqw;
-  /* A slightly uneven cut where the seal came off. */
+  /* A slightly uneven cut where the seal comes off. */
   clip-path: polygon(0 0.5cqw, 9% 0, 20% 0.6cqw, 33% 0.1cqw, 47% 0.7cqw, 60% 0.1cqw, 74% 0.6cqw, 88% 0, 100% 0.5cqw, 100% 100%, 0 100%);
 }
-.front .foil { top: -12cqw; }
+.has-image .body { border-radius: 0; }
+.body .art,
+.body .sheen { top: calc(-1 * var(--tear)); }
 
 /* Heat seal: pressed ridges every 1.4cqw (3.5 px), ending in a hard line where the pouch begins. */
 .crimp {
@@ -77,19 +106,6 @@
   box-shadow: 0 0.3cqw 0 rgba(74, 62, 92, 0.3), 0 0.7cqw 0 rgba(255, 255, 255, 0.6);
 }
 .crimp--bottom { top: auto; bottom: 0; box-shadow: 0 -0.3cqw 0 rgba(74, 62, 92, 0.3), 0 -0.7cqw 0 rgba(255, 255, 255, 0.6); }
-
-/* The mouth: once torn, the front wall shows a dark inner edge and the cards rise from behind it. */
-.lip {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  height: 2.2cqw;
-  background: linear-gradient(rgba(33, 27, 56, 0.78) 0 45%, rgba(33, 27, 56, 0.18) 75%, transparent);
-  opacity: 0;
-}
-[data-stage='torn'] .lip,
-[data-stage='risen'] .lip { opacity: 1; }
 
 /* ── Print: overprinted ink, above the foil, untouched by its highlights ── */
 .print { position: absolute; inset: 0; }
@@ -167,58 +183,114 @@
   opacity: 0.8;
 }
 
-/* ── Seal strip: everything above the tear line ── */
-.seal {
-  top: 0;
-  height: 12.6cqw;
+/* ── Seal strip: everything above the tear line ──
+   Two fixed clipping windows over the same artwork: the right one (still attached) starts at the rip's
+   end, the left one (lifted) ends there and tilts about it. Each window is shifted one way and its
+   content the other way (collection-pack.component.ts render()), so the foil stays aligned. */
+.seal { top: 0; height: calc(var(--tear) + 0.6cqw); pointer-events: none; }
+.win { position: absolute; inset: 0; overflow: hidden; }
+.win__in {
+  position: absolute;
+  inset: 0;
   overflow: hidden;
   border-radius: 1cqw 1cqw 0 0;
-  transform-origin: 100% 100%;
   /* The V notch on the left edge points at the tear line. */
   clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 0 97%, 2.4cqw 87%, 0 77%);
 }
-.seal .foil { bottom: auto; height: 164cqw; }
+.has-image .win__in { border-radius: 0; clip-path: none; }
+/* Untouched: the lifted window is empty and the fixed one shows the whole strip (also the page's pack, without JS). */
+.win--lifted { transform: translateX(-100%); transform-origin: 100% 100%; transition: transform 0.12s ease-out; }
+.win--lifted > .win__in { transform: translateX(100%); }
 
 /* The tear line: dashes from the notch to the far edge. */
-.seal__cut {
+.cut {
   position: absolute;
   left: 3cqw;
   right: 0;
-  top: 10.8cqw;
+  top: calc(var(--tear) - 1.2cqw);
   border-top: 0.4cqw dashed rgba(33, 27, 56, 0.5);
 }
 
-[data-stage='torn'] .seal,
-[data-stage='risen'] .seal { animation: tear var(--t-tear) cubic-bezier(0.5, 0, 0.3, 1) forwards; }
-
-/* Pulled up from the notch side, hinged on the far corner, then it lets go. */
-@keyframes tear {
-  0%   { transform: none; }
-  18%  { transform: rotate(-3deg); }
-  52%  { transform: rotate(-17deg) translate(1cqw, -2cqw); opacity: 1; }
-  100% { transform: rotate(-38deg) translate(34cqw, -44cqw); opacity: 0; }
+/* The torn edge: a dark grey line with a narrow dark gap under it, grown from the notch. */
+.rip {
+  position: absolute;
+  left: var(--notch);
+  right: 0;
+  top: calc(var(--tear) - 0.4cqw);
+  height: 1.6cqw;
+  background: linear-gradient(rgba(58, 52, 66, 0.95) 0 22%, rgba(33, 27, 56, 0.7) 22% 48%, rgba(33, 27, 56, 0.15) 80%, transparent);
+  transform: scaleX(0);
+  transform-origin: 0 0;
+  pointer-events: none;
 }
 
-/* The pouch gives a little when the seal comes off. */
-[data-stage='torn'] .front,
-[data-stage='risen'] .front { animation: give var(--t-tear) cubic-bezier(0.3, 0, 0.2, 1); }
-@keyframes give {
-  30% { transform: skewX(-1.4deg) scaleY(0.992); }
-  62% { transform: skewX(0.7deg); }
+/* The rip's end: a full-width carrier moved by translateX(% of the pack), holding the fold light and the grip. */
+.tip {
+  position: absolute;
+  left: 0;
+  top: calc(var(--tear) - 0.6cqw);
+  width: 100%;
+  height: 0;
+  transform: translateX(var(--notch));
+  pointer-events: none;
 }
+.fold {
+  position: absolute;
+  left: -1.6cqw;
+  top: -4.4cqw;
+  width: 3.2cqw;
+  height: 5.6cqw;
+  background: linear-gradient(115deg, transparent 20%, rgba(255, 255, 255, 0.95) 48%, rgba(170, 160, 186, 0.6) 62%, transparent 80%);
+  opacity: 0;
+  transition: opacity 0.12s ease-out;
+}
+.is-dragging .fold { opacity: 1; }
+.is-reduced .fold { display: none; }
+/* Grab area around the rip's end: at least 44 × 44 CSS px. Vertical swipes stay with the page. */
+.grip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: max(44px, 16cqw);
+  height: max(44px, 16cqw);
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  touch-action: pan-y;
+  cursor: grab;
+}
+.is-dragging .grip { cursor: grabbing; }
+.is-dragging .win--lifted { transition: none; }
+
+/* "Tear to the right": appears after 350 ms of the first pack, the arrow moves 12 px once and stays. */
+.hint {
+  position: absolute;
+  left: calc(var(--notch) + 6cqw);
+  bottom: calc(100% + 2cqw);
+  margin: 0;
+  color: var(--hint, #fdf4f9);
+  font: 600 max(12px, 5cqw)/1 var(--sans);
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  animation: hint-in 0.2s 0.35s ease-out forwards;
+}
+.hint i { display: inline-block; font-style: normal; animation: hint-nudge 0.32s 0.35s ease-out forwards; }
+@keyframes hint-in { to { opacity: 0.9; } }
+@keyframes hint-nudge { to { transform: translateX(12px); } }
+.is-repeat .hint, .is-reduced .hint { animation: none; opacity: 0.9; }
+.is-repeat .hint i, .is-reduced .hint i { animation: none; }
+.is-touched .hint, .is-opening .hint { visibility: hidden; }
 
 /* ── Card backs waiting in the mouth ── */
 .stack {
-  top: 16cqw;
+  top: calc(var(--tear) + 4cqw);
   left: 9cqw;
   right: 9cqw;
   aspect-ratio: 5 / 7;
   opacity: 0;
-  transition: transform var(--t-rise) cubic-bezier(0.2, 0.75, 0.25, 1);
 }
-[data-stage='torn'] .stack,
-[data-stage='risen'] .stack { opacity: 1; }
-[data-stage='risen'] .stack { transform: translateY(-58cqw); }
+.is-opening .stack { opacity: 1; }
 
 .stack i {
   position: absolute;
@@ -236,10 +308,6 @@
 :host(.is-spent) .stack { opacity: 0; }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-stage] .seal { animation: none; }
-  [data-stage='torn'] .seal,
-  [data-stage='risen'] .seal { opacity: 0; }
-  [data-stage] .front { animation: none; }
-  .stack { transition: none; }
-  .foil { transition: none; }
+  .sheen, .fold, .win--lifted { transition: none; }
+  .hint, .hint i { animation: none; opacity: 0.9; }
 }

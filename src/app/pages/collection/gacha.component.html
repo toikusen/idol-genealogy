@@ -82,13 +82,18 @@
   @if (flow().phase !== 'idle') {
     <div class="cx-stage" role="dialog" aria-modal="true" aria-label="idolmaps COLLECTION"
          [attr.data-phase]="flow().phase" [attr.data-count]="cards().length" [class.is-reduced]="motion().reduced"
-         [style.--t-tear.ms]="motion().tear" [style.--t-rise.ms]="motion().rise" [style.--flip.ms]="motion().flip">
+         [style.--flip.ms]="motion().flip">
       <div class="cx-stage__dim"></div>
 
       <div class="cx-stage__bar">
         <p class="cx-brand cx-brand--light"><span>IDOLMAPS</span><strong>{{ t.brand }}</strong></p>
-        @if (flow().phase !== 'results') {
-          <button type="button" class="cx-btn cx-btn--ghost" #skipBtn (click)="skip()">{{ t.skip }}</button>
+        @if (inPack()) {
+          <!-- While sealed, "skip" sits next to "tear it open" below the pack. -->
+          @if (flow().phase !== 'sealed') {
+            <button type="button" class="cx-btn cx-btn--ghost" #skipBtn (click)="skipPack()">{{ t.skipPack }}</button>
+          }
+        } @else if (flow().phase !== 'results') {
+          <button type="button" class="cx-btn cx-btn--ghost" (click)="skip()">{{ t.skip }}</button>
         } @else {
           <button type="button" class="cx-btn cx-btn--ghost" (click)="close()" [attr.aria-label]="t.backToPacks">✕</button>
         }
@@ -98,7 +103,8 @@
         @if (showPack()) {
           <div class="cx-stage__pack" #stagePackEl [class.is-leaving]="packLeaving()">
             <app-collection-pack #stagePack [variant]="stageKind()" [title]="stageTitle()" [count]="openedCount()"
-                                 [stage]="packStage()" [class.is-spent]="packLeaving()" />
+                                 [interactive]="flow().phase === 'sealed'" [reduced]="motion().reduced" [firstHint]="firstHint()"
+                                 [hint]="t.tearHint" (tear)="tearNow()" [class.is-spent]="packLeaving()" />
           </div>
         }
         @if (showCards()) {
@@ -111,9 +117,9 @@
               }
             </div>
           }
-          <ul class="cx-cards" #cardsEl>
+          <ul class="cx-cards" #cardsEl (pointerdown)="swipeStart($event)" (pointerup)="swipeEnd($event)">
             @for (card of cards(); track card.id; let i = $index) {
-              <li>
+              <li [class.is-current]="i === current()">
                 <button type="button" class="cx-slot" [attr.data-card-id]="card.id" [attr.aria-label]="cardLabel(card, i, flow().revealed[i])" (click)="tapCard(i, $event)">
                   <app-collection-card [card]="card" [faceUp]="flow().revealed[i]"
                                        [isNew]="newIds().has(card.id)" [tilt]="flow().phase === 'results'" />
@@ -126,10 +132,26 @@
 
       <div class="cx-stage__actions">
         @switch (flow().phase) {
+          @case ('sealed') {
+            <div class="cx-stage__buttons">
+              <button type="button" class="cx-btn cx-btn--light" #tearBtn (click)="tearNow()">{{ t.tearNow }}</button>
+              <button type="button" class="cx-btn cx-btn--ghost" (click)="skipPack()">{{ t.skipPack }}</button>
+            </div>
+          }
           @case ('reveal') {
-            <p class="cx-stage__hint">{{ t.tapToReveal }}・{{ t.revealed(revealedCount(), cards().length) }}</p>
-            @if (cards().length > 1) {
-              <button type="button" class="cx-btn cx-btn--light" (click)="revealEverything()">{{ t.revealAll }}</button>
+            @if (narrow()) {
+              <p class="cx-stage__hint cx-stage__pos">{{ t.position(current() + 1, cards().length) }}</p>
+              <div class="cx-stage__buttons">
+                <button type="button" class="cx-btn cx-btn--light" #soloBtn (click)="soloStep()">{{ soloAction() }}</button>
+                @if (cards().length > 1 && revealedCount() < cards().length) {
+                  <button type="button" class="cx-btn cx-btn--ghost" (click)="revealEverything()">{{ t.revealAll }}</button>
+                }
+              </div>
+            } @else {
+              <p class="cx-stage__hint">{{ t.tapToReveal }}・{{ t.revealed(revealedCount(), cards().length) }}</p>
+              @if (cards().length > 1) {
+                <button type="button" class="cx-btn cx-btn--light" (click)="revealEverything()">{{ t.revealAll }}</button>
+              }
             }
           }
           @case ('results') {

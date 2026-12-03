@@ -1,25 +1,29 @@
-/** Durations in ms. One table drives both the sequencer and the CSS (via custom properties). */
+/**
+ * Durations in ms around the tear. The tear itself (finish, seal off, stack
+ * rising) has one fixed timing for every pack: core/collection-tear and
+ * collection-pack.component.
+ */
 export interface Motion {
-  focus: number; tear: number; rise: number; deal: number; stagger: number; flip: number;
+  /** The pack travels from the page to the middle of the stage. */
+  focus: number;
+  deal: number; stagger: number; flip: number;
   /** Longest the reveal waits for photos once the pack is open. */
   imageGrace: number;
   /** Beat between the last flip and the results layout. */
   settle: number;
-  /** Fast mode flips the cards itself. */
-  autoReveal: boolean;
-  /** No travelling or rotating elements: fades only. */
+  /** Quick open: no pack, straight to the card backs. */
+  skipPack: boolean;
+  /** No travelling or rotating elements: fades only, and the tear shows as a still line. */
   reduced: boolean;
 }
 
 export type MotionMode = 'full' | 'fast' | 'reduced';
 
 export const MOTION: Record<MotionMode, Motion> = {
-  // 320 + 480 + 380 + (480 + 4×70) ≈ 1.9 s to "cards ready to flip".
-  full: { focus: 320, tear: 480, rise: 380, deal: 480, stagger: 70, flip: 360, imageGrace: 500, settle: 650, autoReveal: false, reduced: false },
-  // 110 + 220 + 150 + (220 + 4×25) ≈ 0.8 s, then the cards flip themselves.
-  fast: { focus: 110, tear: 220, rise: 150, deal: 220, stagger: 25, flip: 220, imageGrace: 250, settle: 150, autoReveal: true, reduced: false },
-  // Reduced motion cuts straight from the sealed pack to the same row of card backs.
-  reduced: { focus: 120, tear: 0, rise: 0, deal: 0, stagger: 0, flip: 150, imageGrace: 400, settle: 200, autoReveal: false, reduced: true },
+  full: { focus: 320, deal: 480, stagger: 70, flip: 360, imageGrace: 500, settle: 650, skipPack: false, reduced: false },
+  fast: { focus: 0, deal: 220, stagger: 25, flip: 220, imageGrace: 0, settle: 150, skipPack: true, reduced: false },
+  // Reduced motion still waits for the tear; it cuts from the torn pack to the same row of card backs.
+  reduced: { focus: 120, deal: 0, stagger: 0, flip: 150, imageGrace: 400, settle: 200, skipPack: false, reduced: true },
 };
 
 /** Reduced motion wins over the fast-mode preference. */
