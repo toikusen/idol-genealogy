@@ -1,6 +1,5 @@
 import { inject, Injector, runInInjectionContext } from '@angular/core';
 import { CanActivateFn, ResolveFn, Routes, UrlMatchResult, UrlSegment } from '@angular/router';
-import { environment } from '../environments/environment';
 
 function lazyResolver<T>(loadResolver: () => Promise<ResolveFn<T>>): ResolveFn<T> {
   return (route, state) => {
@@ -227,12 +226,18 @@ export const routes: Routes = [
     path: 'wanted',
     loadComponent: () => import('./pages/wanted/wanted.component').then(m => m.WantedComponent)
   },
-  // idolmaps COLLECTION Phase 0 prototype: local development only, never matched in production.
+  // idolmaps COLLECTION
   {
-    path: 'dev/collection',
-    canMatch: [() => !environment.production],
-    loadComponent: () =>
-      import('./pages/collection-prototype/collection-prototype.component').then(m => m.CollectionPrototypeComponent),
+    path: 'gacha',
+    loadComponent: () => import('./pages/collection/gacha.component').then(m => m.GachaComponent),
+  },
+  {
+    path: 'collection',
+    loadComponent: () => import('./pages/collection/collection-book.component').then(m => m.CollectionBookComponent),
+  },
+  {
+    path: 'collection/groups/:id',
+    loadComponent: () => import('./pages/collection/collection-group.component').then(m => m.CollectionGroupComponent),
   },
   {
     path: '**',

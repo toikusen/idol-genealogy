@@ -1,0 +1,253 @@
+/* ── Hero: the pack is the page ── */
+.cx-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 16px 16px 28px;
+  text-align: center;
+}
+
+.cx-eyebrow { margin: 0; font: 600 clamp(8px, 2.3vw, 10px)/1 var(--sans); letter-spacing: 0.26em; white-space: nowrap; color: var(--ink-soft); }
+.cx-headline { text-wrap: balance; margin: 8px 0 0; font: 500 clamp(21px, 5.6vw, 34px)/1.3 var(--serif-jp); letter-spacing: 0.04em; }
+
+.cx-hero__pack {
+  width: min(52vw, 280px, 25dvh);
+  margin: 18px 0 16px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  transform: rotate(-3deg);
+  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.3, 1.2);
+  -webkit-tap-highlight-color: transparent;
+}
+.cx-hero__pack:hover:not(:disabled) { transform: rotate(-1deg) translateY(-8px); }
+/* Stage 1: the pack gives under the finger, well inside 100 ms, without waiting for JS. */
+.cx-hero__pack:active:not(:disabled) { transform: rotate(-2deg) scale(0.965); transition-duration: 0.07s; }
+.cx-hero__pack:disabled { cursor: default; opacity: 0.6; }
+.cx-hero__pack.is-away { visibility: hidden; }
+
+.cx-packs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 100%; }
+.cx-packs .cx-chip { max-width: min(78vw, 320px); }
+
+.cx-cta { display: flex; justify-content: center; gap: 10px; width: 100%; max-width: 420px; margin-top: 14px; }
+.cx-cta .cx-btn--primary { flex: 1 1 auto; min-width: 0; }
+.cx-cta .cx-btn { padding: 0 16px; white-space: nowrap; }
+
+.cx-switch { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 6px; font-size: 14px; cursor: pointer; }
+.cx-switch input { width: 18px; height: 18px; accent-color: var(--ink); }
+
+.cx-pool { margin: 6px 0 0; min-height: 20px; font-size: 13px; color: var(--ink-soft); }
+
+/* ── How it works, storage, contribution ── */
+.cx-about {
+  display: grid;
+  gap: 8px;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 20px 16px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--ink-soft);
+  text-align: center;
+}
+.cx-about p { margin: 0; }
+.cx-contrib { display: grid; gap: 2px; margin-top: 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); }
+.cx-contrib strong { font: 600 16px/1.4 var(--serif-jp); }
+.cx-contrib a { justify-self: center; min-height: 44px; display: inline-flex; align-items: center; color: inherit; font-weight: 600; }
+
+/* ── Group picker ── */
+.cx-picker {
+  width: min(480px, calc(100vw - 24px));
+  max-height: min(640px, calc(100dvh - 48px));
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+}
+.cx-picker[open] { display: flex; flex-direction: column; }
+.cx-picker::backdrop { background: rgba(23, 19, 31, 0.6); }
+.cx-picker__head { display: flex; align-items: center; justify-content: space-between; padding: 14px 14px 0 18px; }
+.cx-picker__head h2 { margin: 0; font: 600 18px/1.2 var(--serif-jp); }
+.cx-picker__x { width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; font-size: 18px; cursor: pointer; }
+.cx-picker__search {
+  margin: 10px 16px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid rgba(33, 27, 56, 0.3);
+  border-radius: 6px;
+  background: #fff;
+  font-size: 16px;
+}
+.cx-picker__list { flex: 1; min-height: 0; margin: 0; padding: 0 8px 12px; list-style: none; overflow-y: auto; overscroll-behavior: contain; }
+.cx-picker__list button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 10px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  text-align: left;
+  font-size: 15px;
+  cursor: pointer;
+}
+.cx-picker__list button[aria-current='true'] { font-weight: 700; }
+.cx-picker__list small { flex: none; font-size: 12px; color: var(--ink-soft); }
+.cx-picker__empty { padding: 16px 10px; font-size: 14px; color: var(--ink-soft); }
+
+/* ── Opening stage ── */
+.cx-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  color: var(--blush);
+  overscroll-behavior: contain;
+  --pw: min(50vw, 250px, calc((100dvh - 330px) / 1.3));
+  --cw: min(240px, calc((100vw - 104px) / 5), calc((100dvh - 300px) / 1.4));
+  --gap: 16px;
+}
+.cx-stage[data-count='1'] { --cw: min(64vw, 300px, calc((100dvh - 300px) / 1.4)); }
+
+.cx-stage__dim {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 70% 55% at 50% 46%, #2b2542, #17131f 78%);
+  animation: cx-dim 0.3s ease-out both;
+}
+@keyframes cx-dim { from { opacity: 0; } }
+
+.cx-stage__bar,
+.cx-stage__play,
+.cx-stage__actions { position: relative; }
+
+.cx-stage__bar { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; min-height: 68px; }
+.cx-stage__bar .cx-btn { min-height: 44px; min-width: 44px; padding: 0 18px; font-size: 14px; }
+
+.cx-stage__play { display: grid; grid-template-rows: auto minmax(0, 1fr); justify-items: center; align-items: center; }
+
+.cx-stage__pack {
+  grid-area: 2 / 1;
+  width: var(--pw);
+  /* Low in the frame: once the cards have pushed out, the stack sits where the cards land. */
+  margin-top: calc(var(--pw) * 0.5);
+}
+.cx-stage__pack.is-leaving { animation: cx-pack-leave 0.34s cubic-bezier(0.5, 0, 0.8, 0.4) forwards; }
+@keyframes cx-pack-leave { to { transform: translateY(46%) rotate(3deg); opacity: 0; } }
+
+/* Results: title, cards and actions sit together as one group, 24 px and 28 px apart. */
+.cx-stage[data-phase='results'] { display: flex; flex-direction: column; overflow-y: auto; }
+.cx-stage[data-phase='results'] .cx-stage__dim { position: fixed; }
+.cx-stage[data-phase='results'] .cx-stage__play { margin-top: auto; }
+.cx-stage[data-phase='results'] .cx-stage__actions { margin-bottom: auto; min-height: 0; padding: 28px 16px 24px; }
+.cx-stage[data-phase='results'] .cx-cards { padding: 0 16px; flex-wrap: wrap; row-gap: 16px; }
+
+.cx-stage__summary {
+  grid-area: 1 / 1;
+  margin: 0 0 24px;
+  padding: 0 16px;
+  text-align: center;
+  animation: cx-rise 0.4s 0.15s ease-out both;
+}
+.cx-stage__summary:focus { outline: none; }
+.cx-stage__count { margin: 0; font: 500 15px/1.5 var(--serif-jp); letter-spacing: 0.06em; }
+.cx-stage__count strong { font: 500 34px/1 var(--serif-latin); margin-right: 2px; }
+.cx-stage__warn { margin: 10px auto 0; max-width: 420px; padding: 8px 12px; border-left: 3px solid #e879a0; background: rgba(253, 244, 249, 0.1); font-size: 13px; line-height: 1.6; text-align: left; }
+@keyframes cx-rise { from { opacity: 0; transform: translateY(8px); } }
+
+.cx-cards {
+  grid-area: 2 / 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--gap);
+  max-width: 100%;
+  margin: 0;
+  padding: 24px 20px;
+  list-style: none;
+}
+.cx-cards li { flex: none; width: var(--cw); }
+
+.cx-slot {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 5%;
+  background: none;
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.3, 1);
+  -webkit-tap-highlight-color: transparent;
+}
+.cx-stage .cx-slot:focus-visible { outline-color: var(--blush); outline-offset: 6px; }
+@media (hover: hover) { .cx-slot:hover { transform: translateY(-8px); } }
+.cx-slot:active { transform: scale(0.98); transition-duration: 0.07s; }
+
+.cx-stage__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 12px;
+  min-height: 116px;
+  padding: 8px 16px 22px;
+}
+.cx-stage__hint { flex-basis: 100%; margin: 0; text-align: center; font-size: 13px; letter-spacing: 0.06em; opacity: 0.75; }
+.cx-stage__buttons { flex-basis: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.cx-stage__buttons .cx-btn { min-height: 48px; padding: 0 20px; }
+
+/* Group progress after a pack: personal numbers only. */
+.cx-progress { display: grid; gap: 4px 24px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); flex-basis: 100%; max-width: 760px; margin: 12px 0 0; padding: 0; list-style: none; }
+.cx-progress a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 2px 10px;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: none;
+  font-size: 13px;
+}
+.cx-progress__name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }
+.cx-progress__done { padding: 2px 8px; background: var(--blush); color: var(--ink); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; }
+.cx-progress__num { font: 600 15px/1 var(--serif-latin); }
+.cx-progress__bar { grid-column: 1 / -1; height: 3px; background: rgba(253, 244, 249, 0.2); border-radius: 2px; overflow: hidden; }
+.cx-progress__bar i { display: block; height: 100%; background: var(--blush); }
+
+/* Phones: one large card at a time while revealing, two columns for the results. */
+@media (max-width: 699px) {
+  .cx-stage { --cw: min(60vw, 280px, calc((100dvh - 290px) / 1.4)); --gap: 5vw; }
+  .cx-stage[data-phase='reveal']:not([data-count='1']) .cx-cards {
+    justify-content: flex-start;
+    width: 100%;
+    padding: 28px calc(50% - var(--cw) / 2);
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .cx-stage[data-phase='reveal'] .cx-cards::-webkit-scrollbar { display: none; }
+  .cx-stage[data-phase='reveal'] .cx-cards li { scroll-snap-align: center; }
+  .cx-stage[data-phase='results'] { display: block; }
+  .cx-stage[data-phase='results']:not([data-count='1']) { --gap: 10px; }
+  .cx-stage[data-phase='results'] .cx-cards { width: 100%; box-sizing: border-box; }
+  /* A share of the row, not of the viewport: the scrollbar must not push the second card down. */
+  .cx-stage[data-phase='results']:not([data-count='1']) .cx-cards li { width: calc(50% - 5px); max-width: 220px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cx-hero__pack, .cx-slot { transition: none; }
+  .cx-hero__pack:hover:not(:disabled), .cx-slot:hover { transform: none; }
+  .cx-hero__pack { transform: none; }
+  .cx-stage__dim, .cx-stage__summary { animation-duration: 0.15s; }
+  .cx-stage__summary { transform: none; }
+  .cx-stage__pack.is-leaving { animation: cx-fade-out 0.15s linear forwards; }
+}
+@keyframes cx-fade-out { to { opacity: 0; } }

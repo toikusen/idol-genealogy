@@ -17,7 +17,7 @@ export type PackStage = 'sealed' | 'torn' | 'risen';
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './collection-pack.component.css',
   template: `
-    <div class="pack" [attr.data-variant]="variant()" [attr.data-stage]="stage()" [attr.data-plate]="plate()">
+    <div class="pack" [attr.data-variant]="variant()" [attr.data-stage]="stage()">
       <div class="wall"></div>
       <div class="stack" #stack aria-hidden="true">
         <i></i><i></i><i><img src="/collection/idolmaps-symbol.svg" alt=""></i>
@@ -27,14 +27,12 @@ export type PackStage = 'sealed' | 'torn' | 'risen';
         <div class="print">
           <div class="print__top"><span>OPEN</span><span>{{ count() }} CARDS</span></div>
           <div class="print__plate">
-            @if (variant() === 'all' && plate() === 'foil') {
-              <span class="print__mono" role="img" aria-label="Idol Maps"></span>
-            } @else if (variant() === 'all') {
-              <img src="/collection/idolmaps-horizontal.svg" alt="Idol Maps" width="744" height="256">
+            @if (variant() === 'all') {
+              <!-- One-colour Stage Purple master from docs/brand/build.py, printed straight on the foil. -->
+              <img src="/collection/idolmaps-horizontal-mono.svg" alt="Idol Maps" width="744" height="256">
             } @else {
               <p>{{ title() }}</p>
             }
-            @if (plate() === 'label') { <span class="print__micro">TAIWAN IDOL ARCHIVE · IDOLMAPS.COM</span> }
           </div>
           <p class="print__collection">COLLECTION</p>
           <p class="print__label">{{ variant() === 'all' ? 'ALL IDOLS' : 'GROUP PACK' }}</p>
@@ -57,11 +55,6 @@ export class CollectionPackComponent {
   /** Group name, printed on the group pack. */
   readonly title = input('');
   readonly count = input(5);
-  /**
-   * r2 trial for the logo ground. tile: flat Blush block (r1). label: a printed, die-cut label.
-   * foil: one-colour Stage Purple straight on the foil.
-   */
-  readonly plate = input<'tile' | 'label' | 'foil'>('tile');
 
   private readonly stackRef = viewChild.required<ElementRef<HTMLElement>>('stack');
 

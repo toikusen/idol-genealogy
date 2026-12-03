@@ -105,7 +105,8 @@
   letter-spacing: 0.5cqw;
 }
 
-/* Blush plate: the official logo gets a quiet ground and its clear space. */
+/* The logo is overprinted straight on the foil: one-colour Stage Purple (GUIDELINES §4),
+   with one blossom diameter of clear space kept free of other print. */
 .print__plate {
   position: absolute;
   top: 51cqw;
@@ -114,50 +115,8 @@
   height: 37cqw;
   display: grid;
   place-items: center;
-  background: #fdf4f9;
-  box-shadow: 0 0 0 0.25cqw rgba(33, 27, 56, 0.08);
 }
-.print__plate img { width: 62cqw; height: auto; }
-
-/* r2 trial · label: paper stock stuck on the foil, with a keyline, a thickness and a line of micro print. */
-[data-plate='label'] .print__plate {
-  top: 49cqw;
-  height: 41cqw;
-  border-radius: 1.4cqw;
-  background:
-    linear-gradient(#fdf4f9, #fdf4f9) padding-box,
-    #fdf4f9;
-  box-shadow:
-    inset 0 0 0 1.5cqw #fdf4f9,
-    inset 0 0 0 1.75cqw rgba(75, 58, 143, 0.5),
-    0 -0.2cqw 0 rgba(255, 255, 255, 0.9),
-    0 0.35cqw 0 rgba(74, 62, 92, 0.28),
-    0 0.9cqw 1.6cqw rgba(33, 27, 56, 0.2);
-}
-[data-plate='label'] .print__plate img { width: 58cqw; }
-.print__micro {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 3cqw;
-  text-align: center;
-  font: 600 2cqw/1 var(--sans);
-  letter-spacing: 0.55cqw;
-  color: rgba(75, 58, 143, 0.75);
-}
-[data-plate='label'] .print__plate img,
-[data-plate='label'] .print__plate p { transform: translateY(-1.4cqw); }
-
-/* r2 trial · foil: no ground at all. Full colour is only approved on white or Blush, so this is
-   the one-colour Stage Purple logo, made by masking the official file (no path is redrawn). */
-[data-plate='foil'] .print__plate { background: none; box-shadow: none; }
-.print__mono {
-  width: 68cqw;
-  aspect-ratio: 744 / 256;
-  background: #4b3a8f;
-  -webkit-mask: url('/collection/idolmaps-horizontal.svg') center / contain no-repeat;
-  mask: url('/collection/idolmaps-horizontal.svg') center / contain no-repeat;
-}
+.print__plate img { width: 68cqw; height: auto; }
 .print__plate p {
   margin: 0;
   padding: 0 4cqw;

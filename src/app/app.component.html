@@ -219,5 +219,8 @@
 }
 
 <app-cookie-banner />
-<app-pwa-install-prompt />
+<!-- The install sheet would cover the pack on a first visit to /gacha. -->
+@if (!isGachaRoute) {
+  <app-pwa-install-prompt />
+}
 <app-push-opt-in-prompt />
