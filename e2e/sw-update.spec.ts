@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { spawn, type ChildProcess } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 // A returning visitor's service worker answers a navigation from the old app shell, so a route added by
@@ -11,6 +11,9 @@ import { join } from 'node:path';
 // (docs/collection/launch.md explains how to make the old build.)
 const OLD = process.env['SW_OLD_DIST'];
 const NEW = process.env['SW_NEW_DIST'];
+// The versioned stem the code ships now (e.g. pack-all-r4), read from source so a new art round needs no edit here.
+const PACK_ALL = readFileSync('src/app/pages/collection/collection-pack.component.ts', 'utf8')
+  .match(/base: \{ all: '(pack-all-r\d+)'/)![1];
 
 async function servePages(dir: string, baseURL: string): Promise<ChildProcess> {
   const server = spawn('npx', ['wrangler', 'pages', 'dev', dir, '--port', new URL(baseURL).port,
@@ -57,6 +60,8 @@ test('a visitor holding the previous service worker opens a newly added route', 
     await expect.poll(() => pack.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0), { timeout: 30_000 }).toBe(true);
     const packPath = new URL(await pack.evaluate((img: HTMLImageElement) => img.currentSrc)).pathname;
     expect(existsSync(join(NEW!, packPath)), `${packPath} is in the new build`).toBe(true);
+    // ...and it is the current art round, not a stale picture the old worker kept.
+    expect(packPath).toMatch(new RegExp(`/${PACK_ALL}(@2x)?\\.webp$`));
     test.info().annotations.push({ type: 'pack image', description: packPath });
     // No refresh loop: at most the one automatic reload, and it stays that way.
     await visit.waitForTimeout(8_000);

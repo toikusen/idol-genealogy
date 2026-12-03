@@ -404,6 +404,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* The fold stays: it is not an animation but the rip's end under the finger, shown only while dragging
+     and gone on release, so it simply appears and disappears with the touch (IDOL-020). */
   .sheen, .fold { transition: none; }
   .hint, .hint i { animation: none; opacity: 0.9; }
   .is-repeat .hint { opacity: 0; }
