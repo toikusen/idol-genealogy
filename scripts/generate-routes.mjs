@@ -4,6 +4,7 @@
 
 import { createClient } from '@supabase/supabase-js';
 import { writeFileSync } from 'fs';
+import { KNOWLEDGE_ROUTES, STATIC_ROUTES } from './static-routes.mjs';
 const SITE_URL = 'https://idolmaps.com';
 
 // Cloudflare Pages sets CF_PAGES_BRANCH automatically on every build.
@@ -21,13 +22,6 @@ const SUPABASE_ANON_KEY = process.env['SUPABASE_ANON_KEY'] ?? 'sb_publishable_Pt
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-const KNOWLEDGE_ROUTES = [
-  '/learn/how-to-read-idol-history',
-  '/learn/member-group-company-relationships',
-  '/learn/data-source-and-correction',
-  '/learn/upcoming-events-and-venues',
-  '/learn/taiwan-underground-idol-info',
-];
 
 function escapeXml(value) {
   return String(value ?? '')
@@ -109,25 +103,7 @@ async function run() {
   const indexableGroups = publicGroups;
   const indexableCompanies = publicCompanies;
 
-  const staticRoutes = [
-    '/',
-    '/members',
-    '/groups',
-    '/companies',
-    '/contributors',
-    '/leaderboard',
-    '/events',
-    '/sukigao',
-    '/gacha',
-    '/wanted',
-    '/guide',
-    '/learn',
-    ...KNOWLEDGE_ROUTES,
-    '/about',
-    '/contact',
-    '/privacy',
-    '/terms',
-  ];
+  const staticRoutes = STATIC_ROUTES;
   const routes = [
     ...staticRoutes,
     ...indexableMembers.map(m => `/member/${m.id}`),
