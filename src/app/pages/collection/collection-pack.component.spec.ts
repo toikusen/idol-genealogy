@@ -185,6 +185,24 @@ describe('CollectionPackComponent', () => {
     fixture.destroy();
   });
 
+  it('keeps the flap joined to the untorn strip on every frame of the spring back', async () => {
+    const { fixture, el, send } = await ready();
+    const lifted = el.querySelector('.win--lifted')!;
+    const fixed = el.querySelector('.win:not(.win--lifted)')!;
+    expect(getComputedStyle(lifted).transitionDuration).toBe('0s');
+    drag(send, 20, 30, 110);
+    send('pointerup', 130, 31);
+    const gaps: number[] = [];
+    while (progress(el) > 0) {
+      await new Promise(r => requestAnimationFrame(r));
+      // skewY keeps x, so the flap's box ends exactly at its hinge.
+      gaps.push(Math.abs(lifted.getBoundingClientRect().right - fixed.getBoundingClientRect().left));
+    }
+    expect(gaps.length).toBeGreaterThan(2);
+    expect(Math.max(...gaps)).toBeLessThan(0.01);
+    fixture.destroy();
+  });
+
   it('springs back over time without reduced motion', async () => {
     const { fixture, el, send } = await ready();
     drag(send, 60, 30, 100);

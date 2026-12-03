@@ -230,6 +230,8 @@ export class CollectionPackComponent {
   private suppressClick = false;
   /** The rip springing shut after a short release; a new press stops it where it is. */
   private springing: AbortController | null = null;
+  /** The pack's layout width (fractional, unscaled), kept by a ResizeObserver. */
+  private width = 0;
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -245,12 +247,16 @@ export class CollectionPackComponent {
         ['pointerdown', this.onDown], ['pointermove', this.onMove], ['pointerup', this.onUp], ['pointercancel', this.onCancel],
       ];
       // Outside Angular: a drag must not run change detection on every move.
+      const sizes = typeof ResizeObserver === 'undefined' ? null
+        : new ResizeObserver(([entry]) => (this.width = entry.contentRect.width));
       this.zone.runOutsideAngular(() => {
+        sizes?.observe(el);
         listeners.forEach(([type, fn]) => el.addEventListener(type, fn as EventListener));
         el.addEventListener('click', this.onClick);
       });
       destroyRef.onDestroy(() => {
         this.springing?.abort();
+        sizes?.disconnect();
         listeners.forEach(([type, fn]) => el.removeEventListener(type, fn as EventListener));
         el.removeEventListener('click', this.onClick);
       });
@@ -325,7 +331,8 @@ export class CollectionPackComponent {
     const lift = flapLift(p, this.reduced());
     // Whole device pixels: a window and its content shifted by a fractional amount would be resampled,
     // and the untorn strip would no longer match the closed pack pixel for pixel.
-    const width = this.packRef().nativeElement.getBoundingClientRect().width;
+    // Layout width, not the on-screen box: the stage's entrance scale must not pull the rip off the finger.
+    const width = this.width || this.packRef().nativeElement.offsetWidth;
     const dpr = globalThis.devicePixelRatio || 1;
     const at = Math.round((tip / 100) * width * dpr) / dpr;
     const off = at - width;
