@@ -35,6 +35,7 @@ const printedWidth = (text: string) =>
   styleUrl: './collection-card.component.css',
   template: `
     <div class="card" [class.is-up]="faceUp()" [class.is-tilt]="tilt()" [attr.data-design]="design()"
+         [class.no-color]="!card().color" [class.no-roman]="hideRoman()"
          [style.--mc]="card().color ?? noColor" [style.--mc-ink]="ink()">
       <div class="tilt">
         <div class="inner">
@@ -62,7 +63,7 @@ const printedWidth = (text: string) =>
             </div>
             <div class="caption">
               <div class="nameline">
-                <p class="name" [attr.data-size]="nameSize()">{{ card().name }}</p>
+                <p class="name" [attr.data-size]="nameSize()" [attr.data-long]="longName() ? '' : null">{{ card().name }}</p>
                 <span class="tone">
                   <i class="swatch"></i>
                   @if (card().colorName) { <span class="tone__name">{{ card().colorName }}</span> }
@@ -72,6 +73,7 @@ const printedWidth = (text: string) =>
               <div class="meta">
                 <span class="group">{{ card().group || 'SOLO' }}</span>
                 <span class="series">COLLECTION</span>
+                <span class="tone tone--meta"><i class="swatch"></i><span class="tone__name">{{ toneLabel() }}</span></span>
               </div>
             </div>
             <div class="sheen"></div>
@@ -98,10 +100,22 @@ export class CollectionCardComponent implements OnDestroy {
     const width = printedWidth(this.card().name);
     return width <= 4 ? 'l' : width <= 6.5 ? 'm' : 's';
   });
+  // ── D (main face) type rules, at the 250 px reference width: 222 px of caption ──
+  /** Past ~10 full-width glyphs the name drops from 21 px to 18 px. */
+  protected readonly longName = computed(() => printedWidth(this.card().name) > 10);
+  /** A two-line name over a long group name: the reading moves to the detail view. */
+  protected readonly hideRoman = computed(() =>
+    printedWidth(this.card().name) > 12 && printedWidth(this.card().group) > 11);
+  /** The dot is never the only cue: it always carries a word. */
+  protected readonly toneLabel = computed(() => {
+    const { color, colorName } = this.card();
+    if (!color) return '未設定';
+    return colorName ?? (color === '#ffffff' ? '白' : '');
+  });
   /**
    * Photos uploaded through the site's cropper are circles on a black square
-   * (206 of the 294 in the pool on 2026-12-03); the card zooms in until the
-   * black corners fall outside the frame. Prototype heuristic: by storage folder.
+   * (206 of the 294 in the pool on 2026-12-03); faces A–C zoom in until the
+   * black corners fall outside the frame; D keeps the whole circle on paper instead. Prototype heuristic: by storage folder.
    */
   protected readonly disc = computed(() => !!this.card().photo?.includes('/member-photos/members/'));
   /** The reading is dropped when it only repeats the name. */

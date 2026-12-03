@@ -99,6 +99,7 @@ export class CollectionPrototypeComponent implements OnDestroy {
   /** Session-only stand-in for the collection: ids seen before this pack was drawn. */
   private readonly seen = new Set<string>();
   protected readonly newIds = signal<ReadonlySet<string>>(new Set());
+  protected readonly collected = signal(0);
   protected readonly newCount = computed(() => this.cards().filter(c => this.newIds().has(c.id)).length);
   protected readonly motion = signal<Motion>(MOTION.full);
   protected readonly announcement = signal('');
@@ -165,6 +166,7 @@ export class CollectionPrototypeComponent implements OnDestroy {
     // The one write per pack: what is new is settled here, not when an animation ends.
     this.newIds.set(new Set(ids.filter(id => !this.seen.has(id))));
     ids.forEach(id => this.seen.add(id));
+    this.collected.set(this.seen.size);
 
     const motion = this.reducedMotion ? MOTION.reduced : this.fast() ? MOTION.fast : MOTION.full;
     const from = this.flow().phase === 'idle' ? this.heroPack()?.nativeElement.getBoundingClientRect() : undefined;
@@ -227,7 +229,8 @@ export class CollectionPrototypeComponent implements OnDestroy {
       this.zoom(this.cards()[index]);
       return;
     }
-    if (state.phase !== 'reveal') return;
+    // Cards take taps once the last one has landed.
+    if (state.phase !== 'reveal' || this.packLeaving()) return;
     if (!state.revealed[index]) {
       this.flow.update(s => revealCard(s, index));
       this.checkAllRevealed();
@@ -282,7 +285,8 @@ export class CollectionPrototypeComponent implements OnDestroy {
     this.packLeaving.set(false);
     this.flow.update(showResults);
     const names = this.cards().map(c => c.name).join('、');
-    this.announcement.set(`${this.t()['results']}: ${names}. ${this.newCount()} ${this.t()['isNew']}`);
+    const fresh = this.newCount() > 0 ? ` ${this.newCount()} ${this.t()['isNew']}` : '';
+    this.announcement.set(`${this.t()['results']}: ${names}.${fresh}`);
     if (this.motion().reduced || before.length === 0) return;
     void nextFrame().then(() => {
       this.cardRects().forEach((after, i) => {

@@ -1,11 +1,11 @@
-/* Lengths are cqw of the pack width. The pack is 100 × 164: seal 0–18, pouch 18–164. */
+/* Lengths are cqw of the pack width (250 px reference: 1cqw = 2.5 px).
+   The pack is 100 × 164: seal strip 0–12 (8.4 of heat seal), pouch 12–164. */
 :host {
   display: block;
   --ink: #211b38;
   --serif-jp: 'Shippori Mincho', 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif JP', 'Noto Serif CJK JP', 'Songti TC', serif;
   --serif-latin: 'Cormorant Garamond', 'Didot', 'Bodoni 72', 'Hoefler Text', Georgia, serif;
   --sans: 'Hiragino Sans', 'Noto Sans JP', 'PingFang TC', 'Noto Sans TC', system-ui, sans-serif;
-  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0 0 0 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   /* Motion: the parent sets these per mode (full / fast / reduced). */
   --t-tear: 480ms;
   --t-rise: 380ms;
@@ -15,26 +15,13 @@
   position: relative;
   container-type: inline-size;
   aspect-ratio: 100 / 164;
-  --base: #edeaf1;
-  --wash: linear-gradient(118deg, #f7eff4 0%, #e6e2f5 21%, #faf5ee 39%, #f5dfe9 57%, #e2e6f4 77%, #f6f2ea 100%);
-  --print: var(--ink);
-  --flower: #dc6390;
-  --label-bg: var(--ink);
-  --label-ink: #fdf4f9;
-  --emboss: 0.62;
+  color: var(--ink);
   text-align: left;
+  /* The only thing a pack type changes besides its printed name. */
+  --label-bg: var(--ink);
   filter: drop-shadow(0 3cqw 5cqw rgba(33, 27, 56, 0.2)) drop-shadow(0 0.6cqw 1cqw rgba(33, 27, 56, 0.16));
 }
-
-.pack[data-variant='group'] {
-  --base: #262040;
-  --wash: linear-gradient(118deg, #2b2447 0%, #3a3160 24%, #241d3c 44%, #40304f 60%, #2a2550 80%, #211b38 100%);
-  --print: #fdf4f9;
-  --flower: #e879a0;
-  --label-bg: #fdf4f9;
-  --label-ink: var(--ink);
-  --emboss: 0.07;
-}
+.pack[data-variant='group'] { --label-bg: #4b3a8f; }
 
 .wall,
 .front,
@@ -43,181 +30,163 @@
 
 /* Inside of the pouch, seen through the mouth once the seal is off. */
 .wall {
-  top: 17cqw;
+  top: 10.6cqw;
   bottom: 0;
-  border-radius: 0 0 1.2cqw 1.2cqw;
-  background: linear-gradient(#cfcad6, #b9b3c4 30%);
+  border-radius: 0 0 1cqw 1cqw;
+  background: linear-gradient(#8f8799, #b3acbb 9cqw, #c4bdca);
   opacity: 0;
 }
-[data-variant='group'] .wall { background: linear-gradient(#171327, #100d1c 30%); }
 [data-stage='torn'] .wall,
 [data-stage='risen'] .wall { opacity: 1; }
 
-/* ── Pouch ── */
-.front {
-  top: 18cqw;
-  bottom: 0;
-  overflow: hidden;
-  border-radius: 0 0 1.2cqw 1.2cqw;
-  background: var(--wash), var(--base);
-  color: var(--print);
-  /* The torn edge: sealed, the seal strip covers it. */
-  clip-path: polygon(0 0.9cqw, 6% 0.2cqw, 13% 1.1cqw, 21% 0.4cqw, 30% 1.3cqw, 38% 0.3cqw, 47% 1cqw, 56% 0.1cqw, 64% 1.2cqw, 73% 0.5cqw, 82% 1.4cqw, 91% 0.3cqw, 100% 1cqw, 100% 100%, 0 100%);
+/* ── Foil: silver-white pearl, shaped by its folds rather than by colour ──
+   Layers, top first: one narrow slanted highlight (follows --sx a little), a soft
+   second band, the side gussets (about 5% each, in shade), then the pearl wash. */
+.foil {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(104deg, transparent 46%, rgba(255, 255, 255, 0.95) 48.6%, rgba(255, 255, 255, 0.35) 50%, transparent 52.5%) var(--sx, 42%) 0 / 240% 100%,
+    linear-gradient(104deg, transparent 58%, rgba(255, 255, 255, 0.4) 64%, transparent 71%),
+    linear-gradient(90deg, rgba(74, 62, 92, 0.42), rgba(74, 62, 92, 0.12) 3.4%, rgba(255, 255, 255, 0.5) 5.4%, transparent 9%, transparent 91%, rgba(255, 255, 255, 0.3) 94.6%, rgba(74, 62, 92, 0.16) 96.6%, rgba(74, 62, 92, 0.5)),
+    linear-gradient(100deg, #d9d2dd 0%, #f3eef4 22%, #e1dae5 44%, #f6f1f5 60%, #ddd5e1 80%, #c9c0cf 100%);
+  transition: background-position 0.5s ease-out;
 }
 
-/* Ridged heat seal. */
+/* ── Pouch ── */
+.front {
+  top: 12cqw;
+  bottom: 0;
+  overflow: hidden;
+  border-radius: 0 0 1cqw 1cqw;
+  /* A slightly uneven cut where the seal came off. */
+  clip-path: polygon(0 0.5cqw, 9% 0, 20% 0.6cqw, 33% 0.1cqw, 47% 0.7cqw, 60% 0.1cqw, 74% 0.6cqw, 88% 0, 100% 0.5cqw, 100% 100%, 0 100%);
+}
+.front .foil { top: -12cqw; }
+
+/* Heat seal: pressed ridges every 1.4cqw (3.5 px), ending in a hard line where the pouch begins. */
 .crimp {
   position: absolute;
   left: 0;
   right: 0;
   top: 0;
-  height: 9cqw;
+  height: 8.4cqw;
   background:
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.55) 0 0.5cqw, rgba(33, 27, 56, 0.16) 0.5cqw 1cqw, transparent 1cqw 1.5cqw),
-    linear-gradient(rgba(33, 27, 56, 0.1), rgba(255, 255, 255, 0.2));
-  box-shadow: 0 0.3cqw 0 rgba(33, 27, 56, 0.14), 0 0.6cqw 0 rgba(255, 255, 255, 0.35);
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.75) 0 0.45cqw, rgba(74, 62, 92, 0.38) 0.45cqw 0.9cqw, transparent 0.9cqw 1.4cqw),
+    linear-gradient(rgba(74, 62, 92, 0.22), rgba(74, 62, 92, 0.1));
+  box-shadow: 0 0.3cqw 0 rgba(74, 62, 92, 0.3), 0 0.7cqw 0 rgba(255, 255, 255, 0.6);
 }
-.crimp--bottom { top: auto; bottom: 0; box-shadow: 0 -0.3cqw 0 rgba(33, 27, 56, 0.14), 0 -0.6cqw 0 rgba(255, 255, 255, 0.35); }
-[data-variant='group'] .crimp {
-  background:
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.2) 0 0.5cqw, rgba(0, 0, 0, 0.34) 0.5cqw 1cqw, transparent 1cqw 1.5cqw),
-    linear-gradient(rgba(0, 0, 0, 0.2), rgba(255, 255, 255, 0.06));
-}
+.crimp--bottom { top: auto; bottom: 0; box-shadow: 0 -0.3cqw 0 rgba(74, 62, 92, 0.3), 0 -0.7cqw 0 rgba(255, 255, 255, 0.6); }
 
-/* Foil: grain, a pillow-shaped shade, and one specular band that follows --sx. */
-.foil {
+/* The mouth: once torn, the front wall shows a dark inner edge and the cards rise from behind it. */
+.lip {
   position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    linear-gradient(104deg, transparent 36%, rgba(255, 255, 255, 0.75) 47%, rgba(255, 255, 255, 0.15) 53%, transparent 62%) var(--sx, 30%) 0 / 300% 100%,
-    linear-gradient(90deg, rgba(33, 27, 56, 0.26), transparent 7%, rgba(255, 255, 255, 0.3) 15%, transparent 30%, transparent 86%, rgba(33, 27, 56, 0.3)),
-    var(--grain);
-  mix-blend-mode: hard-light;
-  opacity: 0.55;
-  transition: background-position 0.5s ease-out;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 2.2cqw;
+  background: linear-gradient(rgba(33, 27, 56, 0.78) 0 45%, rgba(33, 27, 56, 0.18) 75%, transparent);
+  opacity: 0;
 }
-[data-variant='group'] .foil { opacity: 0.4; }
+[data-stage='torn'] .lip,
+[data-stage='risen'] .lip { opacity: 1; }
 
-/* ── Print ── */
+/* ── Print: overprinted ink, above the foil, untouched by its highlights ── */
 .print { position: absolute; inset: 0; }
 
 .print__top {
   position: absolute;
-  top: 7cqw;
+  top: 5cqw;
   left: 8cqw;
   right: 8cqw;
   display: flex;
   justify-content: space-between;
-  font: 600 2.7cqw/1 var(--sans);
-  letter-spacing: 0.75cqw;
+  font: 600 3.2cqw/1 var(--sans);
+  letter-spacing: 0.5cqw;
 }
 
-/* Blind-embossed blossom: tone on tone, so the logo stays the only colour on the pack. */
-.print__flower {
+/* Blush plate: the official logo gets a quiet ground and its clear space. */
+.print__plate {
   position: absolute;
-  top: 12cqw;
-  left: 50%;
-  width: 78cqw;
-  margin-left: -39cqw;
-  fill: #fff;
-  filter: drop-shadow(0 0.5cqw 0.5cqw rgba(33, 27, 56, 0.16)) drop-shadow(0 -0.3cqw 0.2cqw rgba(255, 255, 255, 0.5));
+  top: 51cqw;
+  left: 7cqw;
+  right: 7cqw;
+  height: 37cqw;
+  display: grid;
+  place-items: center;
+  background: #fdf4f9;
+  box-shadow: 0 0 0 0.25cqw rgba(33, 27, 56, 0.08);
 }
-.print__flower g { opacity: var(--emboss); }
-.print__flower .core { fill: var(--flower); }
-
-.print__logo,
-.print__group {
-  position: absolute;
-  top: 70cqw;
-  left: 12cqw;
-  right: 12cqw;
+.print__plate img { width: 62cqw; height: auto; }
+.print__plate p {
   margin: 0;
-}
-.print__logo { width: 76cqw; height: auto; }
-.print__group {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 26cqw;
-  font: 600 9cqw/1.15 var(--serif-jp);
+  padding: 0 4cqw;
+  font: 600 8cqw/1.2 var(--serif-jp);
   text-align: center;
   overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
   overflow: hidden;
 }
 
 .print__collection {
   position: absolute;
-  top: 99cqw;
+  top: 95cqw;
   left: 0;
   right: 0;
   margin: 0;
-  padding-left: 2.2cqw;
+  padding-left: 1.6cqw;
   text-align: center;
-  font: 500 8.4cqw/1 var(--serif-latin);
-  letter-spacing: 2.2cqw;
+  font: 600 8.6cqw/1 var(--serif-latin);
+  letter-spacing: 1.6cqw;
 }
 
 .print__label {
   position: absolute;
-  top: 114cqw;
+  top: 113cqw;
   left: 50%;
   margin: 0;
-  padding: 2.2cqw 4.4cqw 2cqw 5.4cqw;
+  padding: 2.6cqw 6cqw 2.4cqw 6.8cqw;
   transform: translateX(-50%);
   background: var(--label-bg);
-  color: var(--label-ink);
-  font: 600 3.6cqw/1 var(--sans);
-  letter-spacing: 1cqw;
+  color: #fdf4f9;
+  font: 600 3.8cqw/1 var(--sans);
+  letter-spacing: 0.8cqw;
   white-space: nowrap;
 }
 
 .print__tagline {
   position: absolute;
-  bottom: 13cqw;
+  bottom: 14cqw;
   left: 0;
   right: 0;
   margin: 0;
   text-align: center;
   font: 500 2.9cqw/1 var(--serif-jp);
   letter-spacing: 0.3cqw;
-}
-
-.print__side {
-  position: absolute;
-  top: 14cqw;
-  right: 5.4cqw;
-  margin: 0;
-  writing-mode: vertical-rl;
-  font: 500 2.5cqw/1 var(--serif-jp);
-  letter-spacing: 0.7cqw;
-  opacity: 0.75;
+  opacity: 0.8;
 }
 
 /* ── Seal strip: everything above the tear line ── */
 .seal {
   top: 0;
-  height: 19cqw;
+  height: 12.6cqw;
   overflow: hidden;
-  border-radius: 1.2cqw 1.2cqw 0 0;
-  background: var(--wash), var(--base);
-  background-size: 100% 164cqw;
-  color: var(--print);
+  border-radius: 1cqw 1cqw 0 0;
   transform-origin: 100% 100%;
-  /* The tear notch on the left edge, and a slightly ragged bottom edge. */
-  clip-path: polygon(0 0, 100% 0, 100% 97%, 91% 94%, 82% 99%, 73% 95%, 64% 98%, 56% 93%, 47% 97%, 38% 94%, 30% 99%, 21% 95%, 13% 98%, 6% 94%, 2.4cqw 97%, 0 91%, 0 86%, 2.2cqw 83%, 0 80%);
+  /* The V notch on the left edge points at the tear line. */
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 0 97%, 2.4cqw 87%, 0 77%);
 }
+.seal .foil { bottom: auto; height: 164cqw; }
 
+/* The tear line: dashes from the notch to the far edge. */
 .seal__cut {
   position: absolute;
-  left: 6cqw;
+  left: 3cqw;
   right: 0;
-  bottom: 2.4cqw;
-  border-bottom: 0.3cqw dashed color-mix(in srgb, var(--print) 45%, transparent);
-  padding: 0 0 1.4cqw 0.6cqw;
-  font: 600 2.1cqw/1 var(--sans);
-  letter-spacing: 0.7cqw;
-  opacity: 0.8;
+  top: 10.8cqw;
+  border-top: 0.4cqw dashed rgba(33, 27, 56, 0.5);
 }
 
 [data-stage='torn'] .seal,
@@ -241,7 +210,7 @@
 
 /* ── Card backs waiting in the mouth ── */
 .stack {
-  top: 21cqw;
+  top: 16cqw;
   left: 9cqw;
   right: 9cqw;
   aspect-ratio: 5 / 7;
@@ -270,7 +239,7 @@
 @media (prefers-reduced-motion: reduce) {
   [data-stage] .seal { animation: none; }
   [data-stage='torn'] .seal,
-  [data-stage='risen'] .seal { opacity: 0; transition: opacity 0.15s linear; }
+  [data-stage='risen'] .seal { opacity: 0; }
   [data-stage] .front { animation: none; }
   .stack { transition: none; }
   .foil { transition: none; }

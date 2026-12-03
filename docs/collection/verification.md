@@ -53,3 +53,18 @@
 - **Dark theme**：Prototype 只有亮色。
 - **字體**：未載入 Cormorant Garamond／Shippori Mincho，截圖是系統字（macOS：Didot、Hiragino）。Windows／Android 會是別的字。
 - **Zoom 後的大圖**：只用 480px 寬的轉檔圖，未做 srcset。
+
+## r1 revision (after the design review)
+
+Changed: D card face (square photo on top, circle-on-black avatars shown as a full circle on the paper ground, one colour dot with its name, hollow ring + 「未設定」 when no colour), both packs on the same silver pearl foil (only the printed name and label colour differ), card-back pattern contrast halved, home actions on one row at 375 px, results grouped (24 px / 28 px), 240 px cards on desktop, two columns on phones, results title counts the cards and mentions new ones only when there are any.
+
+Re-verified: `ng test` 988/988; 375×812 and 1440×900 walked through home → tear → rise → reveal → results with no console errors. Screenshots `375-r1-*.png` and `1440-r1-*.png` are local only (`screenshots/` is ignored: the repo is public and they show real member photos).
+
+Not done as specified, and why:
+
+- Name label under the card when the printed name drops below 12 px: only the comparison-board thumbnails (~115 px) are that small, and they are a prototype-only view. Add it with the collection book grid.
+- Collection-book entry: a non-interactive session counter chip in the header. The book itself is Phase 1.
+- The site's floating login / theme buttons were not moved (existing components); the actions now sit above them instead.
+- Pack: embossed blossom and vertical side text removed so the foil reads as structure; the tagline is kept as overprint.
+- Lowest-resolution photo on a real phone: not checked, no device in this environment.
+- Tweaks to the spec numbers: colour name set at 4.4cqw (11 px at 250 px), mouth lip 2.2cqw, results group centred vertically in the stage, phone results columns sized from the row width (162 px at 375 px) so the scrollbar cannot break the two columns.

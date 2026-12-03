@@ -4,12 +4,11 @@ export type PackVariant = 'all' | 'group';
 /** sealed → torn (seal off, mouth open) → risen (cards pushed out of the mouth). */
 export type PackStage = 'sealed' | 'torn' | 'risen';
 
-const PETALS = `<circle cx="0" cy="-19" r="16.5"/><circle cx="18.07" cy="-5.87" r="16.5"/>
-  <circle cx="11.17" cy="15.37" r="16.5"/><circle cx="-11.17" cy="15.37" r="16.5"/><circle cx="-18.07" cy="-5.87" r="16.5"/>`;
-
 /**
  * The pack is three sheets: a back wall, the front pouch, and the seal strip
- * above the tear line. Opening lifts the seal off and pushes a stack of card
+ * above the tear line. Both packs are the same pouch: same foil, seals and
+ * highlights; only the printed pack name and its label colour differ.
+ * Opening lifts the seal off and pushes a stack of card
  * backs out of the mouth, between the two walls.
  */
 @Component({
@@ -24,28 +23,27 @@ const PETALS = `<circle cx="0" cy="-19" r="16.5"/><circle cx="18.07" cy="-5.87" 
         <i></i><i></i><i><img src="/collection/idolmaps-symbol.svg" alt=""></i>
       </div>
       <div class="front">
+        <div class="foil"></div>
         <div class="print">
-          <div class="print__top"><span>IDOLMAPS PRESENTS</span><span>{{ count() }} CARDS</span></div>
-          <svg class="print__flower" viewBox="-50 -50 100 100" aria-hidden="true">
-            <g>${PETALS}</g><circle class="core" r="4.4"/>
-          </svg>
-          @if (variant() === 'all') {
-            <img class="print__logo" src="/collection/idolmaps-horizontal.svg" alt="Idol Maps" width="744" height="256">
-          } @else {
-            <p class="print__group">{{ title() }}</p>
-          }
+          <div class="print__top"><span>OPEN</span><span>{{ count() }} CARDS</span></div>
+          <div class="print__plate">
+            @if (variant() === 'all') {
+              <img src="/collection/idolmaps-horizontal.svg" alt="Idol Maps" width="744" height="256">
+            } @else {
+              <p>{{ title() }}</p>
+            }
+          </div>
           <p class="print__collection">COLLECTION</p>
           <p class="print__label">{{ variant() === 'all' ? 'ALL IDOLS' : 'GROUP PACK' }}</p>
           <p class="print__tagline">引くたびに、新しい推しに出会える。</p>
-          <p class="print__side">アイドルマップス コレクション</p>
         </div>
         <div class="crimp crimp--bottom"></div>
-        <div class="foil"></div>
+        <div class="lip"></div>
       </div>
       <div class="seal">
-        <div class="crimp"></div>
-        <span class="seal__cut">OPEN</span>
         <div class="foil"></div>
+        <div class="crimp"></div>
+        <span class="seal__cut"></span>
       </div>
     </div>
   `,

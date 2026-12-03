@@ -1,14 +1,8 @@
 <div class="cx" [attr.lang]="lang() === 'zh' ? 'zh-TW' : lang()">
   <header class="cx-head">
     <p class="cx-brand"><span>IDOLMAPS</span><strong>COLLECTION</strong></p>
-    <div class="cx-head__tools">
-      <span class="cx-proto">PHASE 0 PROTOTYPE</span>
-      <div class="cx-seg" role="group" aria-label="Language">
-        @for (l of langs; track l) {
-          <button type="button" [attr.aria-pressed]="lang() === l" (click)="lang.set(l)">{{ l === 'zh' ? '中' : l === 'ja' ? '日' : 'EN' }}</button>
-        }
-      </div>
-    </div>
+    <!-- Where the collection-book entry goes. Phase 0 has no book: this only counts the session. -->
+    <span class="cx-book" [attr.title]="t()['sessionOnly']">{{ t()['book'] }} · {{ collected() }}</span>
   </header>
 
   <!-- ── Hero: the pack is the page ── -->
@@ -60,6 +54,11 @@
   <!-- ── Prototype only: card face under test ── -->
   <section class="cx-lab">
     <div class="cx-lab__head">
+      <div class="cx-seg cx-lab__lang" role="group" aria-label="Language">
+        @for (l of langs; track l) {
+          <button type="button" [attr.aria-pressed]="lang() === l" (click)="lang.set(l)">{{ l === 'zh' ? '中' : l === 'ja' ? '日' : 'EN' }}</button>
+        }
+      </div>
       <h2>卡面方案比較</h2>
       <p>同一組成員、同一份素材。上方開包流程使用目前選取的卡面。</p>
       <div class="cx-seg cx-seg--wide" role="group" aria-label="Card design">
@@ -115,7 +114,8 @@
         @if (showCards()) {
           @if (flow().phase === 'results') {
             <p class="cx-stage__summary">
-              <strong>{{ newCount() }}</strong> {{ t()['isNew'] }}
+              <strong>{{ cards().length }}</strong> {{ t()['drawn'] }}
+              @if (newCount() > 0) { <span>· {{ newCount() }} {{ t()['isNew'] }}</span> }
               <small>{{ t()['sessionOnly'] }}</small>
             </p>
           }
@@ -153,7 +153,7 @@
   <!-- ── Card detail ── -->
   <dialog class="cx-zoom" #zoomDialog (click)="$event.target === zoomDialog && closeZoom()" (close)="zoomed.set(null)">
     @if (zoomed(); as card) {
-      <app-collection-card class="cx-zoom__card" [card]="card" [design]="design()" [tilt]="true" />
+      <app-collection-card class="cx-zoom__card" [card]="card" [design]="design()" [tilt]="true" [photoWidth]="960" />
       <div class="cx-zoom__tools">
         <div class="cx-seg" role="group" aria-label="Card design">
           @for (d of designs; track d) {

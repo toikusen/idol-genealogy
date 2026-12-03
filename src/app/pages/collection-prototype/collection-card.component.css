@@ -52,7 +52,7 @@
 .back {
   background:
     var(--grain),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-50 -50 100 100'%3E%3Cg fill='%23e9e1d2'%3E%3Ccircle cx='0' cy='-19' r='16.5'/%3E%3Ccircle cx='18.07' cy='-5.87' r='16.5'/%3E%3Ccircle cx='11.17' cy='15.37' r='16.5'/%3E%3Ccircle cx='-11.17' cy='15.37' r='16.5'/%3E%3Ccircle cx='-18.07' cy='-5.87' r='16.5'/%3E%3C/g%3E%3Ccircle r='4' fill='%23f6f2e9'/%3E%3C/svg%3E") 0 0 / 20cqw 20cqw,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-50 -50 100 100'%3E%3Cg fill='%23f0eade'%3E%3Ccircle cx='0' cy='-19' r='16.5'/%3E%3Ccircle cx='18.07' cy='-5.87' r='16.5'/%3E%3Ccircle cx='11.17' cy='15.37' r='16.5'/%3E%3Ccircle cx='-11.17' cy='15.37' r='16.5'/%3E%3Ccircle cx='-18.07' cy='-5.87' r='16.5'/%3E%3C/g%3E%3Ccircle r='4' fill='%23f6f2e9'/%3E%3C/svg%3E") 0 0 / 20cqw 20cqw,
     var(--paper);
   background-blend-mode: soft-light, normal, normal;
 }
@@ -107,7 +107,6 @@
 /* Circle-on-black source: scale until the frame sits inside the circle (see the component). */
 .photo.is-disc img { object-position: 50% 50%; transform: scale(var(--disc-zoom, 1.36)); }
 [data-design='B'] { --disc-zoom: 1.24; }
-[data-design='D'] { --disc-zoom: 1.38; }
 
 .photo__empty {
   display: flex;
@@ -174,6 +173,7 @@
   letter-spacing: 0.06em;
 }
 
+.tone--meta { display: none; }
 .tone__name { max-width: 22cqw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Colour is never the only cue: the swatch always sits next to the colour's name when there is one. */
@@ -271,21 +271,26 @@
 [data-design='C'] .swatch { display: none; }
 [data-design='C'] .meta { border-top-color: color-mix(in srgb, var(--mc-ink) 45%, transparent); }
 
-/* ── D · Hybrid: photocard bleed on three edges, editorial caption on paper ── */
+/* ── D · main face (r1, after the design review): square photo on top, the name on paper ──
+   Reference width 250 px, so 1cqw = 2.5 px: 9 px under the photo, 14 px sides, 10 px bottom. */
+[data-design='D'] { --disc-zoom: 1; }
 [data-design='D'] .front { background: var(--grain), var(--paper); background-blend-mode: soft-light; }
-[data-design='D'] .photo { top: 0; left: 0; right: 0; height: 106cqw; }
-[data-design='D'] .photo::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 1.3cqw;
-  background: var(--mc);
-  box-shadow: 0 -0.2cqw 0 rgba(33, 27, 56, 0.16);
-}
-[data-design='D'] .caption { top: 106cqw; padding: 3.4cqw 5.4cqw 4.6cqw; }
-[data-design='D'] .meta { border-top-color: rgba(33, 27, 56, 0.22); }
+[data-design='D'] .photo { top: 0; left: 0; right: 0; height: 100cqw; background: var(--paper); }
+[data-design='D'] .photo img { object-position: 50% 50%; }
+/* Circle-on-black source: the whole circle, masked just inside its edge, on the shared paper. */
+[data-design='D'] .photo.is-disc img { clip-path: circle(49.4%); }
+[data-design='D'] .caption { top: 100cqw; padding: 3.6cqw 5.6cqw 4cqw; text-align: left; }
+[data-design='D'] .nameline .tone,
+[data-design='D'] .series { display: none; }
+[data-design='D'] .name { font-size: 8.4cqw; line-height: 9.6cqw; font-weight: 600; letter-spacing: 0.02em; }
+[data-design='D'] .name[data-long] { font-size: 7.2cqw; line-height: 8.4cqw; }
+[data-design='D'] .roman { margin: 0; font: 500 4.4cqw/5.6cqw var(--serif-latin); letter-spacing: 0.02em; }
+[data-design='D'].no-roman .roman { display: none; }
+[data-design='D'] .meta { gap: 3.2cqw; padding-top: 0; border-top: 0; font: 500 5.2cqw/6.4cqw var(--sans); letter-spacing: 0.02em; }
+[data-design='D'] .tone--meta { display: inline-flex; gap: 1.6cqw; padding: 0; font: 500 4.4cqw/6.4cqw var(--sans); letter-spacing: 0.02em; }
+[data-design='D'] .tone--meta .swatch { width: 2.8cqw; height: 2.8cqw; box-shadow: 0 0 0 0.4cqw rgba(33, 27, 56, 0.4); }
+[data-design='D'].no-color .tone--meta .swatch { background: transparent; }
+[data-design='D'] .tone--meta .tone__name { max-width: 30cqw; }
 
 @media (prefers-reduced-motion: reduce) {
   /* No rotation: the faces swap with a short fade instead. */

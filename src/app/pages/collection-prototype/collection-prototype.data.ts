@@ -8,21 +8,21 @@ export const COPY: Record<Lang, Record<string, string>> = {
   zh: {
     headline: '每一次開包，都是新的相遇。', open5: '開啟 5 張卡包', open1: '單抽 1 張', fast: '快速開包',
     all: '全偶像卡包', group: '團體卡包', pool: '位成員・每位機率相同', skip: '跳過', revealAll: '全部揭開',
-    again: '再開一包', close: '回到卡包', results: '結果', isNew: '張新收藏', progress: '已揭開',
+    again: '再開一包', close: '回到卡包', results: '結果', isNew: '張新收藏', drawn: '張', book: '收藏冊', progress: '已揭開',
     meet: '認識這位偶像', tapToReveal: '點卡片揭開', loading: '正在準備卡池…', empty: '這個卡池目前沒有成員',
     failed: '卡池載入失敗', retry: '重試', unrevealed: '尚未揭開', card: '第', sessionOnly: 'Prototype：收藏只記在這個分頁，重新整理就會清空',
   },
   ja: {
     headline: '引くたびに、新しい推しに出会える。', open5: 'パックを開ける（5枚）', open1: '1枚だけ引く', fast: 'クイック開封',
     all: 'ALL IDOLS パック', group: 'グループパック', pool: '人・全員おなじ確率', skip: 'スキップ', revealAll: 'すべてめくる',
-    again: 'もう一度引く', close: 'パックに戻る', results: '結果', isNew: '枚が新しい出会い', progress: 'めくった枚数',
+    again: 'もう一度引く', close: 'パックに戻る', results: '結果', isNew: '枚が新しい出会い', drawn: '枚', book: 'コレクション', progress: 'めくった枚数',
     meet: 'このアイドルを知る', tapToReveal: 'カードをタップしてめくる', loading: 'カードを準備中…', empty: 'このパックにはまだメンバーがいません',
     failed: '読み込みに失敗しました', retry: '再試行', unrevealed: 'まだめくっていません', card: 'カード', sessionOnly: 'Prototype：コレクションはこのタブだけに保存されます',
   },
   en: {
     headline: 'Every pack, someone new to love.', open5: 'Open a 5-card pack', open1: 'Draw 1 card', fast: 'Quick open',
     all: 'All Idols', group: 'Group pack', pool: 'members · equal odds for everyone', skip: 'Skip', revealAll: 'Reveal all',
-    again: 'Open another', close: 'Back to packs', results: 'Results', isNew: 'new to your collection', progress: 'Revealed',
+    again: 'Open another', close: 'Back to packs', results: 'Results', isNew: 'new to your collection', drawn: 'cards', book: 'Collection', progress: 'Revealed',
     meet: 'Meet this idol', tapToReveal: 'Tap a card to reveal', loading: 'Preparing the pool…', empty: 'No members in this pack yet',
     failed: 'Could not load the pool', retry: 'Retry', unrevealed: 'not revealed yet', card: 'Card', sessionOnly: 'Prototype: your collection lives in this tab only',
   },
@@ -46,7 +46,8 @@ export const MOTION: Record<'full' | 'fast' | 'reduced', Motion> = {
   full: { focus: 320, tear: 480, rise: 380, deal: 480, stagger: 70, flip: 360, imageGrace: 500, settle: 650, autoReveal: false, reduced: false },
   // 110 + 220 + 150 + (220 + 4×25) ≈ 0.8 s, then the cards flip themselves.
   fast: { focus: 110, tear: 220, rise: 150, deal: 220, stagger: 25, flip: 220, imageGrace: 250, settle: 150, autoReveal: true, reduced: false },
-  reduced: { focus: 120, tear: 150, rise: 0, deal: 0, stagger: 0, flip: 150, imageGrace: 400, settle: 200, autoReveal: false, reduced: true },
+  // Reduced motion cuts straight from the sealed pack to the same row of card backs.
+  reduced: { focus: 120, tear: 0, rise: 0, deal: 0, stagger: 0, flip: 150, imageGrace: 400, settle: 200, autoReveal: false, reduced: true },
 };
 
 /** A neutral test chart: the pink frame and the oval show what a crop keeps. */
