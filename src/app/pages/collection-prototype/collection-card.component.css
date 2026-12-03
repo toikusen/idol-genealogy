@@ -279,6 +279,23 @@
 [data-design='D'] .photo img { object-position: 50% 50%; }
 /* Circle-on-black source: the whole circle, masked just inside its edge, on the shared paper. */
 [data-design='D'] .photo.is-disc img { clip-path: circle(49.4%); }
+/* r2 trial: one treatment for every member instead of circles next to squares. */
+[data-design='D'][data-fit='circle'] .photo img { clip-path: circle(49.4%); }
+/* √2 reaches the inscribed square; 1.43 also clears the 0.6% the mask trims off the rim. */
+[data-design='D'][data-fit='zoom'] .photo.is-disc img { clip-path: none; transform: scale(1.43); }
+[data-design='D'][data-fit='extend'] .photo.is-disc img:not(.photo__fill) {
+  position: relative;
+  clip-path: none;
+  -webkit-mask: radial-gradient(circle closest-side, #000 94%, transparent 99%);
+  mask: radial-gradient(circle closest-side, #000 94%, transparent 99%);
+}
+[data-design='D'] .photo.is-disc .photo__fill {
+  position: absolute;
+  inset: 0;
+  clip-path: none;
+  transform: scale(1.5);
+  filter: blur(3.2cqw) saturate(0.9);
+}
 [data-design='D'] .caption { top: 100cqw; padding: 3.6cqw 5.6cqw 4cqw; text-align: left; }
 [data-design='D'] .nameline .tone,
 [data-design='D'] .series { display: none; }

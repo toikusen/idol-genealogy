@@ -175,6 +175,13 @@
 .cx-board__cell { display: grid; gap: 8px; padding: 0; border: 0; background: none; cursor: zoom-in; text-align: center; }
 .cx-board__cell span { font: 600 14px/1 var(--serif-latin); color: var(--ink-soft); }
 
+.cx-fit { display: grid; gap: 8px; margin-top: 18px; font-size: 12px; color: var(--ink-soft); }
+.cx-fit .cx-seg { justify-self: start; }
+.cx-drow { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; max-width: 1120px; margin: 28px auto 40px; padding: 0; list-style: none; }
+.cx-drow li { width: min(173px, calc(50% - 5px)); }
+@media (max-width: 560px) { .cx-drow { gap: 10px; } }
+.cx-plates { align-items: flex-start; }
+
 .cx-backs { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 36px; max-width: 1120px; margin: 56px auto 0; }
 .cx-backs__item { display: grid; gap: 12px; width: 170px; text-align: center; font-size: 12px; color: var(--ink-soft); }
 .cx-backs__item--pack { width: 180px; }

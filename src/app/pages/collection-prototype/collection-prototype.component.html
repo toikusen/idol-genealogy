@@ -66,7 +66,21 @@
           <button type="button" [attr.aria-pressed]="design() === d" (click)="design.set(d)"><b>{{ d }}</b> {{ designNames[d] }}</button>
         }
       </div>
+      <div class="cx-fit">
+        <span>D 照片處理（r2 試排，全部成員套同一種）</span>
+        <div class="cx-seg cx-seg--wide" role="group" aria-label="D photo treatment">
+          @for (f of fits; track f) {
+            <button type="button" [attr.aria-pressed]="photoFit() === f" (click)="photoFit.set(f)">{{ fitNames[f] }}</button>
+          }
+        </div>
+      </div>
     </div>
+
+    <ul class="cx-drow" aria-label="D">
+      @for (card of board().slice(0, 6); track card.id) {
+        <li><app-collection-card [card]="card" design="D" [fit]="photoFit()" /></li>
+      }
+    </ul>
 
     <ul class="cx-board">
       @for (card of board(); track card.id) {
@@ -74,7 +88,7 @@
           <div class="cx-board__row">
             @for (d of designs; track d) {
               <button type="button" class="cx-board__cell" [attr.aria-label]="d + ' · ' + card.name" (click)="design.set(d); zoom(card)">
-                <app-collection-card [card]="card" [design]="d" />
+                <app-collection-card [card]="card" [design]="d" [fit]="photoFit()" />
                 <span>{{ d }}</span>
               </button>
             }
@@ -87,6 +101,15 @@
       <div class="cx-backs__item"><app-collection-card [card]="board()[0] || placeholder" [faceUp]="false" /><span>卡背（全卡共用）</span></div>
       <div class="cx-backs__item cx-backs__item--pack"><app-collection-pack variant="all" /><span>ALL IDOLS</span></div>
       <div class="cx-backs__item cx-backs__item--pack"><app-collection-pack variant="group" [title]="groupName() || 'GROUP NAME'" /><span>GROUP PACK</span></div>
+    </div>
+
+    <!-- r2 trial: the ground under the logo -->
+    <div class="cx-backs cx-plates">
+      <div class="cx-backs__item cx-backs__item--pack"><app-collection-pack variant="all" /><span>現版：Blush 色塊</span></div>
+      <div class="cx-backs__item cx-backs__item--pack"><app-collection-pack variant="all" plate="label" /><span>試排 1：印刷標籤</span></div>
+      <div class="cx-backs__item cx-backs__item--pack"><app-collection-pack variant="all" plate="foil" /><span>試排 2：單色直印箔面</span></div>
+      <div class="cx-backs__item cx-backs__item--pack"><app-collection-pack variant="group" plate="label" [title]="groupName() || 'GROUP NAME'" /><span>試排 1：團體包</span></div>
+      <div class="cx-backs__item cx-backs__item--pack"><app-collection-pack variant="group" plate="foil" [title]="groupName() || 'GROUP NAME'" /><span>試排 2：團體包</span></div>
     </div>
   </section>
 
@@ -124,7 +147,7 @@
               <li>
                 <button type="button" class="cx-slot" [attr.aria-label]="cardLabel(card, i, flow().revealed[i])" (click)="tapCard(i, $event)">
                   <app-collection-card [card]="card" [design]="design()" [faceUp]="flow().revealed[i]"
-                                       [isNew]="newIds().has(card.id)" [tilt]="flow().phase === 'results'" />
+                                       [isNew]="newIds().has(card.id)" [tilt]="flow().phase === 'results'" [fit]="photoFit()" />
                 </button>
               </li>
             }
@@ -153,7 +176,7 @@
   <!-- ── Card detail ── -->
   <dialog class="cx-zoom" #zoomDialog (click)="$event.target === zoomDialog && closeZoom()" (close)="zoomed.set(null)">
     @if (zoomed(); as card) {
-      <app-collection-card class="cx-zoom__card" [card]="card" [design]="design()" [tilt]="true" [photoWidth]="960" />
+      <app-collection-card class="cx-zoom__card" [card]="card" [design]="design()" [tilt]="true" [photoWidth]="960" [fit]="photoFit()" />
       <div class="cx-zoom__tools">
         <div class="cx-seg" role="group" aria-label="Card design">
           @for (d of designs; track d) {

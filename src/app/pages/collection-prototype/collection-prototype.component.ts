@@ -8,7 +8,7 @@ import {
 } from '../../core/collection-open-flow';
 import { SupabaseService } from '../../core/supabase.service';
 import { SupabaseImgPipe } from '../../shared/supabase-img.pipe';
-import { CardDesign, CollectionCard, CollectionCardComponent } from './collection-card.component';
+import { CardDesign, CollectionCard, CollectionCardComponent, PhotoFit } from './collection-card.component';
 import { CollectionPackComponent, PackStage } from './collection-pack.component';
 import {
   BOARD_MEMBER_IDS, BOARD_TEST_CARDS, CandidateRow, COPY, Lang, MOTION, Motion, toCard,
@@ -57,6 +57,11 @@ export class CollectionPrototypeComponent implements OnDestroy {
   // ── Prototype controls ──
   protected readonly lang = signal<Lang>('zh');
   protected readonly design = signal<CardDesign>('D');
+  protected readonly fits: PhotoFit[] = ['mixed', 'circle', 'zoom', 'extend'];
+  protected readonly fitNames: Record<PhotoFit, string> = {
+    mixed: 'r1 混排', circle: 'a 全部圓形', zoom: 'b 全部方形・放大', extend: 'c 全部方形・模糊延伸',
+  };
+  protected readonly photoFit = signal<PhotoFit>('mixed');
   protected readonly fast = signal(false);
   protected readonly packKind = signal<'all' | 'group'>('all');
   protected readonly groupName = signal('');

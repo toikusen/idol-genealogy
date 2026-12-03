@@ -27,6 +27,14 @@ const NO_COLOR = '#d9d3c7';
 const printedWidth = (text: string) =>
   [...text].reduce((w, ch) => w + (/[⺀-鿿＀-￯]/.test(ch) ? 1 : 0.56), 0);
 
+/**
+ * mixed: circles stay circles, squares stay squares (r1).
+ * circle: every photo behind the same circular mask.
+ * zoom: circle sources enlarged to their inscribed square, so every photo is square.
+ * extend: circle sources at full size, the corners filled with a blurred copy of the photo.
+ */
+export type PhotoFit = 'mixed' | 'circle' | 'zoom' | 'extend';
+
 @Component({
   selector: 'app-collection-card',
   standalone: true,
@@ -35,7 +43,7 @@ const printedWidth = (text: string) =>
   styleUrl: './collection-card.component.css',
   template: `
     <div class="card" [class.is-up]="faceUp()" [class.is-tilt]="tilt()" [attr.data-design]="design()"
-         [class.no-color]="!card().color" [class.no-roman]="hideRoman()"
+         [class.no-color]="!card().color" [class.no-roman]="hideRoman()" [attr.data-fit]="fit()"
          [style.--mc]="card().color ?? noColor" [style.--mc-ink]="ink()">
       <div class="tilt">
         <div class="inner">
@@ -48,6 +56,9 @@ const printedWidth = (text: string) =>
           <div class="face front">
             <div class="photo" [class.is-disc]="disc()">
               @if (card().photo && !failed()) {
+                @if (disc() && design() === 'D' && fit() === 'extend') {
+                  <img class="photo__fill" [src]="card().photo | supabaseImg: photoWidth()" alt="" decoding="async" draggable="false">
+                }
                 <img [src]="card().photo | supabaseImg: photoWidth()" alt="" decoding="async" draggable="false"
                      (error)="failed.set(true)">
               } @else {
@@ -92,6 +103,8 @@ export class CollectionCardComponent implements OnDestroy {
   /** Pointer tilt + sheen. The same for every card; only where a pointer can hover. */
   readonly tilt = input(false);
   readonly photoWidth = input(480);
+  /** D only (r2 trial): how circle-on-black and square sources are made to look like one set. */
+  readonly fit = input<PhotoFit>('mixed');
 
   protected readonly noColor = NO_COLOR;
   protected readonly failed = signal(false);
