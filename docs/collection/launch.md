@@ -138,3 +138,11 @@ delete from supabase_migrations.schema_migrations where version = '122' and name
   - `/gacha` HTML 引用 `pack-all-r4`（.png／.webp／@2x.webp），`pack-all-r4.webp`、`pack-all-r4@2x.webp`、`open-all-r4.webp` 回 200。
   - Playwright（Chrome，390×844 與 1440×900）：開 5 張包→沿撕線拖曳撕開→翻卡→結果頁；首頁與撕前卡包顯示 5 CARDS，單抽 1 CARD，不足 5 人的團體包（AXIA，4 位）首頁與撕前皆 4 CARDS；實際載入的卡包圖 pack-all／open-all／pack-group／open-group 的 r4 @2x 全部 200；沒有 console error 或 pageerror。截圖在 `docs/collection/screenshots/prod-idol016-*.png`（不進版控）。
 - 回復：`git revert -m 1 06fa3d92` 後 push master（Cloudflare Pages 自動部署回前一版）。不涉及資料庫與 migration；使用者 localStorage 的收藏不受影響。回訪者的舊 service worker 會在下次檢查更新時換回前一版。
+
+## 上線紀錄：IDOL-018 拖曳才撕開、封口交界連續（2026-12-03／12-04）
+
+- 第一段（拖曳才撕開）：合併 commit `dfbf7708`（`--no-ff` 合併 `toikusen/idol-018-drag-tear` 的 500ec260），2026-12-03 19:38:33 CST push。合併前 ng test 1076/1076、production build＋`wrangler pages dev` 上 e2e 13/13。點一下不再撕開；在封口一帶按住橫拖才撕，<60% 彈回、≥60% 撕完；「幫我撕開」按鈕與 Enter／Space 為替代方式。
+- 第二段（封口對齊，owner 看影片回報「上面沒有對齊，像是完全斷開」）：合併 commit `724097ad`（`--no-ff` 合併 `toikusen/idol-018-seam` 的 61ec177f，Seri 複審可合），2026-12-04 02:21:35 CST push。上蓋改成以撕裂前端撕線上的點為鉸鏈的 skewY、袋身不再跟著位移、視窗位移對齊整數裝置像素、上蓋外框拿掉 transition（彈回時不再落後）。合併前 ng test 1078/1078、build＋wrangler 上 e2e 13/13。
+- Cloudflare Pages 部署完成：2026-12-04 02:25:28 CST 之前（正式站 /gacha 在這個時間第一次回傳新的 `main-HX53CN7F.js`，與本機 build 相同）。
+- 正式站驗證（Playwright Chrome，390×844 與 1440×900，先載入一次再重新整理以換掉舊 SW）：點一下卡包仍是 sealed、進度 0；拖到 50% 時上蓋外框右緣與右段窗左緣差 0px，放大截圖交界連續；放手後彈回為 0、仍 sealed；拖過門檻進 reveal、5 張卡背；「幫我撕開」可用。我們的程式沒有 console error；1440 有一條 `Permissions policy violation: unload is not allowed in this document.`，推論來自第三方廣告腳本。截圖在 `docs/collection/screenshots/prod-idol018-seam-*.png`（不進版控）。
+- 回復：`git revert -m 1 724097ad`（只撤封口修正）或再加 `git revert -m 1 dfbf7708`（撤回拖曳才撕開）後 push master。不涉及資料庫；localStorage 收藏不受影響。
