@@ -12,7 +12,7 @@
 .card {
   position: relative;
   container-type: inline-size;
-  aspect-ratio: 5 / 7;
+  aspect-ratio: 55 / 85;
   perspective: 1100px;
   -webkit-user-select: none;
   user-select: none;
@@ -91,7 +91,7 @@
 
 .photo { position: absolute; inset: 0; overflow: hidden; background: #2a2438; }
 
-/* Square sources fill the 5:7 frame by height. No sharpening, no grain: the photo is shown as it is. */
+/* Square sources fill the 55:85 (photocard) frame by height. No sharpening, no grain: the photo is shown as it is. */
 .photo img {
   display: block;
   width: 100%;
@@ -100,9 +100,9 @@
   object-position: 50% 40%;
 }
 
-/* Circle-on-black source: the frame's corners sit at 0.614 of the photo's radius-to-corner,
-   so 1.28× puts them inside the circle with a margin for the soft rim. */
-.photo.is-disc img { object-position: 50% 50%; transform: scale(1.28); }
+/* Circle-on-black source: at 55:85 the frame's corners sit 0.596 of the photo's height from its centre,
+   past the circle's 0.5; 1.24× pulls them inside with the same 4% margin for the soft rim 1.28× gave at 5:7. */
+.photo.is-disc img { object-position: 50% 50%; transform: scale(1.24); }
 
 /* The fade the name sits on: the same on every card, strong enough for white type on a white wall. */
 .photo::after {

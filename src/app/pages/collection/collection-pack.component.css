@@ -324,7 +324,7 @@
   top: calc(var(--tear) + 4cqw);
   left: 9cqw;
   right: 9cqw;
-  aspect-ratio: 5 / 7;
+  aspect-ratio: 55 / 85;
   opacity: 0;
 }
 .is-opening .stack { opacity: 1; }

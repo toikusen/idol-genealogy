@@ -12,8 +12,8 @@
 }
 .dt::backdrop { background: rgba(23, 19, 31, 0.92); }
 
-/* Capped at 300 px: the smallest sources are 320 px, so nothing is pushed far past its pixels. */
-.dt__card { width: min(72vw, 300px, calc((100dvh - 260px) / 1.4)); min-width: 180px; margin: 0 auto; }
+/* Capped at 272 px: the smallest sources are 320 px, so nothing is pushed far past its pixels. */
+.dt__card { width: min(72vw, 272px, calc((100dvh - 260px) * 55 / 85)); min-width: 180px; margin: 0 auto; }
 
 .dt__info { margin: 16px auto 0; max-width: 340px; text-align: center; }
 .dt__info p { margin: 0; }

@@ -10,7 +10,7 @@ describe('share image layout', () => {
   });
 
   for (const n of [1, 2, 5, 8]) {
-    it(`fits ${n} card(s) inside the area, 5:7, without overlap`, () => {
+    it(`fits ${n} card(s) inside the area, 55:85, without overlap`, () => {
       const area = { x: 450, y: 52, w: 700, h: 526 };
       const rects = cardGrid(n, area, 16);
       expect(rects.length).toBe(n);
@@ -19,7 +19,7 @@ describe('share image layout', () => {
         expect(r.y).toBeGreaterThanOrEqual(area.y - 1);
         expect(r.x + r.w).toBeLessThanOrEqual(area.x + area.w + 1);
         expect(r.y + r.h).toBeLessThanOrEqual(area.y + area.h + 1);
-        expect(Math.abs(r.h / r.w - 1.4)).toBeLessThan(0.02);
+        expect(Math.abs(r.h / r.w - 85 / 55)).toBeLessThan(0.02);
       }
       for (let i = 0; i < rects.length; i++) {
         for (let j = i + 1; j < rects.length; j++) {
