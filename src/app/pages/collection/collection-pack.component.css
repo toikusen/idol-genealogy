@@ -194,7 +194,9 @@
   clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 0 97%, 2.4cqw 87%, 0 77%);
 }
 /* Untouched: the lifted window is empty and the fixed one shows the whole strip (also the page's pack, without JS). */
-.win--lifted { transform: translateX(-100%); transform-origin: 100% calc(100% - 0.6cqw); transition: transform 0.12s ease-out; }
+.win--lifted { transform: translateX(-100%); transform-origin: 100% calc(100% - 0.6cqw); }
+/* No transition on the flap's window: render() places it and the other windows in the same frame, so a
+   tween would leave the flap behind the rip's end while it springs back (a gap or overlap at the hinge). */
 .win--lifted > .win__in { transform: translateX(100%); }
 /* The flap ends at the tear line (the strip's overlap onto the pouch stays behind). Over .has-image's clip-path. */
 .pack .win--lifted > .win__in { clip-path: inset(0 0 0.6cqw 0); }
@@ -285,7 +287,6 @@
 }
 .is-dragging .grip { cursor: grabbing; }
 .is-dragging .fold { transition: none; }
-.is-dragging .win--lifted { transition: none; }
 
 /* "Hold the seal and pull": on the first pack it appears after 350 ms and the arrow moves 12 px once;
    later packs keep it hidden until a tap (.is-nudged) shows it again. */
@@ -403,7 +404,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sheen, .fold, .win--lifted { transition: none; }
+  .sheen, .fold { transition: none; }
   .hint, .hint i { animation: none; opacity: 0.9; }
   .is-repeat .hint { opacity: 0; }
   .is-nudged .hint { opacity: 0.9; }

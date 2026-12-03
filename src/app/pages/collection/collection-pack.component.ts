@@ -70,18 +70,21 @@ export function packCountLabel(n: number): string {
   return `${n} ${n === 1 ? 'CARD' : 'CARDS'}`;
 }
 
-/** The torn flap at the end of the line: tilt (deg) and rise (cqw), growing with the tear and kept on release. */
+/**
+ * The torn flap peels up from the rip's end: a vertical shear (skewY) hinged on the tear line there, so
+ * the column at the rip's end does not move at all and the strip's top edge stays joined; the farther
+ * towards the notch, the higher. (A rotation would swing the top edge sideways at the hinge, a rise would
+ * leave a step.) The angle grows with the tear.
+ */
 const LIFT_MAX = 7;
-const RISE_MAX = 1.2;
-/** Reduced motion: the flap does not tilt, it only stands a little off the line so the slit still shows. */
-const RISE_REDUCED = 2;
+/** Reduced motion: a fixed shallow angle, so the slit still shows without the flap swinging. */
+const LIFT_REDUCED = 4;
 
-/** How far the torn flap stands off at progress `p` (0..1). */
-export function flapLift(p: number, reduced: boolean): { deg: number; rise: number } {
-  if (p <= 0) return { deg: 0, rise: 0 };
-  if (reduced) return { deg: 0, rise: RISE_REDUCED };
-  const k = Math.sqrt(Math.min(p, 1));
-  return { deg: LIFT_MAX * k, rise: RISE_MAX * k };
+/** The torn flap's shear angle (deg) at progress `p` (0..1). */
+export function flapLift(p: number, reduced: boolean): number {
+  if (p <= 0) return 0;
+  if (reduced) return LIFT_REDUCED;
+  return LIFT_MAX * Math.sqrt(Math.min(p, 1));
 }
 
 interface Gesture { id: number; x: number; y: number; length: number; dir: 1 | -1; state: 'tap' | 'pending' | 'tearing' | 'off' }
@@ -227,6 +230,8 @@ export class CollectionPackComponent {
   private suppressClick = false;
   /** The rip springing shut after a short release; a new press stops it where it is. */
   private springing: AbortController | null = null;
+  /** The pack's layout width (fractional, unscaled), kept by a ResizeObserver. */
+  private width = 0;
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -242,12 +247,16 @@ export class CollectionPackComponent {
         ['pointerdown', this.onDown], ['pointermove', this.onMove], ['pointerup', this.onUp], ['pointercancel', this.onCancel],
       ];
       // Outside Angular: a drag must not run change detection on every move.
+      const sizes = typeof ResizeObserver === 'undefined' ? null
+        : new ResizeObserver(([entry]) => (this.width = entry.contentRect.width));
       this.zone.runOutsideAngular(() => {
+        sizes?.observe(el);
         listeners.forEach(([type, fn]) => el.addEventListener(type, fn as EventListener));
         el.addEventListener('click', this.onClick);
       });
       destroyRef.onDestroy(() => {
         this.springing?.abort();
+        sizes?.disconnect();
         listeners.forEach(([type, fn]) => el.removeEventListener(type, fn as EventListener));
         el.removeEventListener('click', this.onClick);
       });
@@ -320,22 +329,27 @@ export class CollectionPackComponent {
     const { notchX, endX } = this.art();
     const tip = notchX + p * (endX - notchX);
     const lift = flapLift(p, this.reduced());
+    // Whole device pixels: a window and its content shifted by a fractional amount would be resampled,
+    // and the untorn strip would no longer match the closed pack pixel for pixel.
+    // Layout width, not the on-screen box: the stage's entrance scale must not pull the rip off the finger.
+    const width = this.width || this.packRef().nativeElement.offsetWidth;
+    const dpr = globalThis.devicePixelRatio || 1;
+    const at = Math.round((tip / 100) * width * dpr) / dpr;
+    const off = at - width;
     const set = (el: HTMLElement | null, transform: string) => {
       if (el) el.style.transform = transform;
     };
-    set(this.part('fixed'), `translateX(${tip}%)`);
-    set(this.part('fixedIn'), `translateX(${-tip}%)`);
-    set(this.part('lifted'), `translateX(${tip - 100}%) translateY(${-lift.rise}cqw) rotate(${lift.deg}deg)`);
-    set(this.part('liftedIn'), `translateX(${100 - tip}%)`);
+    set(this.part('fixed'), `translateX(${at}px)`);
+    set(this.part('fixedIn'), `translateX(${-at}px)`);
+    set(this.part('lifted'), `translateX(${off}px) skewY(${lift}deg)`);
+    set(this.part('liftedIn'), `translateX(${-off}px)`);
     // The inside of the pouch shows from the notch to the rip's end: another window, same trick.
     const rip = this.part('rip');
-    set(rip, `translateX(${tip - 100}%)`);
-    set(this.part('ripIn'), `translateX(${100 - tip}%)`);
+    set(rip, `translateX(${off}px)`);
+    set(this.part('ripIn'), `translateX(${-off}px)`);
     if (rip) rip.dataset['progress'] = p.toFixed(3);
-    set(this.part('tip'), `translateX(${tip}%)`);
-    const nudge = `translateX(${(Math.min(p, 1) * 2).toFixed(2)}px)`;
-    set(this.part('body'), nudge);
-    set(this.part('sink'), nudge);
+    set(this.part('tip'), `translateX(${at}px)`);
+    // The pouch below the line stays put: the untorn strip must meet it exactly as on the closed pack.
   }
 
   private readonly onDown = (e: PointerEvent): void => {

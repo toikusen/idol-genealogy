@@ -17,14 +17,15 @@ describe('collection pack art', () => {
     expect(PACK_ART.endX).toBeLessThanOrEqual(100);
   });
 
-  it('lifts the torn flap more as the tear goes on, up to 7°; reduced motion only stands it off the line', () => {
-    expect(flapLift(0, false)).toEqual({ deg: 0, rise: 0 });
+  it('lifts the torn flap more as the tear goes on, up to 7°; reduced motion holds a fixed 4°', () => {
+    expect(flapLift(0, false)).toBe(0);
     const at = [0.1, 0.4, 0.8, 1].map(p => flapLift(p, false));
-    for (let i = 1; i < at.length; i++) expect(at[i].deg).toBeGreaterThan(at[i - 1].deg);
-    expect(flapLift(0.4, false).deg).toBeGreaterThan(4);
-    expect(flapLift(1, false)).toEqual({ deg: 7, rise: 1.2 });
-    expect(flapLift(0.4, true)).toEqual({ deg: 0, rise: 2 });
-    expect(flapLift(0, true).rise).toBe(0);
+    for (let i = 1; i < at.length; i++) expect(at[i]).toBeGreaterThan(at[i - 1]);
+    expect(flapLift(0.4, false)).toBeGreaterThan(4);
+    expect(flapLift(1, false)).toBe(7);
+    expect(flapLift(0.1, true)).toBe(4);
+    expect(flapLift(0.9, true)).toBe(4);
+    expect(flapLift(0, true)).toBe(0);
   });
 
   it('says how many cards the pack holds, singular for one', () => {
@@ -159,6 +160,46 @@ describe('CollectionPackComponent', () => {
     expect(progress(el)).toBe(0);
     expect(tears()).toBe(0);
     expect(el.querySelector('.pack')!.classList).not.toContain('is-nudged');
+    fixture.destroy();
+  });
+
+  it('peels the flap from the rip\'s end: no sideways shift, no step at the hinge, the untorn strip untouched', async () => {
+    const { fixture, el, send } = await ready();
+    drag(send, 20, 30, 110);
+    const p = progress(el);
+    expect(p).toBeGreaterThan(0.4);
+    const lifted = new DOMMatrix(getComputedStyle(el.querySelector('.win--lifted')!).transform);
+    // skewY only: every point keeps its x (the top edge cannot swing past the hinge or out of the pack),
+    // and with the origin on the tear line at the rip's end, that column does not move at all.
+    expect([lifted.a, lifted.c, lifted.d]).toEqual([1, 0, 1]);
+    expect(lifted.b).toBeCloseTo(Math.tan((flapLift(p, false) * Math.PI) / 180), 3);
+    const win = el.querySelector('.win--lifted')!.getBoundingClientRect();
+    const fixedBox = el.querySelector('.win:not(.win--lifted)')!.getBoundingClientRect();
+    // The two windows meet at the rip's end; the fixed one is not lifted.
+    expect(Math.abs(fixedBox.left - (win.right))).toBeLessThan(1);
+    // The pouch below the line does not move, and the offsets are whole device pixels (no resampling).
+    expect((el.querySelector('.body') as HTMLElement).style.transform).toBe('');
+    const shift = new DOMMatrix(getComputedStyle(el.querySelector('.win:not(.win--lifted)')!).transform).e * devicePixelRatio;
+    expect(shift).toBeCloseTo(Math.round(shift), 6);
+    expect(fixedBox.top).toBeCloseTo((el.querySelector('.seal') as HTMLElement).getBoundingClientRect().top, 3);
+    fixture.destroy();
+  });
+
+  it('keeps the flap joined to the untorn strip on every frame of the spring back', async () => {
+    const { fixture, el, send } = await ready();
+    const lifted = el.querySelector('.win--lifted')!;
+    const fixed = el.querySelector('.win:not(.win--lifted)')!;
+    expect(getComputedStyle(lifted).transitionDuration).toBe('0s');
+    drag(send, 20, 30, 110);
+    send('pointerup', 130, 31);
+    const gaps: number[] = [];
+    while (progress(el) > 0) {
+      await new Promise(r => requestAnimationFrame(r));
+      // skewY keeps x, so the flap's box ends exactly at its hinge.
+      gaps.push(Math.abs(lifted.getBoundingClientRect().right - fixed.getBoundingClientRect().left));
+    }
+    expect(gaps.length).toBeGreaterThan(2);
+    expect(Math.max(...gaps)).toBeLessThan(0.01);
     fixture.destroy();
   });
 

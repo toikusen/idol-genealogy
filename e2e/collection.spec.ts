@@ -307,12 +307,12 @@ test.describe('desktop', () => {
     await page.goto('/gacha');
     await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
     await openSealed(page);
-    await dragTear(page, 0.3, true);
-    // While held, the progress shows as a still slit, as easy to see; the strip does not tilt.
+    await dragTear(page, 0.45, true);
+    // While held, the progress shows as a still slit, as easy to see; the flap holds a fixed 4° peel.
     expect(await ripScale(page)).toBeGreaterThan(0.2);
     expect(await ripGap(page)).toBeGreaterThanOrEqual(RIP_GAP_MIN);
     const tilt = await stage(page).locator('.win--lifted').evaluate(el => new DOMMatrix(getComputedStyle(el).transform).b);
-    expect(tilt).toBe(0);
+    expect(tilt).toBeCloseTo(Math.tan((4 * Math.PI) / 180), 4);
     // Let go: shut at once, no spring.
     await page.mouse.up();
     expect(await ripScale(page)).toBe(0);
