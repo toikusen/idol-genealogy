@@ -367,6 +367,8 @@ export class GachaComponent implements OnDestroy {
   }
 
   protected swipeStart(event: PointerEvent): void {
+    // A swipe that ended outside a card left no click to swallow: start every press clean.
+    this.swiped = false;
     this.swipe = this.narrow() && event.isPrimary ? { x: event.clientX, y: event.clientY } : null;
   }
 
@@ -385,6 +387,11 @@ export class GachaComponent implements OnDestroy {
   private goTo(index: number): void {
     this.current.set(index);
     this.announcement.set(COPY.position(index + 1, this.cards().length));
+    // The card that had focus is now hidden: hand focus to the new one, unless the step button has it.
+    void nextFrame().then(() => {
+      if (document.activeElement === this.soloBtn()?.nativeElement) return;
+      (this.cardsEl()?.nativeElement.querySelector('li.is-current button') as HTMLElement | null)?.focus({ preventScroll: true });
+    });
   }
 
   /** Tap on a card: flip it; a card that is already up moves on to the next one. */

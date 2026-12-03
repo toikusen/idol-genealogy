@@ -1,5 +1,5 @@
 import {
-  afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, NgZone, output, viewChild,
+  afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, NgZone, output, signal, viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { finishDuration, tearIntent, tearProgress, tearSettles } from '../../core/collection-tear';
@@ -12,6 +12,8 @@ export type PackVariant = 'all' | 'group';
  *   base    base pouch, no print: /collection/pack/<base>.webp, <base>@2x.webp, <base>.png (transparent,
  *           the tear line straight across). null: the CSS foil stands in, with the CSS print.
  *   open    the pouch after the tear (same canvas, cap gone, mouth open). null: the CSS mouth.
+ *           File stems carry the art round (pack-lilac-r2): /collection/* is cached for 30 days
+ *           (public/_headers), so a new picture ships under a new name and only these strings change.
  *   height  pack height as a % of its width (the picture's aspect ratio × 100).
  *   tearY   the tear line, % of the width down from the top edge (measured on the picture).
  *   notchX  where tearing starts: the tip of the V notch, % of the width from the left edge.
@@ -24,9 +26,9 @@ export interface PackArt { base: string | null; open: string | null; height: num
 /** Measured on the 1250 × 2050 originals (IDOL-015 r2): tear line y = 304 / 307, notch tip x = 75 / 73. */
 export const PACK_ARTS = {
   /** B: lilac-edged pearl (recommended by Ui and PM). */
-  lilac: { base: 'lilac', open: 'open', height: 164, tearY: 24.32, notchX: 6, endX: 95.2 },
+  lilac: { base: 'pack-lilac-r2', open: 'pack-open-r2', height: 164, tearY: 24.32, notchX: 6, endX: 95.2 },
   /** A: soft pearl. No torn picture of its own: the CSS mouth stands in after the tear. */
-  pearl: { base: 'pearl', open: null, height: 164, tearY: 24.56, notchX: 5.84, endX: 96 },
+  pearl: { base: 'pack-pearl-r2', open: null, height: 164, tearY: 24.56, notchX: 5.84, endX: 96 },
   /** The CSS pouch from IDOL-016, kept as the no-picture fallback. */
   css: { base: null, open: null, height: 164, tearY: 12, notchX: 3, endX: 100 },
 } satisfies Record<string, PackArt>;
@@ -82,23 +84,23 @@ interface Gesture { id: number; x: number; y: number; from: number; length: numb
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './collection-pack.component.css',
   template: `
-    <div class="pack" #pack [attr.data-variant]="variant()" [class.has-image]="!!art.base" [class.has-open]="!!art.open"
-         [class.is-interactive]="interactive()" [class.is-repeat]="!firstHint()" [class.is-reduced]="reduced()"
-         [style.aspect-ratio]="'100 / ' + art.height" [style.--h]="art.height + 'cqw'" [style.--tear]="art.tearY + 'cqw'"
-         [style.--notch]="art.notchX + '%'" [style.--end]="art.endX + '%'"
-         [style.--art-mask]="art.base ? 'url(' + dir + art.base + '.webp)' : null">
+    <div class="pack" #pack [attr.data-variant]="variant()" [class.has-image]="!!art().base" [class.has-open]="!!art().open"
+         [class.is-interactive]="canTear()" [class.is-repeat]="!firstHint()" [class.is-reduced]="reduced()"
+         [style.aspect-ratio]="'100 / ' + art().height" [style.--h]="art().height + 'cqw'" [style.--tear]="art().tearY + 'cqw'"
+         [style.--notch]="art().notchX + '%'" [style.--end]="art().endX + '%'"
+         [style.--art-mask]="art().base ? 'url(' + dir + art().base + '.webp)' : null">
       <div class="shadow" data-part="sink"></div>
       <div class="wall" data-part="wall"></div>
       <div class="stack" #stack aria-hidden="true">
         <i></i><i></i><i><img src="/collection/idolmaps-symbol.svg" alt=""></i>
       </div>
       <div class="body" data-part="body">
-        <div class="art"><ng-container *ngTemplateOutlet="pic; context: { $implicit: art.base }" /></div>
-        @if (art.open) {
-          <div class="mouth"><ng-container *ngTemplateOutlet="pic; context: { $implicit: art.open }" /></div>
+        <div class="art"><ng-container *ngTemplateOutlet="pic; context: { $implicit: art().base }" /></div>
+        @if (art().open) {
+          <div class="mouth"><ng-container *ngTemplateOutlet="pic; context: { $implicit: art().open }" /></div>
         }
         <div class="sheen"></div>
-        @if (art.base) {
+        @if (art().base) {
           <!-- Ui's print overlay: multiplied onto the foil like ink (IDOL-015). -->
           <div class="overlay">
             <img class="overlay__print" [src]="dir + 'print-' + variant() + '.svg'" alt="" draggable="false">
@@ -131,7 +133,7 @@ interface Gesture { id: number; x: number; y: number; from: number; length: numb
         <div class="win" data-part="fixed"><div class="win__in" data-part="fixedIn"><ng-container *ngTemplateOutlet="sealArt" /></div></div>
         <div class="win win--lifted" data-part="lifted"><div class="win__in" data-part="liftedIn"><ng-container *ngTemplateOutlet="sealArt" /></div></div>
       </div>
-      @if (interactive()) {
+      @if (canTear()) {
         <div class="tip" data-part="tip">
           <span class="fold"></span>
           <span class="grip"></span>
@@ -143,12 +145,12 @@ interface Gesture { id: number; x: number; y: number; from: number; length: numb
       @if (stem) {
         <picture>
           <source type="image/webp" [attr.srcset]="srcset(stem)">
-          <img [src]="dir + stem + '.png'" alt="" draggable="false">
+          <img [src]="dir + stem + '.png'" alt="" draggable="false" (error)="artFailed(stem)">
         </picture>
       }
     </ng-template>
     <ng-template #sealArt>
-      <div class="art"><ng-container *ngTemplateOutlet="pic; context: { $implicit: art.base }" /></div>
+      <div class="art"><ng-container *ngTemplateOutlet="pic; context: { $implicit: art().base }" /></div>
       <div class="sheen"></div>
       <div class="crimp css-art"></div>
       <span class="cut css-art"></span>
@@ -170,7 +172,21 @@ export class CollectionPackComponent {
   /** The player tore past the threshold, reached the end, or tapped the pack. */
   readonly tear = output<void>();
 
-  protected readonly art = PACK_ART;
+  /** The artwork to draw; PACK_ART unless a test passes another. */
+  readonly artwork = input<PackArt>(PACK_ART);
+  /**
+   * The picture is drawn only once it has decoded; a picture that fails to load gives way to the CSS
+   * pouch (or, for the torn picture alone, the CSS mouth). Until then the pack takes no drag or tap,
+   * so nobody tears an empty frame; the buttons below the pack work throughout.
+   */
+  private readonly artState = signal<'loading' | 'ready' | 'failed'>('loading');
+  private readonly openFailed = signal(false);
+  protected readonly art = computed<PackArt>(() => {
+    const art = this.artwork();
+    if (this.artState() === 'failed') return PACK_ARTS.css;
+    return this.openFailed() && art.open ? { ...art, open: null } : art;
+  });
+  protected readonly canTear = computed(() => this.interactive() && this.artState() !== 'loading');
   protected readonly dir = PACK_DIR;
   protected readonly srcset = packSrcset;
   protected readonly name = computed(() => packNameSize(this.title()));
@@ -190,6 +206,9 @@ export class CollectionPackComponent {
     const destroyRef = inject(DestroyRef);
     afterNextRender(() => {
       const el = this.packRef().nativeElement;
+      const base = this.artwork().base ? el.querySelector<HTMLImageElement>('.body > .art img') : null;
+      if (!base) this.artState.set('ready');
+      else base.decode().then(() => this.artState.update(s => (s === 'loading' ? 'ready' : s)), () => this.artFailed(this.artwork().base));
       const listeners: [string, (e: PointerEvent) => void][] = [
         ['pointerdown', this.onDown], ['pointermove', this.onMove], ['pointerup', this.onUp], ['pointercancel', this.onCancel],
       ];
@@ -203,6 +222,12 @@ export class CollectionPackComponent {
         el.removeEventListener('click', this.onClick);
       });
     });
+  }
+
+  /** A pack picture failed to load: the base falls back to the CSS pouch, the torn one to the CSS mouth. */
+  protected artFailed(stem: string | null): void {
+    if (stem && stem === this.artwork().open) this.openFailed.set(true);
+    else this.artState.set('failed');
   }
 
   /** Where the stack of card backs sits right now, for handing the cards over to the reveal. */
@@ -260,7 +285,8 @@ export class CollectionPackComponent {
 
   /** Places the rip's end at `p` of the tear line: transforms only, no layout. */
   private render(p: number, lift: number): void {
-    const tip = PACK_ART.notchX + p * (PACK_ART.endX - PACK_ART.notchX);
+    const { notchX, endX } = this.art();
+    const tip = notchX + p * (endX - notchX);
     const set = (el: HTMLElement | null, transform: string) => {
       if (el) el.style.transform = transform;
     };
@@ -280,13 +306,15 @@ export class CollectionPackComponent {
   }
 
   private readonly onDown = (e: PointerEvent): void => {
-    if (!this.interactive() || this.gesture || !e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    // A press that never got its pointerup (released outside the pack, say) is simply replaced;
+    // only a tear in progress holds the pointer, and it has it captured.
+    if (!this.canTear() || this.gesture?.state === 'tearing' || !e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
     const el = this.packRef().nativeElement;
     const onGrip = !!(e.target as Element).closest('.grip');
     this.suppressClick = false;
     this.gesture = {
       id: e.pointerId, x: e.clientX, y: e.clientY, from: this.progress,
-      length: el.getBoundingClientRect().width * ((PACK_ART.endX - PACK_ART.notchX) / 100),
+      length: el.getBoundingClientRect().width * ((this.art().endX - this.art().notchX) / 100),
       state: onGrip ? 'pending' : 'tap',
     };
   };
@@ -306,7 +334,11 @@ export class CollectionPackComponent {
       }
       g.state = 'tearing';
       const el = this.packRef().nativeElement;
-      el.setPointerCapture(e.pointerId);
+      try {
+        el.setPointerCapture(e.pointerId);
+      } catch {
+        // The pointer is already gone (or synthetic): the drag still works, just uncaptured.
+      }
       el.classList.add('is-dragging', 'is-touched');
     }
     this.progress = tearProgress(g.from, dx, g.length, this.progress);
@@ -331,7 +363,7 @@ export class CollectionPackComponent {
 
   /** A short tap on the pack tears it open, like the button. */
   private readonly onClick = (): void => {
-    if (this.suppressClick || !this.interactive()) {
+    if (this.suppressClick || !this.canTear()) {
       this.suppressClick = false;
       return;
     }

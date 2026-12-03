@@ -284,6 +284,8 @@ test('phone: one card at a time, swipe to the next, the fifth offers the whole p
   await page.mouse.up();
   await expect(stage(page).locator('.cx-stage__pos')).toHaveText('3 / 5');
   await expect(solo).toHaveText('翻開');
+  // The card that had focus went off stage: focus follows to the one on screen.
+  await expect(stage(page).locator('.cx-cards li.is-current .cx-slot')).toBeFocused();
   await page.setViewportSize({ width: 1024, height: 768 });
   await expect(stage(page).locator('.cx-cards li:visible')).toHaveCount(5);
   await expect(page.getByText('已翻開 1 / 5')).toBeVisible();
