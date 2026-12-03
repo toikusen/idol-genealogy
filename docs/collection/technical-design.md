@@ -86,5 +86,5 @@ interface DrawResult { drawId: string; packId: string; cardIds: string[]; create
   - 點一下：不撕；封口輕晃（`seal-wiggle`，reduced motion 不晃）＋顯示提示「按住封口往旁邊拉開」。提示第一包自動出現，之後的包只在點擊後出現。
   - 替代：「幫我撕開」次要（ghost）按鈕，開包時自動聚焦，Enter／Space 可撕；卡包本身不加 tab stop（按鈕已涵蓋鍵盤）。快速模式與 reduced motion 行為不變。
   - 寫入：結果在進入 SEALED 前就寫入；`tear` 只把等待中的 promise resolve 一次，拖一半切頁／重整不會再寫（e2e 驗證）。
-- 撕口（PM 驗收 56bffa4a 後補強）：撕開的那段上蓋隨進度翹起（`flapLift`：最多 7°、上移 1.2cqw，放手保留當下角度），底下露出近黑深紫的袋內與鋸齒狀亮邊，撕到的位置有小翹角亮點；reduced motion 不旋轉，只讓上蓋離線 2cqw，裂縫仍看得到。E2E 用截圖像素量 40% 時的暗縫高度（≥ 5 CSS px，目前 7）。
+- 撕口（PM 驗收 56bffa4a 後補強）：撕開的那段上蓋隨進度翹起（`flapLift`：IDOL-018 seam 起改為以撕裂前端撕線上的點為鉸鏈的 skewY，最多 7°、不再上移：鉸鏈那一欄完全不動、封口上緣連續、每一點只上下移不左右移，所以交界沒有階梯、標誌不錯位、左端不凸出卡包；原本 rotate＋translateY 會讓上緣在交界錯開一階），底下露出近黑深紫的袋內與鋸齒狀亮邊，撕到的位置有小翹角亮點；reduced motion 固定 4°、不隨進度變大，裂縫仍看得到。E2E 用截圖像素量 40% 時的暗縫高度（≥ 5 CSS px，目前 7）。
 - 卡包張數（Item 269）：圖檔不含張數，`.pack-count` 以即時文字疊在袋身（1250×2050 座標右上對齊 (1138,1800)，Arial Narrow Bold 52px 的對應樣式），數字是這一包實際開出的張數（5、單抽 1、不足 5 人的團體為實際人數），單數 CARD、複數 CARDS；`aria-hidden`，張數由按鈕唸。
