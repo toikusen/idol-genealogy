@@ -68,3 +68,5 @@ Not done as specified, and why:
 - Pack: embossed blossom and vertical side text removed so the foil reads as structure; the tagline is kept as overprint.
 - Lowest-resolution photo on a real phone: not checked, no device in this environment.
 - Tweaks to the spec numbers: colour name set at 4.4cqw (11 px at 250 px), mouth lip 2.2cqw, results group centred vertically in the stage, phone results columns sized from the row width (162 px at 375 px) so the scrollbar cannot break the two columns.
+
+> Phase 1 的驗證紀錄見 [phase1-report.md](phase1-report.md)。以上為 Phase 0。

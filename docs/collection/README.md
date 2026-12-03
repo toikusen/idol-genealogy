@@ -1,4 +1,8 @@
-# idolmaps COLLECTION — Phase 0
+# idolmaps COLLECTION
+
+**Phase 1（MVP）已完成**：見 [phase1-report.md](phase1-report.md)，上線與回復見 [launch.md](launch.md)。以下為 Phase 0 紀錄；其中 `/dev/collection` prototype 已在 Phase 1 移除。
+
+## Phase 0
 
 2026-12-03 · branch `toikusen/collection-phase0` · 只做 Phase 0（調查＋設計探索＋Prototype），未實作收藏儲存、分享、SEO、Analytics。
 
