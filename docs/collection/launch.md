@@ -146,3 +146,12 @@ delete from supabase_migrations.schema_migrations where version = '122' and name
 - Cloudflare Pages 部署完成：2026-12-04 02:25:28 CST 之前（正式站 /gacha 在這個時間第一次回傳新的 `main-HX53CN7F.js`，與本機 build 相同）。
 - 正式站驗證（Playwright Chrome，390×844 與 1440×900，先載入一次再重新整理以換掉舊 SW）：點一下卡包仍是 sealed、進度 0；拖到 50% 時上蓋外框右緣與右段窗左緣差 0px，放大截圖交界連續；放手後彈回為 0、仍 sealed；拖過門檻進 reveal、5 張卡背；「幫我撕開」可用。我們的程式沒有 console error；1440 有一條 `Permissions policy violation: unload is not allowed in this document.`，推論來自第三方廣告腳本。截圖在 `docs/collection/screenshots/prod-idol018-seam-*.png`（不進版控）。
 - 回復：`git revert -m 1 724097ad`（只撤封口修正）或再加 `git revert -m 1 dfbf7708`（撤回拖曳才撕開）後 push master。不涉及資料庫；localStorage 收藏不受影響。
+
+## 上線紀錄：IDOL-019 卡片改偶像小卡 55:85（2026-12-04）
+
+- owner 12-04 選 C（Item 281）；Seri 審 b70577ca 可合、無必修。卡包維持 250×410、撕線不動；卡片 5:7 → 55:85（桌機 220×340、單張詳情 272×420、手機單張 234×362）；圓形黑角照片放大 1.28 → 1.24 倍；分享圖卡片同比例。
+- 合併 commit：`3a71f790`（`--no-ff` 合併 `toikusen/idol-019-card-ratio`），2026-12-04 02:58:41 CST push。合併前 ng test 1078/1078、test:functions 8/8、production build＋`wrangler pages dev` 上 e2e 13 passed／1 skipped；之後 master 只多了 `.github/workflows/ci.yml`（6f7fc027），rebase 後未重跑。
+- 上線前照片檢查：腳本跑全部 478 位成員（新舊裁切並排、圓框半徑與臉框），沒有需要調 object-position 的成員；wrangler 本機 390 抽到兩位圓框照成員（天川未來、ヰ湛詩）放大單張大卡與詳情四角，無黑角。
+- Cloudflare Pages（idol-maps）部署完成：2026-12-04 03:16:14 CST（GitHub check 19:16:14Z；03:17:07 正式站 /gacha 回傳新的 `main-DFAAR2ZI.js`，lazy chunk 含 55/85）。佇列比平常慢約 17 分鐘。
+- 正式站驗證（Playwright Chrome，390×844 與 1440×900，先載入再重新整理換掉舊 SW）：開包五張、單張大卡、結果頁、詳情、收藏冊、團體頁、分享圖橫式／直式皆正常；桌機卡 220×340、卡包 250×410；無橫向捲動；沒有 pageerror。console 的 `net::ERR_FAILED` 是測試自己擋掉的廣告請求；1440 另有一條 google.com frame-ancestors report-only 與一條 504，推論來自第三方廣告，來源網址未查明。截圖不進版控。
+- 回復：`git revert -m 1 3a71f790` 後 push master。不涉及資料庫；localStorage 收藏不受影響。
