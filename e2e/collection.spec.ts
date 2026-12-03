@@ -40,7 +40,7 @@ if (hostMap) {
 
 const openButton = (page: Page) => page.getByRole('button', { name: /^開啟 \d 張卡包$/ }).last();
 const stage = (page: Page) => page.locator('.cx-stage');
-const tearButton = (page: Page) => page.getByRole('button', { name: '直接撕開' });
+const tearButton = (page: Page) => page.getByRole('button', { name: '幫我撕開' });
 const skipPackButton = (page: Page) => page.getByRole('button', { name: '跳過開包' });
 const resultNames = async (page: Page) =>
   (await stage(page).locator('.cx-slot').evaluateAll(els => els.map(e => e.getAttribute('aria-label') ?? '')))
@@ -58,16 +58,18 @@ async function openSealed(page: Page) {
   await expect(stage(page)).toHaveAttribute('data-phase', 'sealed', { timeout: 10_000 });
 }
 
-/** Drags from the rip's end `share` of the tear line to the right (mouse pointer), and lets go. */
-async function dragTear(page: Page, share: number) {
-  const grip = (await stage(page).locator('.grip').boundingBox())!;
+/**
+ * Presses on the seal strip a fifth of the way in (not on the notch), drags `share` of the tear line
+ * sideways (negative: to the left) with a real mouse, and lets go unless `hold`.
+ */
+async function dragTear(page: Page, share: number, hold = false) {
   const pack = (await stage(page).locator('.pack').boundingBox())!;
-  const x = grip.x + grip.width / 2;
-  const y = grip.y + grip.height / 2;
+  const x = pack.x + pack.width * (share < 0 ? 0.95 : 0.2);
+  const y = pack.y + pack.width * 0.2;
   await page.mouse.move(x, y);
   await page.mouse.down();
-  await page.mouse.move(x + pack.width * 0.97 * share, y + 3, { steps: 12 });
-  await page.mouse.up();
+  await page.mouse.move(x + pack.width * 0.9 * share, y + 3, { steps: 12 });
+  if (!hold) await page.mouse.up();
 }
 
 const ripScale = (page: Page) => stage(page).locator('.rip').evaluate(el => Number((el as HTMLElement).dataset['progress'] ?? 0));
@@ -125,7 +127,7 @@ test.describe('desktop', () => {
     await openSealed(page);
     // Saved on the tap that opened it, before any tearing.
     expect(await draws(page)).toBe(1);
-    await expect(page.locator('.cx-sr')).toContainText('直接撕開');
+    await expect(page.locator('.cx-sr')).toContainText('幫我撕開');
     await dragTear(page, 1.05);
     await expect(stage(page)).toHaveAttribute('data-phase', 'reveal', { timeout: 10_000 });
     await expect(page.getByText('已翻開 0 / 5')).toBeVisible();
@@ -155,66 +157,57 @@ test.describe('desktop', () => {
     expect(errors).toEqual([]);
   });
 
-  test('half a tear holds; a reload keeps the pack; the next drag carries on from the rip', async ({ page }) => {
+  test('half a tear follows the mouse and springs back; leaving mid-drag writes nothing; past 60 % it tears', async ({ page }) => {
     await page.goto('/gacha');
     await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
     await openSealed(page);
     await page.waitForTimeout(300);
     const sealedGap = await ripGap(page);
-    await dragTear(page, 0.37);
-    // Short of 60 %: still sealed, the rip stays open (and the mouse release was not taken as a tap).
-    await page.waitForTimeout(300);
-    await expect(stage(page)).toHaveAttribute('data-phase', 'sealed');
+    await dragTear(page, 0.4, true);
+    // Held at about 40 %: the rip follows the mouse and shows as a dark gap you can see at a glance.
     expect(await ripScale(page)).toBeGreaterThan(0.35);
     expect(await ripScale(page)).toBeLessThan(0.45);
-    // About 40 %, let go: the rip shows as a dark gap you can see at a glance, not a hairline.
     expect(sealedGap).toBeLessThan(2);
     expect(await ripGap(page)).toBeGreaterThanOrEqual(RIP_GAP_MIN);
+    // Let go short of 60 %: the rip springs shut and the pack stays sealed (the release is not a tap).
+    await page.mouse.up();
+    await expect.poll(() => ripScale(page)).toBe(0);
+    await expect(stage(page)).toHaveAttribute('data-phase', 'sealed');
 
-    // Leaving mid-tear loses nothing and writes nothing more.
+    // Leaving mid-drag loses nothing and writes nothing more.
+    await dragTear(page, 0.3, true);
     await page.reload();
+    await page.mouse.up();
     await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
     expect(await draws(page)).toBe(1);
     expect(await owned(page)).toBe(5);
 
+    // Right to left works too: 70 % of the line, let go, and the rest tears by itself.
     await openSealed(page);
-    await dragTear(page, 0.3);
-    await page.waitForTimeout(200);
-    const held = await ripScale(page);
-    expect(held).toBeGreaterThan(0.2);
-    // A drag back to the left does not close the rip.
-    const grip = (await stage(page).locator('.grip').boundingBox())!;
-    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(grip.x + grip.width / 2 + 10, grip.y + grip.height / 2, { steps: 3 });
-    await page.mouse.move(grip.x - 60, grip.y + grip.height / 2, { steps: 5 });
-    await page.mouse.up();
-    expect(await ripScale(page)).toBeGreaterThanOrEqual(held - 0.001);
-    await expect(stage(page)).toHaveAttribute('data-phase', 'sealed');
-    // Carry on: from 30 % another 35 % passes 60 %, and the rest tears by itself.
-    await dragTear(page, 0.35);
+    await dragTear(page, -0.7);
     await expect(stage(page)).toHaveAttribute('data-phase', 'reveal', { timeout: 10_000 });
     expect(await draws(page)).toBe(2);
   });
 
-  test('"tear it open" and a tap on the pack both open it', async ({ page }) => {
+  test('a tap on the pack does not tear it, it shows how; "tear it for me" does', async ({ page }) => {
     await page.goto('/gacha');
     await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
     await openSealed(page);
     await expect(tearButton(page)).toBeVisible();
     await expect(skipPackButton(page)).toBeVisible();
+    for (const part of ['.pack .body', '.pack .seal']) {
+      await stage(page).locator(part).click({ force: true });
+      await page.waitForTimeout(600);
+      await expect(stage(page)).toHaveAttribute('data-phase', 'sealed');
+    }
+    expect(await ripScale(page)).toBe(0);
+    await expect(stage(page).locator('.pack')).toHaveClass(/is-nudged/);
+    await expect(stage(page).locator('.hint')).toContainText('按住封口往旁邊拉開');
+    await expect(stage(page).locator('.hint')).toHaveCSS('opacity', '0.9');
     await tearButton(page).click();
     await expect(stage(page)).toHaveAttribute('data-phase', 'reveal', { timeout: 10_000 });
     await expect(page.getByText('已翻開 0 / 5')).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(stage(page)).toHaveAttribute('data-phase', 'results');
-    await page.getByRole('button', { name: '回到卡包' }).click();
-
-    await openSealed(page);
-    await stage(page).locator('.pack .body').click();
-    await expect(stage(page)).toHaveAttribute('data-phase', 'reveal', { timeout: 10_000 });
-    expect(await draws(page)).toBe(2);
-    expect(await owned(page)).toBeGreaterThanOrEqual(5);
+    expect(await draws(page)).toBe(1);
   });
 
   test('keyboard only: Tab, Enter and Space open, tear and flip', async ({ page }) => {
@@ -314,13 +307,15 @@ test.describe('desktop', () => {
     await page.goto('/gacha');
     await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
     await openSealed(page);
-    await dragTear(page, 0.3);
-    await page.waitForTimeout(200);
-    // The progress shows as a still slit, as easy to see; the strip does not tilt.
+    await dragTear(page, 0.3, true);
+    // While held, the progress shows as a still slit, as easy to see; the strip does not tilt.
     expect(await ripScale(page)).toBeGreaterThan(0.2);
     expect(await ripGap(page)).toBeGreaterThanOrEqual(RIP_GAP_MIN);
     const tilt = await stage(page).locator('.win--lifted').evaluate(el => new DOMMatrix(getComputedStyle(el).transform).b);
     expect(tilt).toBe(0);
+    // Let go: shut at once, no spring.
+    await page.mouse.up();
+    expect(await ripScale(page)).toBe(0);
     await tearButton(page).click();
     await expect(stage(page)).toHaveAttribute('data-phase', 'reveal', { timeout: 10_000 });
     await expect(stage(page).locator('.cx-slot').first()).toBeFocused({ timeout: 5_000 });
@@ -424,3 +419,39 @@ for (const [width, height] of [[375, 667], [390, 844], [1024, 768]]) {
     }
   });
 }
+
+test.describe('touch', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('a finger tap does not tear; a finger held and pulled sideways does, in small steps', async ({ page }) => {
+    await page.goto('/gacha');
+    await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
+    await openButton(page).tap();
+    await expect(stage(page)).toHaveAttribute('data-phase', 'sealed', { timeout: 10_000 });
+    const pack = (await stage(page).locator('.pack').boundingBox())!;
+    const x = pack.x + pack.width * 0.25;
+    const y = pack.y + pack.width * 0.22;
+    await page.touchscreen.tap(x, y);
+    await page.waitForTimeout(600);
+    await expect(stage(page)).toHaveAttribute('data-phase', 'sealed');
+    expect(await ripScale(page)).toBe(0);
+
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: string, px: number) => cdp.send('Input.dispatchTouchEvent', {
+      type, touchPoints: type === 'touchEnd' ? [] : [{ x: px, y, id: 1 }],
+    });
+    // Half way, let go: springs back, still sealed.
+    await touch('touchStart', x);
+    for (let k = 1; k <= 10; k++) await touch('touchMove', x + pack.width * 0.04 * k);
+    expect(await ripScale(page)).toBeGreaterThan(0.3);
+    await touch('touchEnd', x);
+    await expect.poll(() => ripScale(page)).toBe(0);
+    await expect(stage(page)).toHaveAttribute('data-phase', 'sealed');
+    // Past 60 %: the pack tears open, written once.
+    await touch('touchStart', x);
+    for (let k = 1; k <= 12; k++) await touch('touchMove', x + pack.width * 0.06 * k);
+    await touch('touchEnd', x);
+    await expect(stage(page)).toHaveAttribute('data-phase', 'reveal', { timeout: 10_000 });
+    expect(await draws(page)).toBe(1);
+  });
+});

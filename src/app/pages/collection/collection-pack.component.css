@@ -24,7 +24,7 @@
   --label-bg: var(--ink);
 }
 .pack[data-variant='group'] { --label-bg: #4b3a8f; }
-.pack.is-interactive { cursor: pointer; touch-action: pan-y; -webkit-tap-highlight-color: transparent; }
+.pack.is-interactive { cursor: grab; touch-action: pan-y; -webkit-tap-highlight-color: transparent; }
 .pack img { -webkit-user-drag: none; }
 
 .shadow,
@@ -287,7 +287,8 @@
 .is-dragging .fold { transition: none; }
 .is-dragging .win--lifted { transition: none; }
 
-/* "Tear to the right": appears after 350 ms of the first pack, the arrow moves 12 px once and stays. */
+/* "Hold the seal and pull": on the first pack it appears after 350 ms and the arrow moves 12 px once;
+   later packs keep it hidden until a tap (.is-nudged) shows it again. */
 .hint {
   position: absolute;
   left: calc(var(--notch) + 6cqw);
@@ -304,9 +305,18 @@
 .hint i { display: inline-block; font-style: normal; animation: hint-nudge 0.32s 0.35s ease-out forwards; }
 @keyframes hint-in { to { opacity: 0.9; } }
 @keyframes hint-nudge { to { transform: translateX(12px); } }
-.is-repeat .hint, .is-reduced .hint { animation: none; opacity: 0.9; }
+.is-reduced .hint { animation: none; opacity: 0.9; }
+.is-repeat .hint { animation: none; opacity: 0; }
 .is-repeat .hint i, .is-reduced .hint i { animation: none; }
 .is-touched .hint, .is-opening .hint { visibility: hidden; }
+.is-nudged .hint { animation: none; opacity: 0.9; }
+/* A tap does not tear: the seal strip twitches up at the notch, twice, so it reads as "pull here". */
+.is-nudged:not(.is-reduced) .seal { animation: seal-wiggle 0.42s ease-out; transform-origin: 100% var(--tear); }
+@keyframes seal-wiggle {
+  25% { transform: translateY(-0.8cqw) rotate(-1.6deg); }
+  55% { transform: translateY(0.2cqw) rotate(0.4deg); }
+  80% { transform: translateY(-0.3cqw) rotate(-0.6deg); }
+}
 
 /* ── Card backs waiting in the mouth ── */
 .stack {
@@ -395,4 +405,7 @@
 @media (prefers-reduced-motion: reduce) {
   .sheen, .fold, .win--lifted { transition: none; }
   .hint, .hint i { animation: none; opacity: 0.9; }
+  .is-repeat .hint { opacity: 0; }
+  .is-nudged .hint { opacity: 0.9; }
+  .is-nudged .seal { animation: none; }
 }

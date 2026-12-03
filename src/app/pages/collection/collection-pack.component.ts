@@ -2,7 +2,7 @@ import {
   afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, input, NgZone, output, signal, viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { finishDuration, tearIntent, tearProgress, tearSettles } from '../../core/collection-tear';
+import { backDuration, finishDuration, inTearBand, tearIntent, tearProgress, tearSettles } from '../../core/collection-tear';
 import { wait } from './collection-motion';
 
 export type PackVariant = 'all' | 'group';
@@ -84,7 +84,7 @@ export function flapLift(p: number, reduced: boolean): { deg: number; rise: numb
   return { deg: LIFT_MAX * k, rise: RISE_MAX * k };
 }
 
-interface Gesture { id: number; x: number; y: number; from: number; length: number; state: 'tap' | 'pending' | 'tearing' | 'off' }
+interface Gesture { id: number; x: number; y: number; length: number; dir: 1 | -1; state: 'tap' | 'pending' | 'tearing' | 'off' }
 
 /**
  * The pack is one finished picture (print and foil baked in), plus the group name
@@ -94,9 +94,10 @@ interface Gesture { id: number; x: number; y: number; from: number; length: numb
  * Every pack uses the same artwork and the same timing; only the printed pack
  * name and its label colour differ.
  *
- * While `interactive`, the player tears it: a drag from the notch along the
- * line, or a tap on the pack. The component reports `tear` once the player has
- * torn far enough; the parent then calls `finishTear`.
+ * While `interactive`, the player tears it by hand: press anywhere in the seal
+ * band and drag sideways. A tap never tears; it wiggles the seal and shows the
+ * hint. The component reports `tear` once the player has torn far enough; the
+ * parent then calls `finishTear`. The button below the pack is the alternative.
  */
 @Component({
   selector: 'app-collection-pack',
@@ -179,13 +180,13 @@ export class CollectionPackComponent {
   /** Group name, printed on the group pack. */
   readonly title = input('');
   readonly count = input(5);
-  /** Waiting for the player: the tear line takes drags and the pack takes a tap. */
+  /** Waiting for the player: the seal band takes drags; a tap only shows how. */
   readonly interactive = input(false);
   readonly reduced = input(false);
   /** The first pack of the visit nudges its hint arrow once; later packs keep it still. */
   readonly firstHint = input(true);
   readonly hint = input('');
-  /** The player tore past the threshold, reached the end, or tapped the pack. */
+  /** The player let go past the threshold or dragged the rip to the end. */
   readonly tear = output<void>();
 
   /** The artwork to draw; PACK_ART unless a test passes another. */
@@ -221,7 +222,11 @@ export class CollectionPackComponent {
 
   private progress = 0;
   private gesture: Gesture | null = null;
+  /** `tear` went out: no new gesture until the parent takes over (phase → opening). */
+  private torn = false;
   private suppressClick = false;
+  /** The rip springing shut after a short release; a new press stops it where it is. */
+  private springing: AbortController | null = null;
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -242,6 +247,7 @@ export class CollectionPackComponent {
         el.addEventListener('click', this.onClick);
       });
       destroyRef.onDestroy(() => {
+        this.springing?.abort();
         listeners.forEach(([type, fn]) => el.removeEventListener(type, fn as EventListener));
         el.removeEventListener('click', this.onClick);
       });
@@ -266,6 +272,7 @@ export class CollectionPackComponent {
    */
   async finishTear(signal: AbortSignal): Promise<void> {
     this.gesture = null;
+    this.springing?.abort();
     const el = this.packRef().nativeElement;
     el.classList.add('is-dragging', 'is-opening');
     if (this.reduced()) {
@@ -334,14 +341,15 @@ export class CollectionPackComponent {
   private readonly onDown = (e: PointerEvent): void => {
     // A press that never got its pointerup (released outside the pack, say) is simply replaced;
     // only a tear in progress holds the pointer, and it has it captured.
-    if (!this.canTear() || this.gesture?.state === 'tearing' || !e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    const el = this.packRef().nativeElement;
-    const onGrip = !!(e.target as Element).closest('.grip');
+    if (!this.canTear() || this.torn || this.gesture?.state === 'tearing' || !e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const box = this.packRef().nativeElement.getBoundingClientRect();
+    const { tearY, notchX, endX } = this.art();
+    const inBand = inTearBand(e.clientY - box.top, (tearY * box.width) / 100, box.width);
     this.suppressClick = false;
     this.gesture = {
-      id: e.pointerId, x: e.clientX, y: e.clientY, from: this.progress,
-      length: el.getBoundingClientRect().width * ((this.art().endX - this.art().notchX) / 100),
-      state: onGrip ? 'pending' : 'tap',
+      id: e.pointerId, x: e.clientX, y: e.clientY, dir: 1,
+      length: box.width * ((endX - notchX) / 100),
+      state: inBand ? 'pending' : 'tap',
     };
   };
 
@@ -359,6 +367,10 @@ export class CollectionPackComponent {
         return;
       }
       g.state = 'tearing';
+      g.dir = dx < 0 ? -1 : 1;
+      // Caught mid-spring: carry on from where the rip is now, not from shut.
+      this.springing?.abort();
+      g.x -= g.dir * this.progress * g.length;
       const el = this.packRef().nativeElement;
       try {
         el.setPointerCapture(e.pointerId);
@@ -367,7 +379,7 @@ export class CollectionPackComponent {
       }
       el.classList.add('is-dragging', 'is-touched');
     }
-    this.progress = tearProgress(g.from, dx, g.length, this.progress);
+    this.progress = tearProgress(e.clientX - g.x, g.dir, g.length);
     this.render(this.progress);
     if (this.progress >= 1) this.release('complete');
   };
@@ -379,30 +391,46 @@ export class CollectionPackComponent {
     this.gesture = null;
   };
 
-  /** The system took the gesture (scroll, call, palm): the rip stays where it is. */
+  /** The system took the gesture (scroll, call, palm): never a tear, the rip springs shut. */
   private readonly onCancel = (e: PointerEvent): void => {
     if (!this.gesture || e.pointerId !== this.gesture.id) return;
     this.suppressClick = true;
-    if (this.gesture.state === 'tearing') this.release('hold');
+    if (this.gesture.state === 'tearing') this.release('back');
     this.gesture = null;
   };
 
-  /** A short tap on the pack tears it open, like the button. */
+  /** A tap does not tear: the seal wiggles and the hint shows how. */
   private readonly onClick = (): void => {
-    if (this.suppressClick || !this.canTear()) {
-      this.suppressClick = false;
-      return;
-    }
-    this.zone.run(() => this.tear.emit());
+    const suppressed = this.suppressClick;
+    this.suppressClick = false;
+    if (suppressed || !this.canTear()) return;
+    const el = this.packRef().nativeElement;
+    el.classList.remove('is-nudged', 'is-touched');
+    void el.offsetWidth; // restart the wiggle on every tap
+    el.classList.add('is-nudged');
   };
 
-  private release(outcome: 'complete' | 'hold'): void {
+  private release(outcome: 'complete' | 'back'): void {
     this.gesture = null;
     if (outcome === 'complete') {
+      this.torn = true;
       this.zone.run(() => this.tear.emit());
       return;
     }
-    // Let go short of the threshold: the flap stays where the finger left it.
-    this.packRef().nativeElement.classList.remove('is-dragging');
+    // Let go short of the threshold: the rip springs shut.
+    const el = this.packRef().nativeElement;
+    el.classList.remove('is-dragging');
+    const shut = () => {
+      this.springing = null;
+      el.classList.remove('is-touched');
+    };
+    if (this.reduced()) {
+      this.progress = 0;
+      this.render(0);
+      shut();
+      return;
+    }
+    const spring = this.springing = new AbortController();
+    this.tearTo(0, backDuration(this.progress), spring.signal).then(shut, () => undefined);
   }
 }
