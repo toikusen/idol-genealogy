@@ -1,0 +1,298 @@
+/* Every length inside the card is in cqw, so a card looks the same at any size. */
+:host {
+  display: block;
+  --paper: #f6f2e9;
+  --ink: #211b38;
+  --serif-jp: 'Shippori Mincho', 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif JP', 'Noto Serif CJK JP', 'Songti TC', serif;
+  --serif-latin: 'Cormorant Garamond', 'Didot', 'Bodoni 72', 'Hoefler Text', Georgia, serif;
+  --sans: 'Hiragino Sans', 'Noto Sans JP', 'PingFang TC', 'Noto Sans TC', system-ui, sans-serif;
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0 0 0 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.card {
+  position: relative;
+  container-type: inline-size;
+  aspect-ratio: 5 / 7;
+  perspective: 1100px;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.tilt,
+.inner {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+
+.is-tilt .tilt {
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform 0.18s ease-out;
+}
+
+.inner {
+  transition: transform var(--flip, 360ms) cubic-bezier(0.3, 0.1, 0.2, 1);
+}
+
+.is-up .inner { transform: rotateY(180deg); }
+
+.face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 4cqw;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  box-shadow: 0 0.5cqw 1.2cqw rgba(20, 16, 30, 0.2), 0 1.6cqw 4cqw rgba(20, 16, 30, 0.16);
+}
+
+.front { transform: rotateY(180deg); background: var(--paper); color: var(--ink); }
+
+/* ── Back: one design for every card, nothing about the member ── */
+.back {
+  background:
+    var(--grain),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-50 -50 100 100'%3E%3Cg fill='%23e9e1d2'%3E%3Ccircle cx='0' cy='-19' r='16.5'/%3E%3Ccircle cx='18.07' cy='-5.87' r='16.5'/%3E%3Ccircle cx='11.17' cy='15.37' r='16.5'/%3E%3Ccircle cx='-11.17' cy='15.37' r='16.5'/%3E%3Ccircle cx='-18.07' cy='-5.87' r='16.5'/%3E%3C/g%3E%3Ccircle r='4' fill='%23f6f2e9'/%3E%3C/svg%3E") 0 0 / 20cqw 20cqw,
+    var(--paper);
+  background-blend-mode: soft-light, normal, normal;
+}
+
+.back__frame {
+  position: absolute;
+  inset: 5cqw;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4cqw;
+  border: 0.35cqw solid var(--ink);
+  border-radius: 2cqw;
+  outline: 0.2cqw solid rgba(33, 27, 56, 0.35);
+  outline-offset: -1.6cqw;
+}
+
+/* A plain Blush disc behind the mark keeps the pattern out of its clear space. */
+.back__mark {
+  width: 46cqw;
+  height: 46cqw;
+  padding: 7cqw;
+  border-radius: 50%;
+  background: #fdf4f9;
+  box-shadow: 0 0 0 0.3cqw var(--ink);
+}
+
+.back__label {
+  padding: 1.2cqw 3cqw 1cqw 4.4cqw;
+  background: var(--paper);
+  color: var(--ink);
+  font: 600 5.4cqw/1 var(--serif-latin);
+  letter-spacing: 1.4cqw;
+}
+
+/* ── Front: shared pieces ── */
+.photo {
+  position: absolute;
+  overflow: hidden;
+  background: #e4ded3;
+}
+
+.photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 28%;
+}
+
+/* Circle-on-black source: scale until the frame sits inside the circle (see the component). */
+.photo.is-disc img { object-position: 50% 50%; transform: scale(var(--disc-zoom, 1.36)); }
+[data-design='B'] { --disc-zoom: 1.24; }
+[data-design='D'] { --disc-zoom: 1.38; }
+
+.photo__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5cqw;
+  width: 100%;
+  height: 100%;
+  background: var(--grain), #e9e3d8;
+  background-blend-mode: soft-light;
+  color: rgba(33, 27, 56, 0.5);
+  font: 500 2.8cqw/1 var(--serif-latin);
+  letter-spacing: 0.9cqw;
+}
+
+.photo__empty svg { width: 34cqw; }
+.photo__empty g { fill: none; stroke: currentColor; stroke-width: 0.8; opacity: 0.7; }
+
+/* Pinned top and bottom: the name starts at the same height on every card, with or without a reading. */
+.caption { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; }
+
+.nameline {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 2cqw;
+}
+
+.name {
+  margin: 0;
+  min-width: 0;
+  font-family: var(--serif-jp);
+  font-weight: 600;
+  line-height: 1.16;
+  letter-spacing: 0.02em;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.name[data-size='l'] { font-size: 10cqw; letter-spacing: 0.08em; }
+.name[data-size='m'] { font-size: 8cqw; }
+.name[data-size='s'] { font-size: 6cqw; }
+
+.roman {
+  margin: 1.2cqw 0 0;
+  font: italic 500 4.2cqw/1.1 var(--serif-latin);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tone {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 1.4cqw;
+  padding-bottom: 1.2cqw;
+  font: 500 2.9cqw/1 var(--sans);
+  letter-spacing: 0.06em;
+}
+
+.tone__name { max-width: 22cqw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Colour is never the only cue: the swatch always sits next to the colour's name when there is one. */
+.swatch {
+  width: 3.4cqw;
+  height: 3.4cqw;
+  border-radius: 50%;
+  background: var(--mc);
+  box-shadow: 0 0 0 0.3cqw rgba(33, 27, 56, 0.28);
+}
+
+.meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 3cqw;
+  margin-top: auto;
+  padding-top: 2cqw;
+  border-top: 0.25cqw solid currentColor;
+  font: 500 3cqw/1.2 var(--sans);
+  letter-spacing: 0.05em;
+}
+
+.group { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.series {
+  flex: none;
+  font: 600 2.7cqw/1 var(--serif-latin);
+  letter-spacing: 0.7cqw;
+  opacity: 0.7;
+}
+
+.sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(112deg, transparent 32%, rgba(255, 255, 255, 0.5) 49%, transparent 64%) var(--gx, 50%) 0 / 260% 100%;
+  mix-blend-mode: soft-light;
+  opacity: var(--glow, 0);
+  transition: opacity 0.25s ease;
+}
+
+.new {
+  position: absolute;
+  top: -2.4cqw;
+  right: 5cqw;
+  padding: 1.5cqw 3cqw 1.3cqw 3.6cqw;
+  background: #211b38;
+  color: #fdf4f9;
+  font: 600 3.4cqw/1 var(--serif-latin);
+  letter-spacing: 0.9cqw;
+  animation: new-in 0.3s 0.3s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+}
+
+@keyframes new-in {
+  from { opacity: 0; transform: translateY(2cqw); }
+}
+
+/* ── A · Editorial Collection: paper stock, framed photo, type-led caption ── */
+[data-design='A'] .front { background: var(--grain), var(--paper); background-blend-mode: soft-light; }
+[data-design='A'] .photo { top: 4cqw; left: 4cqw; right: 4cqw; height: 101cqw; border-radius: 0.6cqw; box-shadow: 0 0 0 0.25cqw rgba(33, 27, 56, 0.18); }
+[data-design='A'] .caption { top: 105cqw; padding: 2.8cqw 4.6cqw 4.4cqw; }
+[data-design='A'] .meta { border-top-color: rgba(33, 27, 56, 0.22); }
+
+/* ── B · Full Bleed Photocard: the photo is the card ── */
+[data-design='B'] .face { border-radius: 5.5cqw; }
+[data-design='B'] .front { background: #1b1726; color: #fff; }
+[data-design='B'] .photo { inset: 0; }
+[data-design='B'] .photo::after {
+  content: '';
+  position: absolute;
+  inset: 45% 0 0;
+  background: linear-gradient(to top, rgba(18, 14, 28, 0.82), rgba(18, 14, 28, 0.42) 46%, transparent);
+}
+[data-design='B'] .caption { padding: 0 6cqw 6cqw; text-shadow: 0 0.2cqw 1.2cqw rgba(18, 14, 28, 0.5); }
+[data-design='B'] .name { font-family: var(--sans); font-weight: 700; }
+[data-design='B'] .roman { font: 600 3cqw/1.1 var(--sans); letter-spacing: 0.5cqw; text-transform: uppercase; opacity: 0.9; }
+[data-design='B'] .meta { border-top: 0; margin-top: 2.2cqw; padding-top: 0; }
+[data-design='B'] .swatch { box-shadow: 0 0 0 0.35cqw rgba(255, 255, 255, 0.9); }
+
+/* ── C · Signature Colour: the member colour is the stock ── */
+[data-design='C'] .front {
+  background:
+    radial-gradient(circle at center, color-mix(in srgb, var(--mc-ink) 16%, transparent) 0 0.42cqw, transparent 0.5cqw) 0 0 / 2.2cqw 2.2cqw,
+    var(--grain),
+    var(--mc);
+  background-blend-mode: normal, soft-light, normal;
+  color: var(--mc-ink);
+  box-shadow: inset 0 0 0 0.35cqw rgba(33, 27, 56, 0.2), 0 0.5cqw 1.2cqw rgba(20, 16, 30, 0.2), 0 1.6cqw 4cqw rgba(20, 16, 30, 0.16);
+}
+[data-design='C'] .photo { top: 4.5cqw; left: 4.5cqw; right: 4.5cqw; height: 100cqw; border-radius: 2cqw; box-shadow: 0 0 0 0.3cqw color-mix(in srgb, var(--mc-ink) 35%, transparent); }
+[data-design='C'] .caption { top: 104.5cqw; padding: 2.8cqw 5.2cqw 4.6cqw; }
+[data-design='C'] .name { font-family: var(--sans); font-weight: 800; letter-spacing: 0.01em; }
+[data-design='C'] .roman { font: 600 3.1cqw/1.1 var(--sans); letter-spacing: 0.45cqw; text-transform: uppercase; }
+[data-design='C'] .swatch { display: none; }
+[data-design='C'] .meta { border-top-color: color-mix(in srgb, var(--mc-ink) 45%, transparent); }
+
+/* ── D · Hybrid: photocard bleed on three edges, editorial caption on paper ── */
+[data-design='D'] .front { background: var(--grain), var(--paper); background-blend-mode: soft-light; }
+[data-design='D'] .photo { top: 0; left: 0; right: 0; height: 106cqw; }
+[data-design='D'] .photo::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1.3cqw;
+  background: var(--mc);
+  box-shadow: 0 -0.2cqw 0 rgba(33, 27, 56, 0.16);
+}
+[data-design='D'] .caption { top: 106cqw; padding: 3.4cqw 5.4cqw 4.6cqw; }
+[data-design='D'] .meta { border-top-color: rgba(33, 27, 56, 0.22); }
+
+@media (prefers-reduced-motion: reduce) {
+  /* No rotation: the faces swap with a short fade instead. */
+  .inner, .is-up .inner, .is-tilt .tilt { transform: none; transition: none; }
+  .front { transform: none; opacity: 0; transition: opacity 0.15s linear; }
+  .back { transition: opacity 0.15s linear; }
+  .is-up .front { opacity: 1; }
+  .is-up .back { opacity: 0; }
+  .new { animation: none; }
+}

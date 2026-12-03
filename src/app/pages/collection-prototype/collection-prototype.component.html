@@ -1,0 +1,170 @@
+<div class="cx" [attr.lang]="lang() === 'zh' ? 'zh-TW' : lang()">
+  <header class="cx-head">
+    <p class="cx-brand"><span>IDOLMAPS</span><strong>COLLECTION</strong></p>
+    <div class="cx-head__tools">
+      <span class="cx-proto">PHASE 0 PROTOTYPE</span>
+      <div class="cx-seg" role="group" aria-label="Language">
+        @for (l of langs; track l) {
+          <button type="button" [attr.aria-pressed]="lang() === l" (click)="lang.set(l)">{{ l === 'zh' ? '中' : l === 'ja' ? '日' : 'EN' }}</button>
+        }
+      </div>
+    </div>
+  </header>
+
+  <!-- ── Hero: the pack is the page ── -->
+  <section class="cx-hero">
+    <p class="cx-eyebrow">EVERY IDOL DESERVES TO BE COLLECTED</p>
+    <h1 class="cx-headline">{{ t()['headline'] }}</h1>
+
+    <button type="button" class="cx-hero__pack" #heroPack [class.is-away]="flow().phase !== 'idle'"
+            [disabled]="loadState() !== 'ready' || packCount() === 0"
+            [attr.aria-label]="t()['open5']" (click)="open(5)" (pointermove)="setSheen($event)">
+      <app-collection-pack [variant]="packKind()" [title]="groupName()" [count]="packCount()" />
+    </button>
+
+    <div class="cx-packs" role="group" aria-label="Pack">
+      <button type="button" class="cx-chip" [attr.aria-pressed]="packKind() === 'all'" (click)="packKind.set('all')">{{ t()['all'] }}</button>
+      <button type="button" class="cx-chip" [attr.aria-pressed]="packKind() === 'group'" (click)="packKind.set('group')">{{ t()['group'] }}</button>
+      @if (packKind() === 'group') {
+        <select class="cx-select" [attr.aria-label]="t()['group']" [value]="groupName()" (change)="groupName.set($any($event.target).value)">
+          @for (g of groups(); track g.name) {
+            <option [value]="g.name" [selected]="g.name === groupName()">{{ g.name }}（{{ g.size }}）</option>
+          }
+        </select>
+      }
+    </div>
+
+    <div class="cx-cta">
+      <button type="button" class="cx-btn cx-btn--primary" [disabled]="loadState() !== 'ready' || packCount() === 0" (click)="open(5)">
+        @if (lang() === 'zh') { 開啟 {{ packCount() }} 張卡包 } @else if (lang() === 'ja') { パックを開ける（{{ packCount() }}枚） } @else { Open a {{ packCount() }}-card pack }
+      </button>
+      <button type="button" class="cx-btn" [disabled]="loadState() !== 'ready' || packCount() === 0" (click)="open(1)">{{ t()['open1'] }}</button>
+    </div>
+    <label class="cx-switch">
+      <input type="checkbox" [checked]="fast()" (change)="fast.set($any($event.target).checked)">
+      <span>{{ t()['fast'] }}</span>
+    </label>
+
+    <p class="cx-pool" aria-live="polite">
+      @switch (loadState()) {
+        @case ('loading') { {{ t()['loading'] }} }
+        @case ('failed') { {{ t()['failed'] }} <button type="button" class="cx-link" (click)="loadPool()">{{ t()['retry'] }}</button> }
+        @default {
+          @if (packCount() === 0) { {{ t()['empty'] }} } @else { {{ activePool().length }} {{ t()['pool'] }} }
+        }
+      }
+    </p>
+    <p class="cx-principle">FREE TO COLLECT · NO RARITY · EVERY IDOL MATTERS</p>
+  </section>
+
+  <!-- ── Prototype only: card face under test ── -->
+  <section class="cx-lab">
+    <div class="cx-lab__head">
+      <h2>卡面方案比較</h2>
+      <p>同一組成員、同一份素材。上方開包流程使用目前選取的卡面。</p>
+      <div class="cx-seg cx-seg--wide" role="group" aria-label="Card design">
+        @for (d of designs; track d) {
+          <button type="button" [attr.aria-pressed]="design() === d" (click)="design.set(d)"><b>{{ d }}</b> {{ designNames[d] }}</button>
+        }
+      </div>
+    </div>
+
+    <ul class="cx-board">
+      @for (card of board(); track card.id) {
+        <li>
+          <div class="cx-board__row">
+            @for (d of designs; track d) {
+              <button type="button" class="cx-board__cell" [attr.aria-label]="d + ' · ' + card.name" (click)="design.set(d); zoom(card)">
+                <app-collection-card [card]="card" [design]="d" />
+                <span>{{ d }}</span>
+              </button>
+            }
+          </div>
+        </li>
+      }
+    </ul>
+
+    <div class="cx-backs">
+      <div class="cx-backs__item"><app-collection-card [card]="board()[0] || placeholder" [faceUp]="false" /><span>卡背（全卡共用）</span></div>
+      <div class="cx-backs__item cx-backs__item--pack"><app-collection-pack variant="all" /><span>ALL IDOLS</span></div>
+      <div class="cx-backs__item cx-backs__item--pack"><app-collection-pack variant="group" [title]="groupName() || 'GROUP NAME'" /><span>GROUP PACK</span></div>
+    </div>
+  </section>
+
+  <!-- ── Opening stage ── -->
+  @if (flow().phase !== 'idle') {
+    <div class="cx-stage" role="dialog" aria-modal="true" aria-label="idolmaps COLLECTION"
+         [attr.data-phase]="flow().phase" [attr.data-count]="cards().length" [class.is-reduced]="motion().reduced"
+         [style.--t-tear.ms]="motion().tear" [style.--t-rise.ms]="motion().rise" [style.--flip.ms]="motion().flip">
+      <div class="cx-stage__dim"></div>
+
+      <div class="cx-stage__bar">
+        <p class="cx-brand cx-brand--light"><span>IDOLMAPS</span><strong>COLLECTION</strong></p>
+        @if (flow().phase !== 'results') {
+          <button type="button" class="cx-btn cx-btn--ghost" (click)="skip()">{{ t()['skip'] }}</button>
+        }
+      </div>
+
+      <div class="cx-stage__play">
+        @if (showPack()) {
+          <div class="cx-stage__pack" #stagePackEl [class.is-leaving]="packLeaving()">
+            <app-collection-pack #stagePack [variant]="packKind()" [title]="groupName()" [count]="openedCount()"
+                                 [stage]="packStage()" [class.is-spent]="packLeaving()" />
+          </div>
+        }
+        @if (showCards()) {
+          @if (flow().phase === 'results') {
+            <p class="cx-stage__summary">
+              <strong>{{ newCount() }}</strong> {{ t()['isNew'] }}
+              <small>{{ t()['sessionOnly'] }}</small>
+            </p>
+          }
+          <ul class="cx-cards" #cardsEl>
+            @for (card of cards(); track card.id; let i = $index) {
+              <li>
+                <button type="button" class="cx-slot" [attr.aria-label]="cardLabel(card, i, flow().revealed[i])" (click)="tapCard(i, $event)">
+                  <app-collection-card [card]="card" [design]="design()" [faceUp]="flow().revealed[i]"
+                                       [isNew]="newIds().has(card.id)" [tilt]="flow().phase === 'results'" />
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+
+      <div class="cx-stage__actions">
+        @switch (flow().phase) {
+          @case ('reveal') {
+            <p class="cx-stage__hint">{{ t()['tapToReveal'] }} · {{ t()['progress'] }} {{ revealedCount() }} / {{ cards().length }}</p>
+            @if (cards().length > 1) {
+              <button type="button" class="cx-btn cx-btn--light" (click)="revealEverything()">{{ t()['revealAll'] }}</button>
+            }
+          }
+          @case ('results') {
+            <button type="button" class="cx-btn cx-btn--light" (click)="open(openedCount() === 1 ? 1 : 5)">{{ t()['again'] }}</button>
+            <button type="button" class="cx-btn cx-btn--ghost" (click)="close()">{{ t()['close'] }}</button>
+          }
+        }
+      </div>
+      <p class="cx-sr" aria-live="polite">{{ announcement() }}</p>
+    </div>
+  }
+
+  <!-- ── Card detail ── -->
+  <dialog class="cx-zoom" #zoomDialog (click)="$event.target === zoomDialog && closeZoom()" (close)="zoomed.set(null)">
+    @if (zoomed(); as card) {
+      <app-collection-card class="cx-zoom__card" [card]="card" [design]="design()" [tilt]="true" />
+      <div class="cx-zoom__tools">
+        <div class="cx-seg" role="group" aria-label="Card design">
+          @for (d of designs; track d) {
+            <button type="button" [attr.aria-pressed]="design() === d" (click)="design.set(d)">{{ d }}</button>
+          }
+        </div>
+        @if (!card.id.startsWith('test-')) {
+          <a class="cx-btn cx-btn--light" [routerLink]="['/member', card.id]" (click)="closeZoom(); close()">{{ t()['meet'] }} →</a>
+        }
+        <button type="button" class="cx-btn cx-btn--ghost" (click)="closeZoom()">✕</button>
+      </div>
+    }
+  </dialog>
+</div>
