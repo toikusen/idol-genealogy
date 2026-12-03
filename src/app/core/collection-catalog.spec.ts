@@ -1,0 +1,99 @@
+import {
+  buildCatalog, CandidateRow, CardRow, cardsFromFallback, cardsFromRpc, isCardId, packPool,
+} from './collection-catalog';
+import { drawPack } from './collection-draw';
+import { createRng } from './sukigao-engine';
+
+const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const G1 = uuid(901);
+const G2 = uuid(902);
+
+const row = (n: number, over: Partial<CardRow> = {}): CardRow => ({
+  id: uuid(n), name: `Member ${n}`, name_roman: null, photo_url: `https://x/storage/v1/object/public/member-photos/ig/${n}.jpg`,
+  color: '#dc6390', color_name: '梅粉', group_ids: [G1], group_names: ['Alpha'], is_current: true,
+  card_status: 'active', share_eligible: true, ...over,
+});
+
+describe('collection catalogue', () => {
+  it('pools current, active cards with a photo, once each', () => {
+    const catalog = buildCatalog(cardsFromRpc([
+      row(1),
+      row(2, { is_current: false, group_ids: [], group_names: [] }),
+      row(3, { photo_url: null }),
+      row(4, { card_status: 'disabled' }),
+      row(1),
+    ]), 'rpc');
+    expect(catalog.pool).toEqual([uuid(1)]);
+    expect(catalog.cards.size).toBe(4);
+  });
+
+  it('counts a member once per group even if the RPC repeats the group', () => {
+    const catalog = buildCatalog(cardsFromRpc([row(1, { group_ids: [G1, G1], group_names: ['Alpha', 'Alpha'] }), row(2)]), 'rpc');
+    expect(catalog.cards.get(uuid(1))!.groups.length).toBe(1);
+    expect(catalog.groups.find(g => g.id === G1)!.cardIds).toEqual([uuid(1), uuid(2)]);
+  });
+
+  it('a disabled card keeps its name but loses its photo and its share rights', () => {
+    const card = cardsFromRpc([row(4, { card_status: 'disabled' })])[0];
+    expect(card.name).toBe('Member 4');
+    expect(card.photo).toBeNull();
+    expect(card.active).toBeFalse();
+    expect(card.shareEligible).toBeFalse();
+  });
+
+  it('a disabled card is never drawn, however many packs are opened', () => {
+    const catalog = buildCatalog(cardsFromRpc([row(1), row(2), row(3, { card_status: 'disabled' })]), 'rpc');
+    const rng = createRng(7);
+    for (let i = 0; i < 2000; i++) expect(drawPack(packPool(catalog, null), 5, rng)).not.toContain(uuid(3));
+  });
+
+  it('builds group pools in name order, a member in two groups counted in both', () => {
+    const catalog = buildCatalog(cardsFromRpc([
+      row(1, { group_ids: [G2], group_names: ['Zeta'] }),
+      row(2, { group_ids: [G1, G2], group_names: ['Alpha', 'Zeta'] }),
+    ]), 'rpc');
+    expect(catalog.groups.map(g => g.name)).toEqual(['Alpha', 'Zeta']);
+    expect(packPool(catalog, G2)).toEqual([uuid(1), uuid(2)]);
+    expect(packPool(catalog, G1)).toEqual([uuid(2)]);
+    // ALL IDOLS still has the double member once.
+    expect(packPool(catalog, null)).toEqual([uuid(1), uuid(2)]);
+  });
+
+  it('an unknown group has an empty pool, and an empty pool opens nothing', () => {
+    const catalog = buildCatalog(cardsFromRpc([row(1)]), 'rpc');
+    expect(packPool(catalog, uuid(999))).toEqual([]);
+    expect(drawPack(packPool(catalog, uuid(999)), 5)).toEqual([]);
+  });
+
+  it('drops rows with malformed ids and test records', () => {
+    const cards = cardsFromRpc([row(1, { id: 'not-a-uuid' }), row(2, { name: '測試帳號' }), row(3)]);
+    expect(cards.map(c => c.id)).toEqual([uuid(3)]);
+  });
+
+  it('normalises messy colours and blank colour names', () => {
+    const [a, b] = cardsFromRpc([row(1, { color: 'purple ', color_name: '  ' }), row(2, { color: 'not a colour' })]);
+    expect(a.color).toBe('#8e44ad');
+    expect(a.colorName).toBeNull();
+    expect(b.color).toBeNull();
+  });
+
+  it('falls back to the 顏控9選 candidates before migration 122: group ids by name, everything active', () => {
+    const rows: CandidateRow[] = [
+      { id: uuid(1), name: 'A', name_roman: null, photo_url: 'p', color: '#000000', group_names: ['Zeta', 'Alpha', 'External'], is_current: true },
+      { id: uuid(2), name: 'B', name_roman: null, photo_url: 'p', color: null, group_names: ['Alpha'], is_current: false },
+    ];
+    const cards = cardsFromFallback(rows, new Map([['Alpha', G1], ['Zeta', G2]]), new Map([[uuid(1), '黑']]));
+    expect(cards[0].groups).toEqual([{ id: G1, name: 'Alpha' }, { id: G2, name: 'Zeta' }]);
+    expect(cards[0].colorName).toBe('黑');
+    expect(cards[0].active).toBeTrue();
+    // A former member's "last group" is not a current group.
+    expect(cards[1].groups).toEqual([]);
+    expect(buildCatalog(cards, 'fallback').pool).toEqual([uuid(1)]);
+  });
+
+  it('recognises card ids', () => {
+    expect(isCardId(uuid(1))).toBeTrue();
+    expect(isCardId('../etc')).toBeFalse();
+    expect(isCardId(42)).toBeFalse();
+  });
+});

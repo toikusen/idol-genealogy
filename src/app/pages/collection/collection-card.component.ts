@@ -1,0 +1,146 @@
+import {
+  afterNextRender, ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, input, NgZone,
+  OnDestroy, signal,
+} from '@angular/core';
+import { CollectionCard } from '../../core/collection-catalog';
+import { SupabaseImgPipe } from '../../shared/supabase-img.pipe';
+import { COPY } from './collection.copy';
+
+/** CJK glyphs count 1, everything else about half: a rough printed width. */
+export const printedWidth = (text: string) =>
+  [...text].reduce((w, ch) => w + (/[⺀-鿿＀-￯]/.test(ch) ? 1 : 0.56), 0);
+
+/**
+ * Photos that went through the site's cropper are a circle burned onto a black
+ * square (every file under members/ on 2026-12-03); Instagram avatars (ig/) are
+ * plain squares. The card zooms circles until the black corners leave the frame.
+ */
+export const isDiscPhoto = (url: string | null) => !!url?.includes('/member-photos/members/');
+
+/**
+ * idolmaps COLLECTION card, face B (Full Bleed): the photo is the card, the
+ * name sits on a dark fade at the bottom. Every card uses the same frame,
+ * fade, type and shadow; only the photo source decides the zoom.
+ */
+@Component({
+  selector: 'app-collection-card',
+  standalone: true,
+  imports: [SupabaseImgPipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  styleUrl: './collection-card.component.css',
+  template: `
+    <div class="card" [class.is-up]="faceUp()" [class.is-tilt]="tilt()" [class.is-missing]="missing()"
+         [class.no-color]="!card().color" [class.no-roman]="hideRoman()" [style.--mc]="card().color">
+      <div class="tilt">
+        <div class="inner">
+          <div class="face back" aria-hidden="true">
+            <div class="back__frame">
+              <img class="back__mark" src="/collection/idolmaps-symbol.svg" alt="" width="256" height="256">
+              <span class="back__label">COLLECTION</span>
+            </div>
+          </div>
+          <div class="face front">
+            <div class="photo" [class.is-disc]="disc()">
+              @if (!missing() && card().photo && !failed()) {
+                <img [src]="card().photo | supabaseImg: photoWidth()" alt="" decoding="async" draggable="false"
+                     [attr.loading]="lazy() ? 'lazy' : null" (error)="failed.set(true)">
+              } @else {
+                <div class="photo__empty">
+                  <svg viewBox="-50 -50 100 100" aria-hidden="true">
+                    <g><circle cx="0" cy="-19" r="16.5"/><circle cx="18.07" cy="-5.87" r="16.5"/>
+                    <circle cx="11.17" cy="15.37" r="16.5"/><circle cx="-11.17" cy="15.37" r="16.5"/>
+                    <circle cx="-18.07" cy="-5.87" r="16.5"/></g>
+                  </svg>
+                  @if (!missing()) { <span>IDOLMAPS COLLECTION</span> }
+                </div>
+              }
+            </div>
+            <div class="caption">
+              <p class="name" [attr.data-long]="longName() ? '' : null">{{ card().name }}</p>
+              @if (roman()) { <p class="roman">{{ roman() }}</p> }
+              <div class="meta">
+                <span class="group">{{ groupLabel() }}</span>
+                <span class="tone"><i class="swatch"></i><span class="tone__name">{{ toneLabel() }}</span></span>
+              </div>
+            </div>
+            <div class="sheen"></div>
+          </div>
+        </div>
+      </div>
+      @if (isNew() && faceUp()) { <span class="new">NEW</span> }
+    </div>
+  `,
+})
+export class CollectionCardComponent implements OnDestroy {
+  readonly card = input.required<CollectionCard>();
+  readonly faceUp = input(true);
+  readonly isNew = input(false);
+  /** Not collected yet: the same frame in a neutral print, name and colour kept, no photo. */
+  readonly missing = input(false);
+  /** Pointer tilt. The same for every card; only where a pointer can hover. */
+  readonly tilt = input(false);
+  /** Requested pixel width. Sources are 320–1000 px; the server never enlarges. */
+  readonly photoWidth = input(720);
+  readonly lazy = input(false);
+
+  protected readonly failed = signal(false);
+  protected readonly disc = computed(() => isDiscPhoto(this.card().photo));
+  /** Past ~10 full-width glyphs the name drops from 21 px to 18 px (at the 250 px reference width). */
+  protected readonly longName = computed(() => printedWidth(this.card().name) > 10);
+  protected readonly groupLabel = computed(() => this.card().groups.map(g => g.name).join(' / ') || COPY.solo);
+  /** A two-line name over a long group name: the reading moves to the detail view. */
+  protected readonly hideRoman = computed(() =>
+    printedWidth(this.card().name) > 12 && printedWidth(this.groupLabel()) > 11);
+  /** The dot is never the only cue: it always carries a word. */
+  protected readonly toneLabel = computed(() => {
+    const { color, colorName } = this.card();
+    if (!color) return COPY.noColor;
+    return colorName ?? (color === '#ffffff' ? COPY.white : '');
+  });
+  /** The reading is dropped when it only repeats the name. */
+  protected readonly roman = computed(() => {
+    const { roman, name } = this.card();
+    const value = roman?.trim();
+    return value && value.toLowerCase() !== name.trim().toLowerCase() ? value : null;
+  });
+
+  private readonly host: HTMLElement = inject(ElementRef).nativeElement;
+  private readonly zone = inject(NgZone);
+  private frame = 0;
+  private detach: (() => void) | null = null;
+
+  constructor() {
+    effect(() => { this.card().photo; this.failed.set(false); });
+    afterNextRender(() => {
+      if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+      // Outside the zone: pointermove must not trigger change detection.
+      this.zone.runOutsideAngular(() => {
+        const move = (e: PointerEvent) => {
+          if (!this.tilt() || this.frame) return;
+          this.frame = requestAnimationFrame(() => {
+            this.frame = 0;
+            const r = this.host.getBoundingClientRect();
+            const x = (e.clientX - r.left) / r.width - 0.5;
+            const y = (e.clientY - r.top) / r.height - 0.5;
+            this.host.style.setProperty('--rx', `${(-y * 10).toFixed(2)}deg`);
+            this.host.style.setProperty('--ry', `${(x * 12).toFixed(2)}deg`);
+            this.host.style.setProperty('--gx', `${(50 - x * 90).toFixed(1)}%`);
+            this.host.style.setProperty('--glow', '1');
+          });
+        };
+        const leave = () => ['--rx', '--ry', '--gx', '--glow'].forEach(p => this.host.style.removeProperty(p));
+        this.host.addEventListener('pointermove', move);
+        this.host.addEventListener('pointerleave', leave);
+        this.detach = () => {
+          this.host.removeEventListener('pointermove', move);
+          this.host.removeEventListener('pointerleave', leave);
+        };
+      });
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.detach?.();
+    if (this.frame) cancelAnimationFrame(this.frame);
+  }
+}
