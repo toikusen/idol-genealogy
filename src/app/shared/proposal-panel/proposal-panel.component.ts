@@ -14,7 +14,7 @@ import { PhotoUploadComponent } from '../photo-upload/photo-upload.component';
 /** Nullable history columns an UPDATE proposal may clear. */
 const PARTIAL_DATE_ERROR = '請選到日（不確定請選 1 日並在備註說明）';
 type DatePrefix = 'founded' | 'disbanded' | 'joined' | 'left';
-const CLEARABLE_HISTORY_FIELDS = new Set(['left_at', 'name_at_time', 'role', 'notes', 'external_country']);
+const CLEARABLE_HISTORY_FIELDS = new Set(['left_at', 'name_at_time', 'role', 'external_country']);
 
 @Component({
   selector: 'app-proposal-panel',
@@ -954,13 +954,13 @@ export class ProposalPanelComponent implements OnInit, AfterViewInit {
   get allowedFields(): string[] {
     const fields = PROPOSAL_ALLOWED_FIELDS[this.tableName] ?? [];
     if (this.tableName === 'history') {
+      // ponytail: notes stays in the config so admin review can still diff older
+      // proposals; the form drops it to avoid a second 備註 next to submitterNote.
+      const editable = fields.filter(f => f !== 'notes');
       if (this.isExternalRecord) {
-        // Hide group_id for external records (uses external_group_name instead)
-        return fields.filter(f => f !== 'group_id');
-      } else {
-        // Hide external fields for internal records
-        return fields.filter(f => f !== 'external_group_name' && f !== 'external_country');
+        return editable.filter(f => f !== 'group_id');
       }
+      return editable.filter(f => f !== 'external_group_name' && f !== 'external_country');
     }
     return fields;
   }

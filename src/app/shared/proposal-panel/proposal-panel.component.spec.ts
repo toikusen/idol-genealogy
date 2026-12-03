@@ -295,4 +295,22 @@ describe('ProposalPanelComponent history member field', () => {
     expect(host.querySelector('input[name="memberSearch"]')).not.toBeNull();
     expect(host.querySelector('select[name="member_id"]')).not.toBeNull();
   });
+
+  it('UPDATE does not send notes, even when the row already has one', async () => {
+    const { p, submit } = await render('UPDATE', { ...original, notes: '既有備注' });
+    p.formData['role'] = 'リーダー';
+    await p.submitProposal();
+    expect(p.error).toBe('');
+    expect('notes' in submit.calls.mostRecent().args[0].proposed_data).toBeFalse();
+  });
+
+  it('INSERT and UPDATE forms render no notes field, only the submitter note', async () => {
+    for (const [op, data] of [['INSERT', { member_id: 'm1' }], ['UPDATE', original]] as const) {
+      TestBed.resetTestingModule();
+      const { p, host } = await render(op, data);
+      expect(p.allowedFields).not.toContain('notes');
+      expect(host.querySelector('[data-field="notes"]')).toBeNull();
+      expect(host.querySelector('[name="submitterNote"]')).not.toBeNull();
+    }
+  });
 });
