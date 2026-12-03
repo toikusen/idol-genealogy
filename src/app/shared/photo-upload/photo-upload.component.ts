@@ -366,15 +366,15 @@ export class PhotoUploadComponent implements ControlValueAccessor, AfterViewChec
     return new Promise((resolve, reject) => {
       const img = new Image();
       img.onload = () => {
-        // 圓形選取範圍對應的來源像素直徑；輸出不超過它，避免無中生有的放大
+        // 圓形選取範圍外接正方形對應的來源像素邊長；輸出不超過它，避免無中生有的放大
         const output = Math.min(OUTPUT_MAX, Math.round((CIRCLE_R * 2) / this.scale));
         const canvas = document.createElement('canvas');
         canvas.width = output;
         canvas.height = output;
         const ctx = canvas.getContext('2d')!;
-        ctx.beginPath();
-        ctx.arc(output / 2, output / 2, output / 2, 0, Math.PI * 2);
-        ctx.clip();
+        // 存方形（圓的外接正方形）：頁面用 CSS 裁成圓，卡面可用滿版方形。白底防 PNG 透明區變黑
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, output, output);
         const ratio = (output / 2) / CIRCLE_R;
         const dw = this.naturalW * this.scale * ratio;
         const dh = this.naturalH * this.scale * ratio;

@@ -19,6 +19,7 @@
         [src]="photoUrl | supabaseImg:1200"
         [alt]="name"
         class="lb-photo"
+        [class.lb-photo--round]="isSquarePhoto(photoUrl)"
       />
       @if (name) {
         <p class="lb-name">{{ name }}</p>

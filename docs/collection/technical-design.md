@@ -88,3 +88,25 @@ interface DrawResult { drawId: string; packId: string; cardIds: string[]; create
   - 寫入：結果在進入 SEALED 前就寫入；`tear` 只把等待中的 promise resolve 一次，拖一半切頁／重整不會再寫（e2e 驗證）。
 - 撕口（PM 驗收 56bffa4a 後補強）：撕開的那段上蓋隨進度翹起（`flapLift`：IDOL-018 seam 起改為以撕裂前端撕線上的點為鉸鏈的 skewY，最多 7°、不再上移：鉸鏈那一欄完全不動、封口上緣連續、每一點只上下移不左右移，所以交界沒有階梯、標誌不錯位、左端不凸出卡包；原本 rotate＋translateY 會讓上緣在交界錯開一階），底下露出近黑深紫的袋內與鋸齒狀亮邊，撕到的位置有小翹角亮點；reduced motion 固定 4°、不隨進度變大，裂縫仍看得到。E2E 用截圖像素量 40% 時的暗縫高度（≥ 5 CSS px，目前 7）。
 - 卡包張數（Item 269）：圖檔不含張數，`.pack-count` 以即時文字疊在袋身（1250×2050 座標右上對齊 (1138,1800)，Arial Narrow Bold 52px 的對應樣式），數字是這一包實際開出的張數（5、單抽 1、不足 5 人的團體為實際人數），單數 CARD、複數 CARDS；`aria-hidden`，張數由按鈕唸。
+
+## 成員照片：方形原圖（IDOL-012）
+
+**資料流（改前讀到的現況）**
+
+1. 後台表單用 `app-photo-upload`（`src/app/shared/photo-upload/photo-upload.component.ts`），`folder` 決定 storage 子目錄：`members`／`groups`／`companies`／`team`。
+2. 選檔（JPG／PNG、≤5MB）→ FileReader 讀成 data URL → 300px 裁切框，圓形半徑 130px 的預覽（遮罩只是畫面效果）。
+3. 「確認裁切」→ `renderCrop()` 在 canvas 上畫圓的外接正方形，邊長＝圓對應的來源像素（上限 1000px），輸出 JPEG 0.92。**改前**會先 `ctx.arc()+clip()`，圓外變透明，存成 JPEG 後成了黑角。
+4. `StorageService.uploadCropped()` 上傳到 Supabase Storage bucket `member-photos` 的 `{folder}/{檔名}.jpg`，`upsert:false`，回傳 public URL。
+5. 表單把 URL 寫進 `members.photo_url`（groups／companies 同理），沒有其他欄位記錄格式。
+6. 顯示時 `supabaseImg` pipe 把 `/object/public/` 換成 `/render/image/public/?width=…&resize=contain`；各頁用 `rounded-full`／`border-radius:50%` 或 `object-fit:cover` 的圓框顯示，所以舊圖的黑角本來就被切掉。
+7. 卡面（`collection-card`、`collection-share-image`）用 `isDiscPhoto()` 判斷舊圓形圖並放大 1.28 倍把黑角推出框外；`ig/` 的 IG 頭像本來就是方形。
+
+**改動**
+
+- `renderCrop()` 不再 clip，先鋪白底（防 PNG 透明區變黑）再畫圖 → 上傳的是完整方形。裁切框仍顯示圓形預覽；clamp 本來就以圓的外接正方形為界，所以方形範圍一定被原圖填滿。
+- 新檔名加前綴 `sq-`（`SQUARE_PHOTO_PREFIX`），`isSquarePhoto(url)` 以 `/member-photos/<folder>/sq-…` 判斷新格式；不用新欄位、不用 migration。
+- `isDiscPhoto()` 排除 `sq-`：新方形照片在卡面直接滿版、不放大；舊照片維持放大裁切。
+- 放大燈箱（`photo-lightbox`）對 `sq-` 照片加 `border-radius:50%`，外觀和舊圓形照片一致。其他頁面本來就用 CSS 圓框，不用改。
+- 舊照片不改、不重傳、不轉檔。
+
+**上線與回復**：純前端，部署即生效；沒有資料或 storage 結構變動。回復＝ revert 這個 commit；回復後已上傳的 `sq-` 照片在頁面上仍是圓框（CSS），卡面會被當舊圖放大 1.28 倍（只是裁多一點，不會露黑角）。

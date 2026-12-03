@@ -3,6 +3,7 @@ import {
   OnDestroy, signal,
 } from '@angular/core';
 import { CollectionCard } from '../../core/collection-catalog';
+import { isSquarePhoto } from '../../core/storage.service';
 import { SupabaseImgPipe } from '../../shared/supabase-img.pipe';
 import { COPY } from './collection.copy';
 
@@ -11,11 +12,13 @@ export const printedWidth = (text: string) =>
   [...text].reduce((w, ch) => w + (/[⺀-鿿＀-￯]/.test(ch) ? 1 : 0.56), 0);
 
 /**
- * Photos that went through the site's cropper are a circle burned onto a black
- * square (every file under members/ on 2026-12-03); Instagram avatars (ig/) are
- * plain squares. The card zooms circles until the black corners leave the frame.
+ * Photos that went through the site's cropper before IDOL-012 are a circle
+ * burned onto a black square (every file under members/ on 2026-12-03);
+ * Instagram avatars (ig/) and newer `sq-` uploads are plain squares. The card
+ * zooms circles until the black corners leave the frame.
  */
-export const isDiscPhoto = (url: string | null) => !!url?.includes('/member-photos/members/');
+export const isDiscPhoto = (url: string | null) =>
+  !!url?.includes('/member-photos/members/') && !isSquarePhoto(url);
 
 /**
  * idolmaps COLLECTION card, face B (Full Bleed): the photo is the card, the

@@ -14,6 +14,7 @@ import {
 } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { SupabaseImgPipe } from '../supabase-img.pipe';
+import { isSquarePhoto } from '../../core/storage.service';
 
 @Component({
   selector: 'app-photo-lightbox',
@@ -27,6 +28,8 @@ export class PhotoLightboxComponent implements OnChanges, OnDestroy {
   @Input() name: string = '';
   @Input() open: boolean = false;
   @Output() closed = new EventEmitter<void>();
+
+  protected readonly isSquarePhoto = isSquarePhoto;
 
   @ViewChild('closeBtn') closeBtnRef!: ElementRef<HTMLButtonElement>;
 

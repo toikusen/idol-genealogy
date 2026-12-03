@@ -4,16 +4,27 @@ import { SupabaseService } from './supabase.service';
 const MAX_SIZE = 5 * 1024 * 1024; // 5 MB
 const ALLOWED = new Set(['image/jpeg', 'image/png']);
 
+/**
+ * Cropper uploads from IDOL-012 on are plain squares and their file name starts
+ * with this prefix. Older uploads (no prefix) are a circle burned onto a black
+ * square; they stay as they are, so the prefix is how readers tell them apart.
+ */
+export const SQUARE_PHOTO_PREFIX = 'sq-';
+
+/** True for a cropper upload saved as a full square (no burned-in circle). */
+export const isSquarePhoto = (url: string | null | undefined) =>
+  !!url && /\/member-photos\/[^/]+\/sq-[^/]*$/.test(url.split('?')[0]);
+
 @Injectable({ providedIn: 'root' })
 export class StorageService {
   constructor(private supabase: SupabaseService) {}
 
-  /** 上傳已裁切的 blob（跳過格式/大小驗證，由 component 負責） */
+  /** 上傳已裁切的方形 blob（跳過格式/大小驗證，由 component 負責） */
   async uploadCropped(
     blob: Blob,
     folder: 'members' | 'groups' | 'companies' | 'team'
   ): Promise<string> {
-    const filename = `${Date.now()}-${Math.random().toString(36).slice(2)}.jpg`;
+    const filename = `${SQUARE_PHOTO_PREFIX}${Date.now()}-${Math.random().toString(36).slice(2)}.jpg`;
     const path = `${folder}/${filename}`;
     const file = new File([blob], filename, { type: 'image/jpeg' });
     const { error } = await this.supabase.client.storage
