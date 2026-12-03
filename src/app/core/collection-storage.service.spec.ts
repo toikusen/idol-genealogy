@@ -93,6 +93,18 @@ describe('CollectionStorageService', () => {
     expect(localStorage.getItem(STORAGE_KEY)).toBe(newer);
   });
 
+  it('an older tab stops writing once a newer version has written, even before the storage event arrives', () => {
+    const service = create();
+    service.commit(draw('d1', [1]));
+    const newer = JSON.stringify({ version: DOC_VERSION + 1, entries: {}, future: 'field' });
+    localStorage.setItem(STORAGE_KEY, newer);
+
+    expect(service.commit(draw('d2', [2])).saved).toBeFalse();
+    service.setFast(true);
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(newer);
+    expect(service.issue()).toBe('newer');
+  });
+
   it('remembers the quick-open preference', () => {
     create().setFast(true);
     expect(stored().settings.fast).toBeTrue();

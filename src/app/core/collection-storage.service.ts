@@ -75,6 +75,12 @@ export class CollectionStorageService {
     if (!this.store || this.issueState() === 'newer') return this.docState();
     try {
       const { doc, status } = parseDoc(this.store.getItem(STORAGE_KEY));
+      // A newer site wrote it since we loaded (its storage event may not have reached us yet):
+      // stop here, so this older tab never overwrites data it does not understand.
+      if (status === 'newer') {
+        this.issueState.set('newer');
+        return this.docState();
+      }
       return status === 'corrupt' ? this.docState() : doc;
     } catch {
       return this.docState();
