@@ -134,7 +134,7 @@
         @switch (flow().phase) {
           @case ('sealed') {
             <div class="cx-stage__buttons">
-              <button type="button" class="cx-btn cx-btn--light" #tearBtn (click)="tearNow()">{{ t.tearNow }}</button>
+              <button type="button" class="cx-btn cx-btn--ghost" #tearBtn (click)="tearNow()">{{ t.tearNow }}</button>
               <button type="button" class="cx-btn cx-btn--ghost" (click)="skipPack()">{{ t.skipPack }}</button>
             </div>
           }

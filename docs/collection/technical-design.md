@@ -77,6 +77,14 @@ interface DrawResult { drawId: string; packId: string; cardIds: string[]; create
 
 - 已知且接受（PM 2026-12-03）：從 `/gacha?group=<id>` 進站時，預渲染的 HTML 是全偶像包，首屏會先載入 `pack-all` 再換成 `pack-group`，多一張圖（1x 約 34 KB／2x 約 93 KB）。
 - 已知限制（Seri 複審 49b1d35e，不改）：首頁卡包在全偶像／團體之間切換時，新的圖不經 decode 閘（首頁卡包本來就不能撕，只可能短暫空白），decode 閘只在卡包元件第一次畫出時檢查一次。
-- 已知限制（同上，不改）：`setPointerCapture` 失敗時（極少見），撕到一半在卡包外放開不會收到 pointerup，手勢會停在 tearing，要再撕需先在卡包上點一下讓 pointerup 送達；「直接撕開」按鈕不受影響。
+- 已知限制（同上，不改）：`setPointerCapture` 失敗時（極少見），撕到一半在卡包外放開不會收到 pointerup，手勢會停在 tearing，要再撕需先在卡包上點一下讓 pointerup 送達；「幫我撕開」按鈕不受影響。
+- 拖曳才撕（IDOL-018，取代 IDOL-016 的「點卡包＝撕開」）：
+  - 根因：IDOL-016 只有缺口上 44×44 px 的 grip 能開始拖曳（1440 時一半在卡包外），其他地方按下都算點擊，點擊直接 emit `tear`；所以 owner 點卡包就自動撕完，在封口中段拖則完全沒反應。
+  - 起點：封口一帶都可以（`inTearBand`）：卡包頂端到撕線下方 max(32 px, 14cqw)，整個寬度；袋身按下不撕。橫向移動超過 6 px 且橫多於直才算開始撕，否則交給捲頁（卡包 `touch-action: pan-y`，橫拖不被捲動搶走，直滑照常捲頁）。
+  - 方向：左右都可以，方向在開始撕的那一刻定；裂口永遠從左側缺口往右走（圖只有一個缺口），進度＝該方向位移／撕線長度，拖回去裂口跟著合上。
+  - 放開：< 60%（`TEAR_DONE` 沿用）彈回（`TEAR_BACK_MS` 200 ms × 已撕比例；reduced motion 直接歸零）；≥ 60% 或拖到底自動撕完。pointercancel、第二根手指（非 primary）一律不撕、彈回。彈回途中再按下會從當下位置接著撕。
+  - 點一下：不撕；封口輕晃（`seal-wiggle`，reduced motion 不晃）＋顯示提示「按住封口往旁邊拉開」。提示第一包自動出現，之後的包只在點擊後出現。
+  - 替代：「幫我撕開」次要（ghost）按鈕，開包時自動聚焦，Enter／Space 可撕；卡包本身不加 tab stop（按鈕已涵蓋鍵盤）。快速模式與 reduced motion 行為不變。
+  - 寫入：結果在進入 SEALED 前就寫入；`tear` 只把等待中的 promise resolve 一次，拖一半切頁／重整不會再寫（e2e 驗證）。
 - 撕口（PM 驗收 56bffa4a 後補強）：撕開的那段上蓋隨進度翹起（`flapLift`：最多 7°、上移 1.2cqw，放手保留當下角度），底下露出近黑深紫的袋內與鋸齒狀亮邊，撕到的位置有小翹角亮點；reduced motion 不旋轉，只讓上蓋離線 2cqw，裂縫仍看得到。E2E 用截圖像素量 40% 時的暗縫高度（≥ 5 CSS px，目前 7）。
 - 卡包張數（Item 269）：圖檔不含張數，`.pack-count` 以即時文字疊在袋身（1250×2050 座標右上對齊 (1138,1800)，Arial Narrow Bold 52px 的對應樣式），數字是這一包實際開出的張數（5、單抽 1、不足 5 人的團體為實際人數），單數 CARD、複數 CARDS；`aria-hidden`，張數由按鈕唸。

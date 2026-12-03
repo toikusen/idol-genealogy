@@ -342,7 +342,7 @@ export class GachaComponent implements OnDestroy {
     }
   }
 
-  /** "Tear it open", a tap on the pack, or a drag past the threshold. */
+  /** "Tear it for me" (button, Enter, Space) or a drag past the threshold; a tap on the pack does not tear. */
   protected tearNow(): void {
     this.onTear?.();
   }

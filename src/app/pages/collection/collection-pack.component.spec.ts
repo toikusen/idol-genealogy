@@ -98,26 +98,121 @@ describe('CollectionPackComponent', () => {
     fixture.destroy();
   });
 
-  it('tears on a new press even when the last one never got its pointerup', async () => {
+  /** Pointer events on the pack, in pack-relative px (the pack is 250 px wide). */
+  const pointer = (el: HTMLElement) => {
+    const pack = el.querySelector('.pack')!;
+    return (type: string, x: number, y: number, init: PointerEventInit = {}) => {
+      const box = pack.getBoundingClientRect();
+      pack.dispatchEvent(new PointerEvent(type, {
+        bubbles: true, clientX: box.left + x, clientY: box.top + y, pointerId: 1, isPrimary: true, pointerType: 'mouse', button: 0, ...init,
+      }));
+    };
+  };
+  const progress = (el: HTMLElement) => Number((el.querySelector('.rip') as HTMLElement).dataset['progress'] ?? 0);
+  /** A ready, tearable pack and its event helpers. CSS pouch: tear line 12 % down → 30 px, band to 30 + 35 = 65 px. */
+  const ready = async (reduced = false) => {
     const fixture = create();
+    fixture.componentRef.setInput('reduced', reduced);
     const el = fixture.nativeElement as HTMLElement;
     await until(() => !!el.querySelector('.grip'));
-    const send = (target: Element, type: string, x: number, y: number) => target.dispatchEvent(new PointerEvent(type, {
-      bubbles: true, clientX: x, clientY: y, pointerId: 1, isPrimary: true, pointerType: 'mouse', button: 0,
-    }));
-    const body = el.querySelector('.body')!;
-    const box = body.getBoundingClientRect();
-    // Pressed on the pack, dragged 20 px, released somewhere else: no pointerup reaches the pack.
-    send(body, 'pointerdown', box.left + 100, box.top + 100);
-    send(body, 'pointermove', box.left + 120, box.top + 100);
+    let tears = 0;
+    fixture.componentInstance.tear.subscribe(() => tears++);
+    return { fixture, el, send: pointer(el), tears: () => tears };
+  };
+  /** Press at (x, y), move `dx` across in a few steps, and leave the pointer down. */
+  const drag = (send: ReturnType<typeof pointer>, x: number, y: number, dx: number) => {
+    send('pointerdown', x, y);
+    for (let k = 1; k <= 5; k++) send('pointermove', x + (dx * k) / 5, y + 1);
+  };
 
-    const grip = el.querySelector('.grip')!.getBoundingClientRect();
-    const x = grip.left + grip.width / 2;
-    const y = grip.top + grip.height / 2;
-    send(el.querySelector('.grip')!, 'pointerdown', x, y);
-    send(el.querySelector('.grip')!, 'pointermove', x + 30, y);
-    send(el.querySelector('.grip')!, 'pointermove', x + 80, y);
-    expect(Number((el.querySelector('.rip') as HTMLElement).dataset['progress'])).toBeGreaterThan(0.2);
+  it('does not tear on a tap: the seal wiggles and the hint shows', async () => {
+    const { fixture, el, send, tears } = await ready();
+    send('pointerdown', 120, 40);
+    send('pointerup', 120, 40);
+    send('click', 120, 40);
+    send('pointerdown', 120, 300);
+    send('pointerup', 120, 300);
+    send('click', 120, 300);
+    expect(tears()).toBe(0);
+    expect(progress(el)).toBe(0);
+    expect(el.querySelector('.pack')!.classList).toContain('is-nudged');
+    fixture.destroy();
+  });
+
+  it('tears from anywhere in the seal band, not from the pouch below it', async () => {
+    const { fixture, el, send, tears } = await ready();
+    drag(send, 200, 300, 120);
+    expect(progress(el)).toBe(0);
+    send('pointerup', 320, 300);
+    drag(send, 120, 60, 80);
+    expect(progress(el)).toBeGreaterThan(0.25);
+    expect(tears()).toBe(0);
+    fixture.destroy();
+  });
+
+  it('springs back when let go short of 60 %, and the click after the drag is not a tap', async () => {
+    const { fixture, el, send, tears } = await ready(true);
+    drag(send, 60, 30, 100);
+    expect(progress(el)).toBeGreaterThan(0.35);
+    send('pointerup', 160, 31);
+    send('click', 160, 31);
+    expect(progress(el)).toBe(0);
+    expect(tears()).toBe(0);
+    expect(el.querySelector('.pack')!.classList).not.toContain('is-nudged');
+    fixture.destroy();
+  });
+
+  it('springs back over time without reduced motion', async () => {
+    const { fixture, el, send } = await ready();
+    drag(send, 60, 30, 100);
+    send('pointerup', 160, 31);
+    await until(() => progress(el) === 0, 1000);
+    expect(progress(el)).toBe(0);
+    fixture.destroy();
+  });
+
+  it('tears once when let go past 60 %, either way', async () => {
+    const { fixture, el, send, tears } = await ready(true);
+    drag(send, 200, 30, -170);
+    expect(progress(el)).toBeGreaterThan(0.6);
+    send('pointerup', 30, 31);
+    send('click', 30, 31);
+    expect(tears()).toBe(1);
+    fixture.destroy();
+  });
+
+  it('tears once the rip reaches the end, before the release', async () => {
+    const { fixture, send, tears } = await ready(true);
+    drag(send, 10, 30, 300);
+    expect(tears()).toBe(1);
+    send('pointerup', 310, 31);
+    expect(tears()).toBe(1);
+    fixture.destroy();
+  });
+
+  it('never tears on pointercancel, even past 60 %, and springs back', async () => {
+    const { fixture, el, send, tears } = await ready(true);
+    drag(send, 10, 30, 180);
+    expect(progress(el)).toBeGreaterThan(0.6);
+    send('pointercancel', 190, 31);
+    send('pointerup', 190, 31);
+    expect(tears()).toBe(0);
+    expect(progress(el)).toBe(0);
+    // A second finger is ignored.
+    drag(send, 10, 30, 40);
+    send('pointermove', 240, 31, { pointerId: 2, isPrimary: false });
+    send('pointerup', 240, 31, { pointerId: 2, isPrimary: false });
+    expect(progress(el)).toBeLessThan(0.3);
+    fixture.destroy();
+  });
+
+  it('tears on a new press even when the last one never got its pointerup', async () => {
+    const { fixture, el, send } = await ready();
+    // Pressed in the band, dragged sideways only 4 px (no tear yet), released somewhere else.
+    send('pointerdown', 100, 40);
+    send('pointermove', 104, 40);
+    drag(send, 20, 40, 80);
+    expect(progress(el)).toBeGreaterThan(0.2);
     fixture.destroy();
   });
 });
