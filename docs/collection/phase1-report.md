@@ -6,7 +6,7 @@
 
 ```sh
 pnpm install
-npx ng serve --port 4320 --no-hmr     # 4311 留給 PM
+npx ng serve --port 4320 --no-hmr     # 4311 留給 PM；4320 被占用就換一個
 # http://localhost:4320/gacha
 # http://localhost:4320/collection
 # http://localhost:4320/gacha?group=<group uuid>
@@ -37,8 +37,8 @@ npx ng serve --port 4320 --no-hmr     # 4311 留給 PM
 
 | 種類 | 指令 | 結果 |
 |---|---|---|
-| Unit（全站） | `npx ng test --watch=false --browsers=ChromeHeadless` | 1035／1035 通過（Phase 0 時 988，新增 47） |
-| E2E（Playwright, Chrome） | `npx playwright test` | 4／4 通過：主流程＋重新整理後收藏仍在、跳過不改變結果（preparing 與 reveal 兩個時點）、連點只寫一次、reduced motion＋鍵盤＋aria-live＋Esc |
+| Unit（全站） | `npx ng test --watch=false --browsers=ChromeHeadless` | 1046／1046 通過（Phase 0 時 988；審查修正後再加 11） |
+| E2E（Playwright, Chrome） | `npx playwright test`（4320 被占用時：自行 `ng serve --port 4330` 後 `E2E_BASE_URL=http://localhost:4330 npx playwright test`） | 7／7 通過：主流程＋重新整理後收藏仍在、跳過不改變結果（preparing 與 reveal 兩個時點）、連點只寫一次、reduced motion＋鍵盤＋aria-live＋Esc、首次造訪 375×667／390×844／1024×768 cookie banner 不蓋住卡包切換／快速開包／兩個開包按鈕 |
 | Middleware | `pnpm test:functions` | 7／7 通過（新增 /collection noindex 一項） |
 | Production build | `pnpm build` | exit 0，749 routes prerendered，無 budget 警告。gacha chunk 46.56 kB（傳輸 12.07 kB），initial total 711.83 kB |
 
@@ -54,7 +54,7 @@ Unit 涵蓋：等機率分布（卡方）、包內不重複、小池／空池、
 
 ### Cookie banner／廣告實際遮擋
 
-- 首次造訪 390 寬：cookie banner 蓋住「快速模式」開關與下方說明區；卡包本體與兩個開包按鈕仍可見可點。按下同意／拒絕後不再出現。
+- 首次造訪：「快速開包」開關已移到卡包切換那一排；高度 ≤ 800px 的螢幕（375×667、1024×768）卡包縮小、隱藏英文 eyebrow。五個寬度實測卡包切換、快速開包、兩個開包按鈕都在 banner 上方（截圖腳本的 `coveredByCookieBanner` 皆為空，e2e 也有檢查）。banner 仍蓋住下方的說明區，按下同意後不再出現。
 - 開包舞台（z-index 3000）在 banner 之上，開包流程中不會被蓋。
 - /gacha 版面內沒有廣告位；既有全站廣告元件未改動，本機 dev 未載入廣告腳本，**實際廣告遮擋待驗證**。
 
@@ -65,7 +65,7 @@ Unit 涵蓋：等機率分布（卡方）、包內不重複、小池／空池、
 | 「找不到你的偶像」連到 `/guide`，不是直接開「提案新增」 | 既有提案面板沒有可直接開啟的 URL；要加就得改既有頁面行為 |
 | 下架只能用 RPC／SQL，沒有管理介面 | Phase 1 範圍外；步驟寫在 launch.md |
 | migration 未套用前，卡的團體 id 由團名對應 | `get_sukigao_candidates` 只回團名；同名團體會對錯（目前資料無重名） |
-| Analytics 事件不帶成員或團體 id | 避免任何人能從事件比較成員人氣（§2）。多了一個 `collection_entry_click` 事件量入口 |
+| Analytics 事件不帶成員或團體 id；COLLECTION 頁送給 GA 的 page_location 去掉 `?group=` 並把 `/collection/groups/<id>` 合併成 `/collection/groups` | 避免任何人能從 GA 排出各團開包數或比較人氣（§2）。多了一個 `collection_entry_click` 事件量入口 |
 | 開包舞台不處理瀏覽器上一頁 | 上一頁會直接離開 /gacha；收藏在開包前就已寫入，不會遺失 |
 | 沒有左右滑動切換卡包 | 用選擇器即可，避免和卡片傾斜手勢衝突 |
 | 收藏寫入時機：抽完立刻寫，動畫之後才顯示 | 這樣跳過、關頁、動畫中斷都不會掉包或重寫 |
@@ -80,7 +80,8 @@ Unit 涵蓋：等機率分布（卡方）、包內不重複、小池／空池、
 - VoiceOver／TalkBack 實際朗讀（只驗證了 aria-live 內容與焦點移動）。
 - Web Share 在手機上真的帶檔案分享到 X／IG。
 - 深色主題：COLLECTION 頁刻意維持紙色，未在深色主題下逐頁檢查周邊站框。
-- migration 122 與 RPC 路徑（未套用，`COLLECTION_RPC_LIVE=false`）。`functions/api/collection-cards.ts` 沒有實際跑過。
+- migration 122 在正式庫的行為（未套用，`COLLECTION_RPC_LIVE=false`）。只在本機 PostgreSQL 17 以 stub 表跑過：團體去重、id／團名對齊、SQL Editor 呼叫 `set_collection_card_status` 會丟 42501、直接 upsert 下架／恢復、回復用的 drop。`functions/api/collection-cards.ts` 沒有實際跑過。
+- GA 實際收到的 page_location／page_referrer（只驗證了送給 gtag 的參數）。
 - Windows 上的字型（無 Hiragino／Mincho 時的替代字）。
 - Production 環境的廣告實際遮擋。
 - Cloudflare 上 `/collection` 的 `X-Robots-Tag` 實際回應（只跑了 middleware 單元測試）。
@@ -95,6 +96,6 @@ Unit 涵蓋：等機率分布（卡方）、包內不重複、小池／空池、
 - 收藏只在這個瀏覽器，換手機或清資料就沒了（頁面有寫明）。
 
 偶像營運角度：
-- 沒有自助下架；要找站方用 SQL／RPC 處理，且最多約 10 分鐘才全面生效。
+- 沒有自助下架；要找站方用 SQL／RPC 處理，一般最多約 10 分鐘全面生效，碰上 Supabase 故障時 edge 的 stale 副本可能讓它最長 1 小時內又出現（急件要改 CACHE_VERSION 重新部署）。上線前（RPC_LIVE=false）完全沒有單卡下架管道。
 - 無法指定代表照片或提供卡面專用照片。
 - 頁面固定紙色，不跟站內深色主題。
