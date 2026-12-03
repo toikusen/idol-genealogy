@@ -39,7 +39,7 @@ describe('reloadOntoNewVersion', () => {
     const store = new Map<string, string>(opts.lastReload === undefined ? [] : [['swStaleReload', String(opts.lastReload)]]);
     const reload = jasmine.createSpy('reload');
     const w = {
-      location: { reload },
+      location: { pathname: '/gacha', reload },
       sessionStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) },
     } as unknown as Window;
     const sw = {
@@ -82,6 +82,19 @@ describe('reloadOntoNewVersion', () => {
     const { w, sw, reload } = setup({ found: true, stale: true, lastReload: NOW - STALE_RELOAD_GUARD_MS });
     expect(await reloadOntoNewVersion(sw, w, NOW)).toBeTrue();
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not reload a visitor who left the 404 while the new version was downloading', async () => {
+    const during = setup({ found: true, stale: true });
+    during.sw.checkForUpdate.and.callFake(() => { (during.w.location as { pathname: string }).pathname = '/'; return Promise.resolve(true); });
+    expect(await reloadOntoNewVersion(during.sw, during.w, NOW)).toBeFalse();
+    expect(during.sw.activateUpdate).not.toHaveBeenCalled();
+
+    const after = setup({ found: true, stale: true });
+    after.sw.activateUpdate.and.callFake(() => { (after.w.location as { pathname: string }).pathname = '/'; return Promise.resolve(true); });
+    expect(await reloadOntoNewVersion(after.sw, after.w, NOW)).toBeFalse();
+    expect(during.reload).not.toHaveBeenCalled();
+    expect(after.reload).not.toHaveBeenCalled();
   });
 
   it('stays on the 404 when offline or without a service worker', async () => {

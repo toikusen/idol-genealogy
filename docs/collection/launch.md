@@ -19,6 +19,7 @@ E2E_BASE_URL=http://idolmaps.com E2E_HOST_MAP=127.0.0.1:8790 npx playwright test
 
 預期：`/gacha`、`/groups`、`/companies`、`/members`、`/` 為 200；`/gacha/`、`/collection/` 為 301 到無斜線版本（只跳一次）；`/gacha?group=` 200 且 `X-Robots-Tag: noindex, follow`；`/collection*` 200 且 `X-Robots-Tag: noindex, nofollow`；e2e 全過。
 
+- 這次部署有新增路由時，還要跑 `e2e/sw-update.spec.ts`（見下面「新增路由時：舊 service worker 升級測試」）。
 - `--compatibility-date`：wrangler 4.93 內建的 runtime 最新只支援到 2026-05-25，不指定會用今天的日期而啟動失敗。
 - `E2E_HOST_MAP` 模式下，e2e 把 `idolmaps.com`（含 Chrome 因 HSTS 升級成 https 的請求）轉送到本機 Pages 並帶正式站 Host，同時封鎖 Service Worker（它的請求會繞過 Playwright 直達正式站）與 AdSense（自動廣告的插頁 `#google_vignette` 會攔下連結點擊）。
 

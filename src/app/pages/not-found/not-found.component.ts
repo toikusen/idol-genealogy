@@ -60,12 +60,15 @@ export async function reloadOntoNewVersion(
   now = Date.now(),
 ): Promise<boolean> {
   if (!sw?.isEnabled) return false;
+  const path = w.location.pathname;
   try {
     if (now - Number(w.sessionStorage.getItem(STALE_RELOAD_KEY)) < STALE_RELOAD_GUARD_MS) return false;
     // Resolves false when the worker already downloaded the new version on its own, hence the ignore.
     await sw.checkForUpdate().catch(() => false);
+    // The download can take a while on a slow network: a visitor who has moved on must not be reloaded.
+    if (w.location.pathname !== path) return false;
     // True only when this tab was still on an older version than the worker's latest: a real 404 stays put.
-    if (!(await sw.activateUpdate())) return false;
+    if (!(await sw.activateUpdate()) || w.location.pathname !== path) return false;
     w.sessionStorage.setItem(STALE_RELOAD_KEY, String(now));
   } catch { return false; }
   w.location.reload();
