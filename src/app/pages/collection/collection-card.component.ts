@@ -36,12 +36,7 @@ export const isDiscPhoto = (url: string | null) =>
          [class.no-color]="!card().color" [class.no-roman]="hideRoman()" [style.--mc]="card().color">
       <div class="tilt">
         <div class="inner">
-          <div class="face back" aria-hidden="true">
-            <div class="back__frame">
-              <img class="back__mark" src="/collection/idolmaps-symbol.svg" alt="" width="256" height="256">
-              <span class="back__label">COLLECTION</span>
-            </div>
-          </div>
+          <div class="face back" aria-hidden="true"></div>
           <div class="face front">
             <div class="photo" [class.is-disc]="disc()">
               @if (!missing() && card().photo && !failed()) {

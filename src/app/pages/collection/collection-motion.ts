@@ -7,6 +7,8 @@ export interface Motion {
   /** The pack travels from the page to the middle of the stage. */
   focus: number;
   deal: number; stagger: number; flip: number;
+  /** "Flip all": the gap between one card starting to turn and the next. */
+  flipStagger: number;
   /** Longest the reveal waits for photos once the pack is open. */
   imageGrace: number;
   /** Beat between the last flip and the results layout. */
@@ -20,10 +22,11 @@ export interface Motion {
 export type MotionMode = 'full' | 'fast' | 'reduced';
 
 export const MOTION: Record<MotionMode, Motion> = {
-  full: { focus: 320, deal: 480, stagger: 70, flip: 360, imageGrace: 500, settle: 650, skipPack: false, reduced: false },
-  fast: { focus: 0, deal: 220, stagger: 25, flip: 220, imageGrace: 0, settle: 150, skipPack: true, reduced: false },
+  // IDOL-021 prototype: backs land in 360 ms, 35 ms apart; flip-all turns five cards in 4 × 120 + 420 = 900 ms.
+  full: { focus: 320, deal: 360, stagger: 35, flip: 420, flipStagger: 120, imageGrace: 500, settle: 650, skipPack: false, reduced: false },
+  fast: { focus: 0, deal: 220, stagger: 25, flip: 220, flipStagger: 40, imageGrace: 0, settle: 150, skipPack: true, reduced: false },
   // Reduced motion still waits for the tear; it cuts from the torn pack to the same row of card backs.
-  reduced: { focus: 120, deal: 0, stagger: 0, flip: 150, imageGrace: 400, settle: 200, skipPack: false, reduced: true },
+  reduced: { focus: 120, deal: 0, stagger: 0, flip: 120, flipStagger: 0, imageGrace: 400, settle: 200, skipPack: false, reduced: true },
 };
 
 /** Reduced motion wins over the fast-mode preference. */

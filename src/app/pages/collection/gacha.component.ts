@@ -425,8 +425,24 @@ export class GachaComponent implements OnDestroy {
     slot?.querySelector('button')?.focus({ preventScroll: true });
   }
 
-  protected revealEverything(): void {
-    this.flow.update(revealAll);
+  /** "Flip all": the face-down cards turn one after another, `flipStagger` apart; reduced motion, all at once. */
+  protected async revealEverything(): Promise<void> {
+    const { flipStagger } = this.motion();
+    const run = this.run;
+    const down = this.flow().revealed.flatMap((up, i) => (up ? [] : [i]));
+    if (!flipStagger || !run) {
+      this.flow.update(revealAll);
+      this.checkAllRevealed();
+      return;
+    }
+    try {
+      for (const [k, i] of down.entries()) {
+        if (k) await wait(flipStagger, run.signal);
+        this.flow.update(s => revealCard(s, i));
+      }
+    } catch {
+      return; // skipped or closed mid-way: finish() shows every card anyway
+    }
     this.checkAllRevealed();
   }
 
@@ -557,8 +573,7 @@ export class GachaComponent implements OnDestroy {
       ], {
         duration: motion.deal,
         delay: i * motion.stagger,
-        // Slight overshoot: the card arrives with a little momentum, then settles once.
-        easing: 'cubic-bezier(0.2, 0.9, 0.3, 1.08)',
+        easing: 'cubic-bezier(0.16, 0.8, 0.24, 1)',
         fill: 'backwards',
       });
     });
