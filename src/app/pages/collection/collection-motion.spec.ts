@@ -1,4 +1,5 @@
-import { MOTION, motionMode, newDrawId } from './collection-motion';
+import { PACK_SIZE } from '../../core/collection-draw';
+import { FLIP_ALL_MS, flipAllDuration, MOTION, motionMode, newDrawId } from './collection-motion';
 
 describe('collection motion', () => {
   it('lets reduced motion win over the quick-open preference', () => {
@@ -24,7 +25,7 @@ describe('collection motion', () => {
   it('flip-all turns five cards in 900 ms, 120 ms apart (IDOL-021)', () => {
     const m = MOTION.full;
     expect(m.flipStagger).toBe(120);
-    expect(m.flipStagger * 4 + m.flip).toBe(900);
+    expect(flipAllDuration(m, PACK_SIZE)).toBe(FLIP_ALL_MS);
   });
 
   it('mints a different draw id every time', () => {

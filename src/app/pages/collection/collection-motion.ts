@@ -19,10 +19,16 @@ export interface Motion {
   reduced: boolean;
 }
 
+/** Ui's budget for "flip all" on a five-card pack (IDOL-021): from the press to the last card face up. */
+export const FLIP_ALL_MS = 900;
+
+/** "Flip all" on `n` face-down cards: the last one starts `n - 1` staggers in and takes one flip. */
+export const flipAllDuration = (m: Motion, n: number) => (n > 0 ? m.flipStagger * (n - 1) + m.flip : 0);
+
 export type MotionMode = 'full' | 'fast' | 'reduced';
 
 export const MOTION: Record<MotionMode, Motion> = {
-  // IDOL-021 prototype: backs land in 360 ms, 35 ms apart; flip-all turns five cards in 4 × 120 + 420 = 900 ms.
+  // IDOL-021 prototype: backs land in 360 ms, 35 ms apart; flip-all turns five cards within FLIP_ALL_MS.
   full: { focus: 320, deal: 360, stagger: 35, flip: 420, flipStagger: 120, imageGrace: 500, settle: 650, skipPack: false, reduced: false },
   fast: { focus: 0, deal: 220, stagger: 25, flip: 220, flipStagger: 40, imageGrace: 0, settle: 150, skipPack: true, reduced: false },
   // Reduced motion still waits for the tear; it cuts from the torn pack to the same row of card backs.

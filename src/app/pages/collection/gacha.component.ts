@@ -97,6 +97,8 @@ export class GachaComponent implements OnDestroy {
     return this.flow().cards.map(id => byId?.get(id)).filter((c): c is CollectionCard => !!c);
   });
   protected readonly revealedCount = computed(() => this.flow().revealed.filter(Boolean).length);
+  /** "Flip all" is turning the cards one by one: its button waits. */
+  protected readonly flipping = signal(false);
   protected readonly inPack = computed(() => ['preparing', 'sealed', 'opening'].includes(this.flow().phase));
   protected readonly showPack = computed(() => this.inPack() || this.packLeaving());
   protected readonly firstHint = signal(true);
@@ -435,6 +437,7 @@ export class GachaComponent implements OnDestroy {
       this.checkAllRevealed();
       return;
     }
+    this.flipping.set(true);
     try {
       for (const [k, i] of down.entries()) {
         if (k) await wait(flipStagger, run.signal);
@@ -442,6 +445,8 @@ export class GachaComponent implements OnDestroy {
       }
     } catch {
       return; // skipped or closed mid-way: finish() shows every card anyway
+    } finally {
+      this.flipping.set(false);
     }
     this.checkAllRevealed();
   }
