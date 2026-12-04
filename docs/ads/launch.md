@@ -20,3 +20,18 @@
 - 待確認：固定 280px 版位的實際廣告填充率，上線後看 AdSense 報表。
 - 量測規則：不要對正式站跑會載入廣告的自動化量測（會產生真實 AdSense 曝光與 GA 假流量）。量測只用本機 wrangler 並攔下 Google 廣告與 GA 請求。當時的量測腳本不在 repo；截圖在 `~/.orca/bots/ui/artifacts/idol-ads-shots/`（不進版控）。
 - 回復：`git revert -m 1 38359a00` 後 push master。不涉及資料庫。
+
+## IDOL-AD-02 頁面載入資料時不再跳動（2026-12-04）
+
+- 起因：IDOL-AD-01 量測時留下的「未處理」項目：頁面自己載入資料時替換內容，把下方內容推走。owner 規則：任何頁面載入時都不能跳動。Seri 複審 PR #9 可合。純前端，沒有 migration、沒動正式資料庫或 storage。
+- 原因：`/events`、`/collection`、`/wanted`、`/contributors` 載入中只顯示一行「載入中…」，資料回來後整塊長高，下方的月曆 iframe／說明／頁尾被推出畫面；`/events` 的相關團體標籤在活動之後約 1 秒才補上，每張卡片再長高一次；`/sukigao` 範圍／人數選項（各寬度皆 267px）在 pool 回來後才出現，推走開始按鈕。
+- 內容：
+  - `/events`：今日之後的區塊在任何狀態（載入中、讀取失敗、14 天內沒有活動、內容很短）都至少一整屏高（`.upcoming-section { min-height: 100vh }`），下方 Google 行事曆 iframe 一開始就在首屏之外、之後不會移動；團體清單改為和行事曆同時抓（原本依序）。
+  - `/collection`、`/contributors`、`/wanted`：載入中區塊 `min-height: 100vh`。
+  - `/sukigao`：載入中的說明行保留 16.7rem（= `.sk-setup` + 人數說明的實測 267px；改 `.sk-setup` 要重新量）。
+- CLS（本機 `wrangler pages dev --compatibility-date=2026-05-25`，攔下全部 Google 廣告與 GA 請求；修正前 → 後，桌機 1440／手機 390）：`/events` 0.465／0.509 → 0／0；`/collection` 0.065／0.108 → 0／0；`/wanted` 0.048／0.120 → 0／0；`/contributors` 0.074／0.149 → 0／0；`/sukigao` 0.015／0.045 → 0.002／0。行事曆 API 被擋（讀取失敗）時 `/events` 0／0。合併前在含 PR #8 的 master 上量 33 條路由 × 2 寬度，最大 0.011（`/privacy` 手機，JF Openhuninn 字型 `font-display: swap` 換字，不是資料載入）。
+- 合併 commit：`54c90efc`（`--no-ff` 合併 `toikusen/fix-idol-maps-data` 的 3b523728），2026-12-04 15:25:53 CST push。合併前 production build（重工鎖下）、單元測試 1093/1093、`pnpm run verify:prod-sim` PASS（核心頁 8/8、預渲染 750/750）、PR #9 checks 全綠。
+- Cloudflare Pages（idol-maps）部署完成：2026-12-04 15:28:01 CST（GitHub check 07:28:01Z）。GitHub Pages 的 `build` 失敗是既有狀況（cdc2bb0f 也失敗），和這次無關。
+- 正式站 curl：`/` 200、`/events` 200；引用 `main-JDSOIEWX.js`，正式站檔案與本機 build 的 sha256 相同（59419de7b40403ab…）。
+- 量測：上線前曾對正式站跑過一次（12 次頁面載入，當時未攔廣告），之後只用本機 wrangler。量測腳本不在 repo；截圖與表格在 `~/.orca/bots/ui/artifacts/idol-ads-shots/data-cls/`（不進版控）。
+- 回復：`git revert -m 1 54c90efc` 後 push master。不涉及資料庫。
