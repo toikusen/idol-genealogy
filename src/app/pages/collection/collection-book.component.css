@@ -2,6 +2,8 @@
 .bk__title { margin: 0; font: 600 clamp(24px, 6vw, 34px)/1.25 var(--serif-jp); letter-spacing: 0.04em; }
 .bk__lead { margin: 8px 0 0; max-width: 640px; font-size: 13px; line-height: 1.7; color: var(--ink-soft); }
 .bk__state { margin: 32px 0; font-size: 14px; color: var(--ink-soft); }
+/* Holds the book's space while the catalog loads so the footer note never jumps. */
+.bk__state--loading { min-height: 100vh; }
 
 .bk__stats { display: flex; gap: 32px; margin: 20px 0 0; }
 .bk__stats div { display: grid; gap: 2px; }

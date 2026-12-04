@@ -517,6 +517,7 @@
 }
 
 .upcoming-section { margin-top: 32px; }
+.upcoming-section--loading { min-height: 100vh; }
 
 .upcoming-day + .upcoming-day { margin-top: 22px; }
 

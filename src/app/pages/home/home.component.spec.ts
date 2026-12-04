@@ -484,6 +484,32 @@ describe('HomeComponent', () => {
       discardPeriodicTasks();
     }));
 
+    it('holds the schedule space while loading and fetches groups alongside the calendar', fakeAsync(async () => {
+      let resolveBase!: (r: any) => void;
+      const stub = calendarStub([]);
+      stub.getSchedule.and.returnValues(
+        new Promise(r => { resolveBase = r; }),
+        Promise.resolve(scheduleResult()),
+      );
+      const getAll = jasmine.createSpy().and.returnValue(Promise.resolve([group()]));
+      await setupEvents(stub, { getAll });
+
+      const fixture = TestBed.createComponent(HomeComponent);
+      fixture.detectChanges();
+      tick();
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('.upcoming-section--loading')).toBeTruthy();
+      expect(getAll).toHaveBeenCalled();
+
+      resolveBase(scheduleResult());
+      tick();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.upcoming-section--loading')).toBeNull();
+      expect(fixture.nativeElement.querySelector('.upcoming-section')).toBeTruthy();
+      discardPeriodicTasks();
+    }));
+
     it('still renders events when the group catalog fails, with no chips and no error', fakeAsync(async () => {
       const stub = calendarStub([
         scheduleResult({ today: { dayKey: '2026-08-12', carryover: [], allDay: [], timed: [scheduleEvent()] } }),

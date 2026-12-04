@@ -132,6 +132,9 @@
       </div>
     }
   </div>
+} @else if (!scheduleLoaded) {
+  <!-- Holds the schedule's space so the calendar below never jumps when it loads. -->
+  <div class="upcoming-section upcoming-section--loading" aria-hidden="true"></div>
 }
 
 <!-- Timeline row: time column + card. Used for today and every upcoming day. -->

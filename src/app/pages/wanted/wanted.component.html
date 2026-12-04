@@ -24,7 +24,7 @@
     </div>
 
     @if (loading) {
-      <div class="text-center py-20" style="color: var(--text-secondary);">載入中…</div>
+      <div class="text-center py-20 min-h-screen" style="color: var(--text-secondary);">載入中…</div>
     } @else if (error) {
       <div class="text-center py-20 text-red-400">載入失敗，請稍後再試。</div>
     } @else {

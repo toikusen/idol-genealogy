@@ -48,6 +48,11 @@ export class ScheduleComponent implements OnInit, OnDestroy {
     if (this.scheduleLoading || this.scheduleLoaded) return;
     this.scheduleLoading = true;
     const epoch = ++this.scheduleEpoch;
+    // Started alongside the calendar so the chips usually land with the
+    // events instead of growing every card a second later.
+    const groupsPromise = this.groupService.getAll()
+      .then(all => all.filter(isPublicGroupRecord).map(sanitizePublicGroupRecord))
+      .catch(() => [] as Group[]);
     try {
       // Render the schedule before the group catalog arrives; chips are an
       // enhancement and must never gate the events themselves.
@@ -57,9 +62,7 @@ export class ScheduleComponent implements OnInit, OnDestroy {
       this.scheduleLoaded = true;
       if (base.status !== 'ok') return;
 
-      const groups = await this.groupService.getAll()
-        .then(all => all.filter(isPublicGroupRecord).map(sanitizePublicGroupRecord))
-        .catch(() => [] as Group[]);
+      const groups = await groupsPromise;
       if (epoch !== this.scheduleEpoch || this.destroyed || groups.length === 0) return;
 
       const enriched = await this.googleCalendarService.getSchedule(groups);
