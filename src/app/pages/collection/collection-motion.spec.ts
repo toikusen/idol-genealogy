@@ -1,4 +1,5 @@
-import { MOTION, motionMode, newDrawId } from './collection-motion';
+import { PACK_SIZE } from '../../core/collection-draw';
+import { FLIP_ALL_MS, flipAllDuration, MOTION, motionMode, newDrawId } from './collection-motion';
 
 describe('collection motion', () => {
   it('lets reduced motion win over the quick-open preference', () => {
@@ -17,6 +18,14 @@ describe('collection motion', () => {
   it('reduced motion has nothing that travels', () => {
     expect(MOTION.reduced.reduced).toBeTrue();
     expect(MOTION.reduced.deal + MOTION.reduced.stagger).toBe(0);
+    expect(MOTION.reduced.flipStagger).toBe(0);
+    expect(MOTION.reduced.flip).toBe(120); // the faces cross-fade
+  });
+
+  it('flip-all turns five cards in 900 ms, 120 ms apart (IDOL-021)', () => {
+    const m = MOTION.full;
+    expect(m.flipStagger).toBe(120);
+    expect(flipAllDuration(m, PACK_SIZE)).toBe(FLIP_ALL_MS);
   });
 
   it('mints a different draw id every time', () => {

@@ -115,7 +115,7 @@ interface Gesture { id: number; x: number; y: number; length: number; dir: 1 | -
       <div class="shadow" data-part="sink"></div>
       <div class="wall" data-part="wall"></div>
       <div class="stack" #stack aria-hidden="true">
-        <i></i><i></i><i><img src="/collection/idolmaps-symbol.svg" alt=""></i>
+        <i></i><i></i><i></i>
       </div>
       <div class="body" data-part="body">
         <div class="art"><ng-container *ngTemplateOutlet="pic; context: { $implicit: baseStem() }" /></div>

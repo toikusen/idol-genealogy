@@ -185,6 +185,18 @@
   list-style: none;
 }
 .cx-cards li { flex: none; width: var(--cw); }
+/* A warm bloom behind the row as the backs land (IDOL-021 prototype: 700 ms, settles at a quarter). */
+.cx-stage[data-phase='reveal'] .cx-cards { position: relative; isolation: isolate; }
+.cx-stage[data-phase='reveal'] .cx-cards::before {
+  content: '';
+  position: absolute;
+  inset: -6%;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse, #e9ae792a, transparent 69%);
+  animation: cx-bloom 700ms both;
+}
+@keyframes cx-bloom { 0% { opacity: 0; } 45% { opacity: 1; } 100% { opacity: 0.25; } }
 
 .cx-slot {
   display: block;
@@ -253,5 +265,6 @@
   .cx-stage__dim, .cx-stage__summary { animation-duration: 0.15s; }
   .cx-stage__summary { transform: none; }
   .cx-stage__pack.is-leaving { animation: cx-fade-out 0.15s linear forwards; }
+  .cx-stage[data-phase='reveal'] .cx-cards::before { display: none; }
 }
 @keyframes cx-fade-out { to { opacity: 0; } }

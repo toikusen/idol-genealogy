@@ -144,13 +144,14 @@
               <div class="cx-stage__buttons">
                 <button type="button" class="cx-btn cx-btn--light" #soloBtn (click)="soloStep()">{{ soloAction() }}</button>
                 @if (cards().length > 1 && revealedCount() < cards().length) {
-                  <button type="button" class="cx-btn cx-btn--ghost" (click)="revealEverything()">{{ t.revealAll }}</button>
+                  <button type="button" class="cx-btn cx-btn--ghost" [disabled]="flipping()" (click)="revealEverything()">{{ t.revealAll }}</button>
                 }
               </div>
             } @else {
               <p class="cx-stage__hint">{{ t.tapToReveal }}・{{ t.revealed(revealedCount(), cards().length) }}</p>
               @if (cards().length > 1) {
-                <button type="button" class="cx-btn cx-btn--light" (click)="revealEverything()">{{ t.revealAll }}</button>
+                <button type="button" class="cx-btn cx-btn--light" [disabled]="flipping() || revealedCount() === cards().length"
+                        (click)="revealEverything()">{{ t.revealAll }}</button>
               }
             }
           }

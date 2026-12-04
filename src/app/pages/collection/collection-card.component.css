@@ -30,7 +30,7 @@
   transition: transform 0.18s ease-out;
 }
 
-.inner { transition: transform var(--flip, 360ms) cubic-bezier(0.3, 0.1, 0.2, 1); }
+.inner { transition: transform var(--flip, 420ms) cubic-bezier(0.42, 0, 0.58, 1); }
 .is-up .inner { transform: rotateY(180deg); }
 
 .face {
@@ -43,44 +43,27 @@
   box-shadow: 0 0.5cqw 1.2cqw rgba(20, 16, 30, 0.2), 0 1.6cqw 4cqw rgba(20, 16, 30, 0.16);
 }
 
-/* ── Back: one design for every card, nothing about the member ── */
-.back {
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-50 -50 100 100'%3E%3Cg fill='%23f0eade'%3E%3Ccircle cx='0' cy='-19' r='16.5'/%3E%3Ccircle cx='18.07' cy='-5.87' r='16.5'/%3E%3Ccircle cx='11.17' cy='15.37' r='16.5'/%3E%3Ccircle cx='-11.17' cy='15.37' r='16.5'/%3E%3Ccircle cx='-18.07' cy='-5.87' r='16.5'/%3E%3C/g%3E%3Ccircle r='4' fill='%23f6f2e9'/%3E%3C/svg%3E") 0 0 / 20cqw 20cqw,
-    var(--paper);
-}
+/* ── Back: one design for every card, nothing about the member ──
+   "開演前的花窗" (IDOL-021). The stem carries the art round: /*.webp is cached for 30 days (public/_headers). */
+.back { background: #3a2f4f url('/collection/card-back-r1.webp') center / cover; }
 
-.back__frame {
+/* Light through the glass as the backs land (prototype: 540 ms in, 1.6 s). Only on the opening stage. */
+.back::after,
+.front::after {
+  content: '';
   position: absolute;
-  inset: 5cqw;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4cqw;
-  border: 0.35cqw solid var(--ink);
-  border-radius: 2cqw;
-  outline: 0.2cqw solid rgba(33, 27, 56, 0.35);
-  outline-offset: -1.6cqw;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
 }
+.back::after { background: radial-gradient(ellipse at 52% 58%, #ffdfaa66, transparent 32%); }
+:host-context(.cx-stage[data-phase='reveal']) .back::after { animation: glass 1.6s 540ms both; }
+@keyframes glass { 45% { opacity: 0.65; } }
 
-/* A plain Blush disc behind the mark keeps the pattern out of its clear space. */
-.back__mark {
-  width: 46cqw;
-  height: 46cqw;
-  padding: 7cqw;
-  border-radius: 50%;
-  background: #fdf4f9;
-  box-shadow: 0 0 0 0.3cqw var(--ink);
-}
-
-.back__label {
-  padding: 1.2cqw 3cqw 1cqw 4.4cqw;
-  background: var(--paper);
-  color: var(--ink);
-  font: 600 5.4cqw/1 var(--serif-latin);
-  letter-spacing: 1.4cqw;
-}
+/* A warm edge catches the light half way through the turn. */
+.front::after { border-radius: inherit; border-left: 0.8cqw solid #ffe4b7; }
+:host-context(.cx-stage) .is-up .front::after { animation: edge 210ms 195ms; }
+@keyframes edge { 30% { opacity: 0.85; } }
 
 /* ── Front: the photo is the card ── */
 .front {
@@ -231,8 +214,9 @@
 @media (prefers-reduced-motion: reduce) {
   /* No rotation: the faces swap with a short fade instead. */
   .inner, .is-up .inner, .is-tilt .tilt { transform: none; transition: none; }
-  .front { transform: none; opacity: 0; transition: opacity 0.15s linear; }
-  .back { transition: opacity 0.15s linear; }
+  .front { transform: none; opacity: 0; transition: opacity 120ms linear; }
+  .back { transition: opacity 120ms linear; }
+  .back::after, .front::after { animation: none !important; }
   .is-up .front { opacity: 1; }
   .is-up .back { opacity: 0; }
   .new { animation: none; }

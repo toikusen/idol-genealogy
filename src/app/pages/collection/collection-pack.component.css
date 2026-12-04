@@ -329,18 +329,16 @@
 }
 .is-opening .stack { opacity: 1; }
 
+/* The same back as the cards (collection-card.component.css). */
 .stack i {
   position: absolute;
   inset: 0;
-  display: grid;
-  place-items: center;
   border-radius: 3.2cqw;
-  background: #f6f2e9;
-  box-shadow: inset 0 0 0 0.3cqw rgba(33, 27, 56, 0.25), inset 0 0 0 3.6cqw #f6f2e9, inset 0 0 0 3.9cqw #211b38, 0 0.4cqw 1.2cqw rgba(20, 16, 30, 0.3);
+  background: #3a2f4f url('/collection/card-back-r1.webp') center / cover;
+  box-shadow: 0 0.4cqw 1.2cqw rgba(20, 16, 30, 0.3);
 }
 .stack i:nth-child(1) { transform: translate(-1.2cqw, 1.4cqw) rotate(-1.6deg); }
 .stack i:nth-child(2) { transform: translate(1cqw, 0.7cqw) rotate(1.1deg); }
-.stack img { width: 34%; }
 
 :host(.is-spent) .stack { opacity: 0; }
 
