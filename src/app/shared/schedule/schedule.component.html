@@ -132,9 +132,9 @@
       </div>
     }
   </div>
-} @else if (!scheduleLoaded) {
-  <!-- Holds the schedule's space so the calendar below never jumps when it loads. -->
-  <div class="upcoming-section upcoming-section--loading" aria-hidden="true"></div>
+} @else {
+  <!-- Loading or failed: holds the same space so the calendar below never moves. -->
+  <div class="upcoming-section upcoming-section--placeholder" aria-hidden="true"></div>
 }
 
 <!-- Timeline row: time column + card. Used for today and every upcoming day. -->

@@ -302,7 +302,7 @@
 }
 
 /* Same height as .sk-setup + the count line, so the start button doesn't jump when the pool lands. */
-.sk-intro__count--loading { min-height: 16.7rem; }
+.sk-intro__count--loading { min-height: 16.7rem; } /* measured 267px; re-measure when .sk-setup changes */
 .sk-intro__count-loading {
   font-weight: 400;
   color: var(--text-faint-60);

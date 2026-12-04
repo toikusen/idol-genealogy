@@ -516,8 +516,9 @@
   .related-group-chip { min-height: 44px; padding: 4px 14px; }
 }
 
-.upcoming-section { margin-top: 32px; }
-.upcoming-section--loading { min-height: 100vh; }
+/* A full screen in every state (loading, failed, empty, short) so the calendar
+   embed below starts off-screen and never moves when the schedule lands. */
+.upcoming-section { margin-top: 32px; min-height: 100vh; }
 
 .upcoming-day + .upcoming-day { margin-top: 22px; }
 
