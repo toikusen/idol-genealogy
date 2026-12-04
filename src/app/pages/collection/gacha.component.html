@@ -122,7 +122,8 @@
               <li [class.is-current]="i === current()">
                 <button type="button" class="cx-slot" [attr.data-card-id]="card.id" [attr.aria-label]="cardLabel(card, i, flow().revealed[i])" (click)="tapCard(i, $event)">
                   <app-collection-card [card]="card" [faceUp]="flow().revealed[i]"
-                                       [isNew]="newIds().has(card.id)" [tilt]="flow().phase === 'results'" />
+                                       [isNew]="newIds().has(card.id)" [tilt]="flow().phase === 'results'"
+                                       [fx]="flow().phase === 'reveal' ? fx(motion(), newIds().has(card.id)) : 'none'" />
                 </button>
               </li>
             }

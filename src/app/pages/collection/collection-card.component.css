@@ -60,10 +60,46 @@
 :host-context(.cx-stage[data-phase='reveal']) .back::after { animation: glass 1.6s 540ms both; }
 @keyframes glass { 45% { opacity: 0.65; } }
 
-/* A warm edge catches the light half way through the turn. */
-.front::after { border-radius: inherit; border-left: 0.8cqw solid #ffe4b7; }
-:host-context(.cx-stage) .is-up .front::after { animation: edge 210ms 195ms; }
-@keyframes edge { 30% { opacity: 0.85; } }
+/* ── Turning on the stage (IDOL-022, Ui's C + E; data-fx from flipFx()) ──
+   develop, every card: the face starts near-white and develops into the photo in 250 ms, from half way through the turn.
+   debut, first time collected: the turn waits 500 ms while the stage around the card dims and light falls, then
+   the same develop, then a glow behind the card and a white rim. Only transform and opacity animate.
+   The 500 ms is MOTION.full.debut (collection-motion.ts). */
+.front::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(120deg, #fff, #fffaf2);
+}
+.is-up[data-fx] .front::before { animation: develop 250ms calc(var(--flip, 420ms) / 2) both; }
+@keyframes develop { 0% { opacity: 0.97; } 18% { opacity: 0.9; } 100% { opacity: 0; } }
+
+.front::after { border-radius: inherit; border: 0.8cqw solid #fff3d2; }
+.omen,
+.burst,
+.mote { position: absolute; z-index: -1; pointer-events: none; opacity: 0; }
+.omen { inset: -26%; background: radial-gradient(ellipse, #080510 28%, #0b0614cc 48%, transparent 72%); }
+.burst {
+  inset: -33%;
+  background: repeating-conic-gradient(from 15deg, #f8c880b8, transparent 13deg, transparent 28deg, #f6b871aa 39deg);
+  -webkit-mask-image: radial-gradient(ellipse, #000 15%, #0008 47%, transparent 70%);
+  mask-image: radial-gradient(ellipse, #000 15%, #0008 47%, transparent 70%);
+}
+.mote { width: 1.9cqw; height: 1.9cqw; border-radius: 50%; background: #ffddb2; box-shadow: 0 0 2.4cqw #ffd598; }
+.is-up[data-fx='debut'] .inner { transition-delay: 500ms; }
+.is-up[data-fx='debut'] .front::before { animation-delay: calc(var(--flip, 420ms) / 2 + 500ms); }
+.is-up .omen { animation: omen 850ms both; }
+.is-up .mote { animation: fall 400ms both; }
+.is-up .burst { animation: burst 360ms 890ms both; }
+.is-up[data-fx='debut'] .front::after { animation: rim 320ms 890ms both; }
+.is-up[data-fx='debut'] .new { animation-delay: 0.8s; }
+@keyframes omen { 0%, 100% { opacity: 0; } 45%, 75% { opacity: 0.91; } }
+@keyframes fall { 0% { opacity: 0; transform: translateY(-9.2cqw); } 35% { opacity: 0.92; } 100% { opacity: 0; transform: translateY(7.7cqw); } }
+@keyframes burst { 0%, 100% { opacity: 0; } 20% { opacity: 0.96; } to { transform: scale(1.1); } }
+@keyframes rim { 30% { opacity: 0.85; } }
 
 /* ── Front: the photo is the card ── */
 .front {
@@ -216,7 +252,8 @@
   .inner, .is-up .inner, .is-tilt .tilt { transform: none; transition: none; }
   .front { transform: none; opacity: 0; transition: opacity 120ms linear; }
   .back { transition: opacity 120ms linear; }
-  .back::after, .front::after { animation: none !important; }
+  .back::after, .front::before, .front::after { animation: none !important; }
+  .omen, .burst, .mote { display: none; }
   .is-up .front { opacity: 1; }
   .is-up .back { opacity: 0; }
   .new { animation: none; }

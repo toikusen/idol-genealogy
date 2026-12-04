@@ -15,7 +15,7 @@ import { SeoService } from '../../core/seo.service';
 import { SupabaseImgPipe } from '../../shared/supabase-img.pipe';
 import { CollectionCardComponent } from './collection-card.component';
 import { CollectionDetailComponent } from './collection-detail.component';
-import { MOTION, Motion, motionMode, newDrawId, nextFrame, wait } from './collection-motion';
+import { flipFx, MOTION, Motion, motionMode, newDrawId, nextFrame, wait } from './collection-motion';
 import { CollectionPackComponent, PACK_ART, packSrcset } from './collection-pack.component';
 import { CollectionShareComponent } from './collection-share.component';
 import { COPY } from './collection.copy';
@@ -96,6 +96,7 @@ export class GachaComponent implements OnDestroy {
     const byId = this.catalog()?.cards;
     return this.flow().cards.map(id => byId?.get(id)).filter((c): c is CollectionCard => !!c);
   });
+  protected readonly fx = flipFx;
   protected readonly revealedCount = computed(() => this.flow().revealed.filter(Boolean).length);
   /** "Flip all" is turning the cards one by one: its button waits. */
   protected readonly flipping = signal(false);
@@ -291,7 +292,8 @@ export class GachaComponent implements OnDestroy {
           run.signal.addEventListener('abort', () => reject(run.signal.reason), { once: true });
         });
       }
-      await wait(motion.flip + motion.settle, run.signal);
+      // A first-time card may still be glowing: its debut holds the turn back (IDOL-022).
+      await wait(motion.flip + motion.settle + (result.newIds.length ? motion.debut : 0), run.signal);
       this.finish();
     } catch (reason) {
       if (!run.signal.aborted) {

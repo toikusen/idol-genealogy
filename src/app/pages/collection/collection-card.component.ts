@@ -5,6 +5,7 @@ import {
 import { CollectionCard } from '../../core/collection-catalog';
 import { isSquarePhoto } from '../../core/storage.service';
 import { SupabaseImgPipe } from '../../shared/supabase-img.pipe';
+import { FlipFx } from './collection-motion';
 import { COPY } from './collection.copy';
 
 /** CJK glyphs count 1, everything else about half: a rough printed width. */
@@ -33,7 +34,15 @@ export const isDiscPhoto = (url: string | null) =>
   styleUrl: './collection-card.component.css',
   template: `
     <div class="card" [class.is-up]="faceUp()" [class.is-tilt]="tilt()" [class.is-missing]="missing()"
-         [class.no-color]="!card().color" [class.no-roman]="hideRoman()" [style.--mc]="card().color">
+         [class.no-color]="!card().color" [class.no-roman]="hideRoman()" [style.--mc]="card().color"
+         [attr.data-fx]="fx() === 'none' ? null : fx()">
+      @if (fx() === 'debut') {
+        <!-- Behind the card: the dimming, the falling light (six motes, one card on screen on phones) and the glow. -->
+        <span class="omen" aria-hidden="true"></span><span class="burst" aria-hidden="true"></span>
+        @for (m of motes; track $index) {
+          <i class="mote" aria-hidden="true" [style.left.%]="m[0]" [style.top.%]="m[1]" [style.animation-delay.ms]="$index * 18"></i>
+        }
+      }
       <div class="tilt">
         <div class="inner">
           <div class="face back" aria-hidden="true"></div>
@@ -73,6 +82,8 @@ export class CollectionCardComponent implements OnDestroy {
   readonly card = input.required<CollectionCard>();
   readonly faceUp = input(true);
   readonly isNew = input(false);
+  /** How the card turns on the opening stage (flipFx); 'none' everywhere else. */
+  readonly fx = input<FlipFx>('none');
   /** Not collected yet: the same frame in a neutral print, name and colour kept, no photo. */
   readonly missing = input(false);
   /** Pointer tilt. The same for every card; only where a pointer can hover. */
@@ -81,6 +92,8 @@ export class CollectionCardComponent implements OnDestroy {
   readonly photoWidth = input(720);
   readonly lazy = input(false);
 
+  /** Where the debut's motes fall, % of the card (Ui's prototype E). */
+  protected readonly motes = [[-3, 20], [99, 50], [15, 0], [91, 3], [1, 88], [102, 80]] as const;
   protected readonly failed = signal(false);
   protected readonly disc = computed(() => isDiscPhoto(this.card().photo));
   /** Past ~10 full-width glyphs the name drops from 21 px to 18 px (at the 250 px reference width). */
