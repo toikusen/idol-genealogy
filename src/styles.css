@@ -132,7 +132,7 @@ body { overflow-x: clip; }
 /* The routed page fills the first screen, so the bottom ad slot starts below
    the fold and a page still loading its data cannot push it across the
    viewport. */
-app-root > router-outlet + * { display: block; min-height: 100vh; }
+app-root > router-outlet + * { display: block; min-height: 100svh; }
 
 ::selection {
   background: rgba(232, 121, 160, 0.2);
