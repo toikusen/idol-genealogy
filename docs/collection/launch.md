@@ -172,3 +172,13 @@ delete from supabase_migrations.schema_migrations where version = '122' and name
 - 正式站 curl：`/` 200、`/gacha` 200、`/collection/card-back-r1.webp` 200 `image/webp`（112012 bytes）。
 - 卡背圖：`public/collection/card-back-r1.webp`（560×868）；換圖時改檔名的 `-rN`，因為 `/*.webp` 快取 30 天。截圖與連拍在 `~/.orca/bots/ui/artifacts/idol-021-shots/`（不進版控）。
 - 回復：`git revert -m 1 c3e16779` 後 push master。不涉及資料庫；localStorage 收藏不受影響。
+
+## 上線紀錄：IDOL-022 翻牌特效（Ui 的 C + E）（2026-12-04）
+
+- owner 2026-12-04 選 C + E 合併並核准上線；Seri 複審 PR #7 可合，建議 1（手機逐張點時，首次收藏卡翻牌中的第二次點擊會跳到下一張）已在 9ce8f10e 修掉並補 e2e。純前端，沒有 migration、沒動正式資料庫或 storage，頁面載入不寫資料。
+- 內容：每張卡翻開時從近白顯色回照片（250 ms，C）；首次收藏卡（同 NEW 徽章的 newIds）翻前停 500 ms、周圍變暗加 6 顆光點落下，翻開後背後放射光暈加白色外框（E），不疊 C 自己的 NEW 光暈；重複卡只有發白顯色。減少動態只留 120 ms 疊淡、NEW 徽章靜態；快速開包保留發白顯色、不做 debut。最壞情況全部翻開（5 張都是首次收藏）含光暈 1730 ms。
+- 合併 commit：`dd44f51e`（`--no-ff` 合併 `toikusen/feat-idol-022-collection` 的 9ce8f10e），2026-12-04 13:15:11 CST push。合併前（重工鎖下）collection 單元測試 45/45、`pnpm run verify:prod-sim` PASS（750 路由預渲染，f7d5d7b3）、production build 加 `wrangler pages dev --compatibility-date=2026-05-25` 上 e2e/collection.spec.ts 14/14（9ce8f10e）。
+- Cloudflare Pages（idol-maps）部署完成：2026-12-04 13:17:27 CST（GitHub check 05:17:27Z）。GitHub Pages 的 `pages-build-deployment` 失敗是既有狀況（579bf53d 也一樣），和這次無關。
+- 正式站 curl：`/` 200、`/gacha` 200；兩頁都引用 `main-Z5VWZO6S.js`，正式站檔案與本機 build 的 sha256 相同（9482791e26ea5647…）。
+- 錄影與連拍（1440／390，兩張重複、三張首次收藏）在 `~/.orca/bots/ui/artifacts/idol-022-shots/`（不進版控）。
+- 回復：`git revert -m 1 dd44f51e` 後 push master。不涉及資料庫；localStorage 收藏不受影響。
