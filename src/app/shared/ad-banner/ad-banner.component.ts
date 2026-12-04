@@ -7,26 +7,32 @@ import { isPlatformBrowser } from '@angular/common';
   // Host defaults to display:inline with no intrinsic size. Inside a flex
   // container (the side rails) that collapses the ad slot to zero width
   // before it has content, so AdSense can never measure or fill it.
-  styles: `:host { display: block; width: 100%; }`,
+  // The slot is a fixed box: AdSense is asked for exactly this size (no
+  // data-ad-format, which lets it pick any height and break out to the full
+  // viewport width), so filling it never moves the content around it.
+  styles: `
+    :host { display: block; width: 100%; }
+    .ad { margin: 40px 0 24px; padding-top: 24px; text-align: center; border-top: 1px solid var(--border-subtle); contain: layout; }
+    .ad-label { font-size: 11px; letter-spacing: 0.08em; color: var(--text-muted); text-transform: uppercase; margin-bottom: 8px; }
+    .ad-slot { height: 280px; overflow: hidden; }
+    .ad-slot ins { display: block; width: 100%; height: 280px; }
+  `,
   template: `
-    <div [style.display]="visible ? 'block' : 'none'" style="margin: 40px 0 24px; padding-top: 24px; text-align: center; border-top: 1px solid var(--border-subtle);">
-      <div style="font-size: 11px; letter-spacing: 0.08em; color: var(--text-muted); text-transform: uppercase; margin-bottom: 8px;">廣告</div>
-      <ins class="adsbygoogle"
-           style="display:block"
-           data-ad-client="ca-pub-8862517332076590"
-           [attr.data-ad-slot]="adSlot"
-           data-ad-format="auto"
-           data-full-width-responsive="true">
-      </ins>
+    <div class="ad" [style.visibility]="visible ? 'visible' : 'hidden'">
+      <div class="ad-label">廣告</div>
+      <div class="ad-slot">
+        <ins class="adsbygoogle"
+             data-ad-client="ca-pub-8862517332076590"
+             [attr.data-ad-slot]="adSlot">
+        </ins>
+      </div>
     </div>
   `
 })
 export class AdBannerComponent implements AfterViewInit, OnDestroy {
   @Input() adSlot = '4061570176';
-  // Must stay visible (non-zero width) before the ad request fires — AdSense
-  // can't size or fill a full-width-responsive slot that's display:none, and
-  // silently abandons it forever without ever writing data-ad-status. Only
-  // collapse it once we know for sure the slot came back unfilled.
+  // An unfilled slot is hidden but keeps its box: collapsing it would pull
+  // up everything below it while the visitor is reading.
   visible = true;
   private observer: MutationObserver | null = null;
   private intersectionObserver: IntersectionObserver | null = null;

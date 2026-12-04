@@ -121,6 +121,19 @@ h1, h2, h3 {
   font-family: var(--font-sans);
 }
 
+/* ── AdSense guards ──
+   Auto ads drops units wider than the viewport (1200px at x=720 on a 1440
+   screen), which gave the whole page a horizontal scrollbar. Where Auto ads
+   places units is an AdSense console setting; this only keeps them inside
+   the page. */
+body { overflow-x: clip; }
+.google-auto-placed { max-width: 100%; overflow: hidden; }
+
+/* The routed page fills the first screen, so the bottom ad slot starts below
+   the fold and a page still loading its data cannot push it across the
+   viewport. */
+app-root > router-outlet + * { display: block; min-height: 100vh; }
+
 ::selection {
   background: rgba(232, 121, 160, 0.2);
 }
