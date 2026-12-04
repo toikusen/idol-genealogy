@@ -15,7 +15,7 @@ import { SeoService } from '../../core/seo.service';
 import { SupabaseImgPipe } from '../../shared/supabase-img.pipe';
 import { CollectionCardComponent } from './collection-card.component';
 import { CollectionDetailComponent } from './collection-detail.component';
-import { MOTION, Motion, motionMode, newDrawId, nextFrame, wait } from './collection-motion';
+import { flipFx, MOTION, Motion, motionMode, newDrawId, nextFrame, turnTime, wait } from './collection-motion';
 import { CollectionPackComponent, PACK_ART, packSrcset } from './collection-pack.component';
 import { CollectionShareComponent } from './collection-share.component';
 import { COPY } from './collection.copy';
@@ -96,6 +96,7 @@ export class GachaComponent implements OnDestroy {
     const byId = this.catalog()?.cards;
     return this.flow().cards.map(id => byId?.get(id)).filter((c): c is CollectionCard => !!c);
   });
+  protected readonly fx = flipFx;
   protected readonly revealedCount = computed(() => this.flow().revealed.filter(Boolean).length);
   /** "Flip all" is turning the cards one by one: its button waits. */
   protected readonly flipping = signal(false);
@@ -140,6 +141,8 @@ export class GachaComponent implements OnDestroy {
   private swiped = false;
   private onAllRevealed: (() => void) | null = null;
   private reducedMotion = false;
+  /** The card a tap just turned, and until when (performance.now()) a second tap on it is ignored. */
+  private turning: { index: number; until: number } | null = null;
   private returnFocus: HTMLElement | null = null;
 
   constructor() {
@@ -291,7 +294,8 @@ export class GachaComponent implements OnDestroy {
           run.signal.addEventListener('abort', () => reject(run.signal.reason), { once: true });
         });
       }
-      await wait(motion.flip + motion.settle, run.signal);
+      // A first-time card may still be glowing: its debut holds the turn back (IDOL-022).
+      await wait(motion.flip + motion.settle + (result.newIds.length ? motion.debut : 0), run.signal);
       this.finish();
     } catch (reason) {
       if (!run.signal.aborted) {
@@ -413,6 +417,8 @@ export class GachaComponent implements OnDestroy {
     }
     // Cards take taps once the last one has landed.
     if (state.phase !== 'reveal' || this.packLeaving()) return;
+    // A second tap while the card is still turning (or holding its debut) would skip it mid-effect.
+    if (this.turning?.index === index && performance.now() < this.turning.until) return;
     if (this.narrow()) {
       this.soloStep();
       return;
@@ -483,7 +489,11 @@ export class GachaComponent implements OnDestroy {
   private reveal(index: number): void {
     const before = this.flow();
     this.flow.update(s => revealCard(s, index));
-    if (this.flow() !== before) this.analytics.trackEvent('card_reveal', { position: index + 1 });
+    if (this.flow() !== before) {
+      this.analytics.trackEvent('card_reveal', { position: index + 1 });
+      const card = this.cards()[index];
+      this.turning = { index, until: performance.now() + turnTime(this.motion(), !!card && this.newIds().has(card.id)) };
+    }
     // One at a time, the last card waits for "view the whole pack".
     if (!this.narrow()) this.checkAllRevealed();
   }

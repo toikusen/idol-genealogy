@@ -9,6 +9,8 @@ export interface Motion {
   deal: number; stagger: number; flip: number;
   /** "Flip all": the gap between one card starting to turn and the next. */
   flipStagger: number;
+  /** A first-time card holds its turn this long while the stage dims and light falls (IDOL-022 E); 0: no debut. */
+  debut: number;
   /** Longest the reveal waits for photos once the pack is open. */
   imageGrace: number;
   /** Beat between the last flip and the results layout. */
@@ -22,17 +24,38 @@ export interface Motion {
 /** Ui's budget for "flip all" on a five-card pack (IDOL-021): from the press to the last card face up. */
 export const FLIP_ALL_MS = 900;
 
-/** "Flip all" on `n` face-down cards: the last one starts `n - 1` staggers in and takes one flip. */
-export const flipAllDuration = (m: Motion, n: number) => (n > 0 ? m.flipStagger * (n - 1) + m.flip : 0);
+/** How long a debut's glow and rim outlast its turn (collection-card.component.css: 890 + 360 ms vs 500 + 420 ms). */
+export const DEBUT_GLOW_MS = 330;
+
+/**
+ * "Flip all" over the face-down cards in turning order (true = first time collected): card k starts
+ * k staggers in and takes one flip, a first-time card its debut on top. Ends when the last one is up.
+ */
+export const flipAllDuration = (m: Motion, fresh: readonly boolean[]) =>
+  fresh.reduce((end, isNew, k) => Math.max(end, m.flipStagger * k + m.flip + (isNew ? m.debut : 0)), 0);
+
+/**
+ * What a card does as it turns on the stage (IDOL-022, Ui's C + E): every card starts near-white and
+ * develops into the photo; a first-time card also gets the debut (anticipation, glow, rim) instead of a
+ * glow of its own. Reduced motion: none, the faces only cross-fade.
+ */
+export type FlipFx = 'none' | 'develop' | 'debut';
+
+export const flipFx = (m: Motion, isNew: boolean): FlipFx =>
+  m.reduced ? 'none' : isNew && m.debut > 0 ? 'debut' : 'develop';
+
+/** From the tap to the card face up: one flip, a first-time card's debut first. A second tap on it waits this long. */
+export const turnTime = (m: Motion, isNew: boolean) => m.flip + (flipFx(m, isNew) === 'debut' ? m.debut : 0);
 
 export type MotionMode = 'full' | 'fast' | 'reduced';
 
 export const MOTION: Record<MotionMode, Motion> = {
   // IDOL-021 prototype: backs land in 360 ms, 35 ms apart; flip-all turns five cards within FLIP_ALL_MS.
-  full: { focus: 320, deal: 360, stagger: 35, flip: 420, flipStagger: 120, imageGrace: 500, settle: 650, skipPack: false, reduced: false },
-  fast: { focus: 0, deal: 220, stagger: 25, flip: 220, flipStagger: 40, imageGrace: 0, settle: 150, skipPack: true, reduced: false },
+  // IDOL-022: a first-time card waits 500 ms before it turns. Quick open keeps its pace: no debut.
+  full: { focus: 320, deal: 360, stagger: 35, flip: 420, flipStagger: 120, debut: 500, imageGrace: 500, settle: 650, skipPack: false, reduced: false },
+  fast: { focus: 0, deal: 220, stagger: 25, flip: 220, flipStagger: 40, debut: 0, imageGrace: 0, settle: 150, skipPack: true, reduced: false },
   // Reduced motion still waits for the tear; it cuts from the torn pack to the same row of card backs.
-  reduced: { focus: 120, deal: 0, stagger: 0, flip: 120, flipStagger: 0, imageGrace: 400, settle: 200, skipPack: false, reduced: true },
+  reduced: { focus: 120, deal: 0, stagger: 0, flip: 120, flipStagger: 0, debut: 0, imageGrace: 400, settle: 200, skipPack: false, reduced: true },
 };
 
 /** Reduced motion wins over the fast-mode preference. */

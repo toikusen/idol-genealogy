@@ -408,6 +408,32 @@ test('phone: one card at a time, swipe to the next, the fifth offers the whole p
   expect(await owned(page)).toBe(5);
 });
 
+test('phone: a second tap on a first-time card while it turns is ignored; the button still moves on', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/gacha');
+  await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
+  await openSealed(page);
+  await tearButton(page).click();
+  await expect(stage(page)).toHaveAttribute('data-phase', 'reveal', { timeout: 10_000 });
+  const pos = stage(page).locator('.cx-stage__pos');
+  const current = stage(page).locator('.cx-cards li.is-current .cx-slot');
+  // A fresh collection: every card is first-time, so its turn holds for the debut (920 ms).
+  await expect(current.locator('.card')).toHaveAttribute('data-fx', 'debut');
+  await current.click();
+  await current.click();
+  await expect(pos).toHaveText('1 / 5');
+  await expect(current.locator('.card')).toHaveClass(/is-up/);
+  // Once it is up, a tap moves on as before.
+  await page.waitForTimeout(1000);
+  await current.click();
+  await expect(pos).toHaveText('2 / 5');
+  // The step button is never held back: flip, then straight to the next card.
+  const solo = stage(page).locator('.cx-stage__buttons .cx-btn--light');
+  await solo.click();
+  await solo.click();
+  await expect(pos).toHaveText('3 / 5');
+});
+
 for (const [width, height] of [[375, 667], [390, 844], [1024, 768]]) {
   test(`first visit at ${width}×${height}: the cookie banner covers none of the pack controls`, async ({ page }) => {
     await page.setViewportSize({ width, height });
