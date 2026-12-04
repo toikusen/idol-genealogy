@@ -163,3 +163,12 @@ delete from supabase_migrations.schema_migrations where version = '122' and name
 - Cloudflare Pages（idol-maps）部署完成：2026-12-04 04:40:06 CST（GitHub check 20:40:06Z；04:40:11 起正式站 /gacha 引用 `main-4AJZDDPC.js`，與本機 build 相同）。
 - 正式站驗證（Playwright Chrome，390×844 與 1440×900，載入後重新整理以換掉舊 SW；擋掉廣告請求，沒有上傳任何檔案）：成員頁舊照片 `img.member-portrait` 的 border-radius 為 50%、圓形顯示正常；/gacha 開 5 張包、幫我撕開、全部翻開，10 張卡照片全部載入，舊圓形照片 `is-disc`（1.24×）、IG 照片不放大，外觀正常；我們的程式沒有 console error 或 pageerror。正式站目前沒有 `sq-` 照片，新方形照片要等第一次有人用裁切器上傳後才會出現（本機已用攔截上傳驗過）。截圖在 `docs/collection/screenshots/prod-idol012-*.png`（不進版控）。
 - 回復：`git revert -m 1 76ab3630` 後 push master。已上傳的 `sq-` 照片在頁面上仍是 CSS 圓框，卡面會被當舊圖放大 1.24×（只是裁多一點，不露黑角）；不需要動 storage。
+
+## 上線紀錄：IDOL-021 卡背「開演前的花窗」與 Ui 的開包／翻牌動態（2026-12-04）
+
+- owner 2026-12-04 選定花窗卡背；Seri 複審 PR #6 可合、無必修，Hiyo 看過 1440／390 全部翻開連拍，節奏符合 Ui 的稿。純前端，沒有 migration、沒動正式資料庫或 storage。
+- 合併 commit：`c3e16779`（`--no-ff` 合併 `toikusen/feat-idol-021-stained` 的 d6bcd984），2026-12-04 11:42:11 CST push。合併前（重工鎖下）collection 單元測試 41/41、`pnpm run verify:prod-sim` PASS（750 路由預渲染）、`wrangler pages dev` 上 e2e/collection.spec.ts 13/13。
+- Cloudflare Pages（idol-maps）部署完成：2026-12-04 11:44:29 CST（GitHub check 03:44:29Z；11:47:58 正式站 /gacha 引用 `main-WHQJ32D3.js`，與本機 build 相同）。
+- 正式站 curl：`/` 200、`/gacha` 200、`/collection/card-back-r1.webp` 200 `image/webp`（112012 bytes）。
+- 卡背圖：`public/collection/card-back-r1.webp`（560×868）；換圖時改檔名的 `-rN`，因為 `/*.webp` 快取 30 天。截圖與連拍在 `~/.orca/bots/ui/artifacts/idol-021-shots/`（不進版控）。
+- 回復：`git revert -m 1 c3e16779` 後 push master。不涉及資料庫；localStorage 收藏不受影響。
