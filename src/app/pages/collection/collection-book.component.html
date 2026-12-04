@@ -10,7 +10,7 @@
     @if (storage.issue(); as issue) { <p class="cx-warn" role="status">{{ t.issue[issue] }}</p> }
 
     @switch (loadState()) {
-      @case ('loading') { <p class="bk__state" aria-live="polite">{{ t.loading }}</p> }
+      @case ('loading') { <p class="bk__state bk__state--loading" aria-live="polite">{{ t.loading }}</p> }
       @case ('failed') { <p class="bk__state">{{ t.loadFailed }} <button type="button" class="cx-link" (click)="load()">{{ t.retry }}</button></p> }
       @default {
         <dl class="bk__stats">

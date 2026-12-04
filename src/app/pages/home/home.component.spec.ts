@@ -484,6 +484,32 @@ describe('HomeComponent', () => {
       discardPeriodicTasks();
     }));
 
+    it('holds the schedule space while loading and fetches groups alongside the calendar', fakeAsync(async () => {
+      let resolveBase!: (r: any) => void;
+      const stub = calendarStub([]);
+      stub.getSchedule.and.returnValues(
+        new Promise(r => { resolveBase = r; }),
+        Promise.resolve(scheduleResult()),
+      );
+      const getAll = jasmine.createSpy().and.returnValue(Promise.resolve([group()]));
+      await setupEvents(stub, { getAll });
+
+      const fixture = TestBed.createComponent(HomeComponent);
+      fixture.detectChanges();
+      tick();
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('.upcoming-section--placeholder')).toBeTruthy();
+      expect(getAll).toHaveBeenCalled();
+
+      resolveBase(scheduleResult());
+      tick();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.upcoming-section--placeholder')).toBeNull();
+      expect(fixture.nativeElement.querySelector('.upcoming-section')).toBeTruthy();
+      discardPeriodicTasks();
+    }));
+
     it('still renders events when the group catalog fails, with no chips and no error', fakeAsync(async () => {
       const stub = calendarStub([
         scheduleResult({ today: { dayKey: '2026-08-12', carryover: [], allDay: [], timed: [scheduleEvent()] } }),
@@ -515,6 +541,10 @@ describe('HomeComponent', () => {
       expect(text).toContain('行程暫時無法載入');
       expect(text).not.toContain('今日暫無活動行程');
       expect(fixture.nativeElement.querySelector('.schedule-retry')).toBeTruthy();
+      // The calendar below must not jump up when the fetch fails.
+      const slot = fixture.nativeElement.querySelector('.upcoming-section--placeholder');
+      expect(slot).toBeTruthy();
+      expect(slot.getBoundingClientRect().height).toBeGreaterThanOrEqual(window.innerHeight);
       discardPeriodicTasks();
     }));
 
@@ -546,6 +576,9 @@ describe('HomeComponent', () => {
       expect(text).toContain('今日暫無活動行程');
       expect(text).toContain('未來 14 天暫無已知活動');
       expect(scheduleOf(fixture).scheduleLoaded).toBeTrue();
+      // An empty fortnight keeps the full-screen slot so the calendar never moves up.
+      expect(fixture.nativeElement.querySelector('.upcoming-section').getBoundingClientRect().height)
+        .toBeGreaterThanOrEqual(window.innerHeight);
       discardPeriodicTasks();
     }));
 
