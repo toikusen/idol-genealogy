@@ -1,5 +1,5 @@
 import { PACK_SIZE } from '../../core/collection-draw';
-import { DEBUT_GLOW_MS, FLIP_ALL_MS, flipAllDuration, flipFx, MOTION, motionMode, newDrawId } from './collection-motion';
+import { DEBUT_GLOW_MS, FLIP_ALL_MS, flipAllDuration, flipFx, MOTION, motionMode, newDrawId, turnTime } from './collection-motion';
 
 describe('collection motion', () => {
   it('lets reduced motion win over the quick-open preference', () => {
@@ -40,8 +40,17 @@ describe('collection motion', () => {
     expect(flipFx(MOTION.reduced, false)).toBe('none');
   });
 
+  it('a tapped card ignores a second tap until it is up: 920 ms for a first-time card, one flip otherwise', () => {
+    expect(turnTime(MOTION.full, true)).toBe(920);
+    expect(turnTime(MOTION.full, false)).toBe(420);
+    expect(turnTime(MOTION.fast, true)).toBe(220);
+    expect(turnTime(MOTION.reduced, true)).toBe(120);
+  });
+
   it('flip-all with first-time cards, glow included, stays under 1.8 s', () => {
     const m = MOTION.full;
+    // DEBUT_GLOW_MS is a documented number, not generated: it mirrors the burst/rim delays in
+    // collection-card.component.css (890 + 360 ms) minus debut + flip (500 + 420 ms). Change them together.
     const worst = flipAllDuration(m, Array(PACK_SIZE).fill(true)) + DEBUT_GLOW_MS;
     expect(worst).toBeLessThan(1800);
   });

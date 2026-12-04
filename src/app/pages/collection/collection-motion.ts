@@ -44,6 +44,9 @@ export type FlipFx = 'none' | 'develop' | 'debut';
 export const flipFx = (m: Motion, isNew: boolean): FlipFx =>
   m.reduced ? 'none' : isNew && m.debut > 0 ? 'debut' : 'develop';
 
+/** From the tap to the card face up: one flip, a first-time card's debut first. A second tap on it waits this long. */
+export const turnTime = (m: Motion, isNew: boolean) => m.flip + (flipFx(m, isNew) === 'debut' ? m.debut : 0);
+
 export type MotionMode = 'full' | 'fast' | 'reduced';
 
 export const MOTION: Record<MotionMode, Motion> = {
