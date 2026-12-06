@@ -146,7 +146,10 @@ export class GachaComponent implements OnDestroy {
   private returnFocus: HTMLElement | null = null;
 
   constructor() {
-    inject(SeoService).setPage(COPY.seoGachaTitle, COPY.seoGachaDescription, '/gacha');
+    const seo = inject(SeoService);
+    seo.setPage(COPY.seoGachaTitle, COPY.seoGachaDescription, '/gacha');
+    // After setPage, which resets robots to index: the pack stays out of search until COLLECTION launches.
+    seo.setRobotsNoIndex(true);
     // ?group=ID: a group pack straight away (links from group and member pages).
     const destroyRef = inject(DestroyRef);
     this.route.queryParamMap.pipe(takeUntilDestroyed(destroyRef)).subscribe(params => {
