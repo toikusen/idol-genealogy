@@ -203,7 +203,42 @@ console.log('— touch, 390×844');
   await page.waitForTimeout(600);
   const scrollAfter = await page.evaluate(() => document.scrollingElement.scrollTop + (document.querySelector('.cx-stage')?.scrollTop ?? 0));
   check(scrollAfter > scrollBefore, `an upward drag on the card still scrolls the results: ${scrollBefore} → ${scrollAfter}`);
-  check(await page.locator('app-collection-detail [role="dialog"], dialog[open]').count() === 0, 'the drags opened no card detail');
+  check(await page.locator('dialog.dt[open]').count() === 0, 'the drags opened no card detail');
+
+  // The close-up: tap a card for its detail, then hold and slide inside the large card (FACE3).
+  const tapAt = await page.locator('.cx-cards app-collection-card').first().boundingBox();
+  await finger('touchStart', tapAt.x + tapAt.width / 2, tapAt.y + tapAt.height / 2);
+  await finger('touchEnd');
+  await page.locator('dialog.dt[open] .dt__card .card[data-foil]').waitFor({ timeout: 5000 });
+  // The close-up asks for a 1000 px photo: wait for it before the first still.
+  await page.waitForFunction(() => { const img = document.querySelector('dialog.dt[open] .dt__card img'); return !img || (img.complete && img.naturalWidth > 0); }, null, { timeout: 15000 });
+  await page.waitForTimeout(300);
+  const big = page.locator('dialog.dt[open] app-collection-card');
+  const db = await big.boundingBox();
+  const bigFilm = () => big.evaluate(el => ({ glow: el.style.getPropertyValue('--glow'), gx: el.style.getPropertyValue('--gx'),
+    opacity: Number(getComputedStyle(el.querySelector('.film')).opacity) }));
+  const clipBig = { x: db.x - 14, y: db.y - 14, width: db.width + 28, height: db.height + 28 };
+  const bigBefore = await bigFilm();
+  await page.screenshot({ path: `${out}/390-detail-film-off.png`, clip: clipBig });
+  const dy = db.y + db.height * 0.8;
+  await finger('touchStart', db.x + db.width * 0.15, dy);
+  const bigSeen = [];
+  for (let k = 1; k <= 12; k++) {
+    await finger('touchMove', db.x + db.width * (0.15 + k * 0.06), dy);
+    await page.waitForTimeout(40);
+    if (k === 4) { await page.waitForTimeout(300); bigSeen.push(await bigFilm()); await page.screenshot({ path: `${out}/390-detail-film-a.png`, clip: clipBig }); }
+  }
+  await page.waitForTimeout(300);
+  bigSeen.push(await bigFilm());
+  await page.screenshot({ path: `${out}/390-detail-film-b.png`, clip: clipBig });
+  await finger('touchEnd');
+  await page.waitForTimeout(500);
+  const bigAfter = await bigFilm();
+  check(bigBefore.opacity === 0 && bigSeen.every(x => x.glow === '1' && x.opacity > 0.4),
+    `the close-up's film follows a held finger: ${bigBefore.opacity} → ${bigSeen.map(x => `${x.opacity.toFixed(2)} @ ${x.gx}`).join(', ')}`);
+  check(parseFloat(bigSeen[0].gx) > parseFloat(bigSeen[1].gx), 'its colour moves with the finger');
+  check(bigAfter.glow === '' && bigAfter.opacity === 0, `and fades on lift: ${bigAfter.opacity}`);
+  check(await page.locator('dialog.dt[open]').count() === 1, 'the slide left the close-up open');
   await context.close();
 }
 

@@ -151,8 +151,14 @@ export class CollectionCardComponent implements OnDestroy {
           });
         };
         // The finger lifts (or the page takes the gesture for a scroll): the film fades on its own transition.
-        const lift = (e: PointerEvent) => { if (e.pointerType !== 'mouse') this.host.style.removeProperty('--glow'); };
+        // A move queued in the same frame would set --glow back to 1 after this: drop it first.
+        const cancelFrame = () => { if (this.frame) { cancelAnimationFrame(this.frame); this.frame = 0; } };
+        const lift = (e: PointerEvent) => {
+          cancelFrame();
+          if (e.pointerType !== 'mouse') this.host.style.removeProperty('--glow');
+        };
         const leave = (e: PointerEvent) => {
+          cancelFrame();
           if (e.pointerType === 'mouse') ['--rx', '--ry', '--gx', '--glow'].forEach(p => this.host.style.removeProperty(p));
           else lift(e);
         };

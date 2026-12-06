@@ -23,7 +23,7 @@ import { COPY } from './collection.copy';
   template: `
     <dialog class="dt" #dialog [attr.aria-label]="card()?.name" (click)="$event.target === dialog && close()" (close)="card.set(null)">
       @if (card(); as c) {
-        <app-collection-card class="dt__card" [card]="c" [tilt]="true" [missing]="!entry()" [photoWidth]="1000" />
+        <app-collection-card class="dt__card" [card]="c" [tilt]="true" [foil]="true" [missing]="!entry()" [photoWidth]="1000" />
         <div class="dt__info">
           <p class="dt__name">{{ c.name }}</p>
           @if (c.roman) { <p class="dt__roman">{{ c.roman }}</p> }

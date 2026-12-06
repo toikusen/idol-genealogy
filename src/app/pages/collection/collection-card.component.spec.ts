@@ -73,6 +73,30 @@ describe('CollectionCardComponent foil (IDOL-026)', () => {
       fixture.destroy();
     });
 
+    it('stays out when the finger lifts in the same frame as its last move', async () => {
+      const { fixture, el } = create({ foil: true, faceUp: true });
+      el.style.width = '250px';
+      touch(el, 'pointermove', 0.3);
+      touch(el, 'pointerup', 0.3);
+      await frame();
+      expect(style(el).glow).toBe('');
+      fixture.destroy();
+    });
+
+    it('stays out when the mouse leaves in the same frame as its last move', async () => {
+      if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return pending('no hover pointer here');
+      const { fixture, el } = create({ foil: true, faceUp: true, tilt: true });
+      el.style.width = '250px';
+      touch(el, 'pointermove', 0.3, 'mouse');
+      await frame();
+      expect(style(el).glow).toBe('1');
+      touch(el, 'pointermove', 0.6, 'mouse');
+      touch(el, 'pointerleave', 0.6, 'mouse');
+      await frame();
+      expect(style(el)).toEqual({ glow: '', gx: '', ry: '' });
+      fixture.destroy();
+    });
+
     it('fades when the page takes the gesture for a scroll', async () => {
       const { fixture, el } = create({ foil: true, faceUp: true });
       el.style.width = '250px';
@@ -97,7 +121,7 @@ describe('CollectionCardComponent foil (IDOL-026)', () => {
 
     it('lets vertical scrolling through but keeps sideways drags on a turned foil card', () => {
       const { fixture, card } = create({ foil: true, faceUp: true });
-      expect(getComputedStyle(card).touchAction).toBe('pan-y');
+      expect(getComputedStyle(card).touchAction).toBe('pan-y pinch-zoom');
       fixture.destroy();
     });
   });
