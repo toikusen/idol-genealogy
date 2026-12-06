@@ -35,7 +35,8 @@ export const isDiscPhoto = (url: string | null) =>
   template: `
     <div class="card" [class.is-up]="faceUp()" [class.is-tilt]="tilt()" [class.is-missing]="missing()"
          [class.no-color]="!card().color" [class.no-roman]="hideRoman()" [style.--mc]="card().color"
-         [attr.data-fx]="fx() === 'none' ? null : fx()" [attr.data-idle]="idle() ? '' : null">
+         [attr.data-fx]="fx() === 'none' ? null : fx()" [attr.data-idle]="idle() ? '' : null"
+         [attr.data-foil]="foil() && faceUp() && !missing() ? '' : null">
       @if (fx() === 'debut') {
         <!-- Behind the card: the dimming, the falling light (six motes, one card on screen on phones) and the glow. -->
         <span class="omen" aria-hidden="true"></span><span class="burst" aria-hidden="true"></span>
@@ -63,14 +64,14 @@ export const isDiscPhoto = (url: string | null) =>
               }
             </div>
             <div class="caption">
-              <p class="name" [attr.data-long]="longName() ? '' : null">{{ card().name }}</p>
+              <p class="name" [attr.data-long]="longName() ? '' : null"><span class="ink">{{ card().name }}</span></p>
               @if (roman()) { <p class="roman">{{ roman() }}</p> }
               <div class="meta">
                 <span class="group">{{ groupLabel() }}</span>
                 <span class="tone"><i class="swatch"></i><span class="tone__name">{{ toneLabel() }}</span></span>
               </div>
             </div>
-            <div class="sheen"></div>
+            <div class="sheen">@if (foil()) { <i class="film"></i><i class="edge"></i> }</div>
           </div>
         </div>
       </div>
@@ -86,6 +87,8 @@ export class CollectionCardComponent implements OnDestroy {
   readonly fx = input<FlipFx>('none');
   /** Face down and waiting on the stage: float and breathe (backIdles). Its place in the row comes in as --i. */
   readonly idle = input(false);
+  /** Foil on the turned face (IDOL-026): stamped name, edge line, holo film, gold NEW. Its clock offset comes in as --n. */
+  readonly foil = input(false);
   /** Not collected yet: the same frame in a neutral print, name and colour kept, no photo. */
   readonly missing = input(false);
   /** Pointer tilt. The same for every card; only where a pointer can hover. */
