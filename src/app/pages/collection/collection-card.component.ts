@@ -35,7 +35,8 @@ export const isDiscPhoto = (url: string | null) =>
   template: `
     <div class="card" [class.is-up]="faceUp()" [class.is-tilt]="tilt()" [class.is-missing]="missing()"
          [class.no-color]="!card().color" [class.no-roman]="hideRoman()" [style.--mc]="card().color"
-         [attr.data-fx]="fx() === 'none' ? null : fx()" [attr.data-idle]="idle() ? '' : null">
+         [attr.data-fx]="fx() === 'none' ? null : fx()" [attr.data-idle]="idle() ? '' : null"
+         [attr.data-foil]="foil() && faceUp() && !missing() ? '' : null">
       @if (fx() === 'debut') {
         <!-- Behind the card: the dimming, the falling light (six motes, one card on screen on phones) and the glow. -->
         <span class="omen" aria-hidden="true"></span><span class="burst" aria-hidden="true"></span>
@@ -63,14 +64,14 @@ export const isDiscPhoto = (url: string | null) =>
               }
             </div>
             <div class="caption">
-              <p class="name" [attr.data-long]="longName() ? '' : null">{{ card().name }}</p>
+              <p class="name" [attr.data-long]="longName() ? '' : null"><span class="ink">{{ card().name }}</span></p>
               @if (roman()) { <p class="roman">{{ roman() }}</p> }
               <div class="meta">
                 <span class="group">{{ groupLabel() }}</span>
                 <span class="tone"><i class="swatch"></i><span class="tone__name">{{ toneLabel() }}</span></span>
               </div>
             </div>
-            <div class="sheen"></div>
+            <div class="sheen">@if (foil()) { <i class="film"></i><i class="edge"></i> }</div>
           </div>
         </div>
       </div>
@@ -86,6 +87,8 @@ export class CollectionCardComponent implements OnDestroy {
   readonly fx = input<FlipFx>('none');
   /** Face down and waiting on the stage: float and breathe (backIdles). Its place in the row comes in as --i. */
   readonly idle = input(false);
+  /** Foil on the turned face (IDOL-026): stamped name, edge line, holo film, gold NEW. Its clock offset comes in as --n. */
+  readonly foil = input(false);
   /** Not collected yet: the same frame in a neutral print, name and colour kept, no photo. */
   readonly missing = input(false);
   /** Pointer tilt. The same for every card; only where a pointer can hover. */
@@ -125,31 +128,50 @@ export class CollectionCardComponent implements OnDestroy {
   constructor() {
     effect(() => { this.card().photo; this.failed.set(false); });
     afterNextRender(() => {
-      if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+      const hover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
       // Outside the zone: pointermove must not trigger change detection.
       this.zone.runOutsideAngular(() => {
         const move = (e: PointerEvent) => {
-          if (!this.tilt() || this.frame) return;
+          // A mouse tilts the card (results only, hover devices). A finger held down on a turned foil card
+          // drives the film the same way, without the tilt (FACE3: slide inside the close-up on phones).
+          const mouse = e.pointerType === 'mouse';
+          if (mouse ? !hover || !this.tilt() : !this.filmByTouch()) return;
+          if (this.frame) return;
           this.frame = requestAnimationFrame(() => {
             this.frame = 0;
             const r = this.host.getBoundingClientRect();
             const x = (e.clientX - r.left) / r.width - 0.5;
             const y = (e.clientY - r.top) / r.height - 0.5;
-            this.host.style.setProperty('--rx', `${(-y * 10).toFixed(2)}deg`);
-            this.host.style.setProperty('--ry', `${(x * 12).toFixed(2)}deg`);
+            if (mouse) {
+              this.host.style.setProperty('--rx', `${(-y * 10).toFixed(2)}deg`);
+              this.host.style.setProperty('--ry', `${(x * 12).toFixed(2)}deg`);
+            }
             this.host.style.setProperty('--gx', `${(50 - x * 90).toFixed(1)}%`);
             this.host.style.setProperty('--glow', '1');
           });
         };
-        const leave = () => ['--rx', '--ry', '--gx', '--glow'].forEach(p => this.host.style.removeProperty(p));
-        this.host.addEventListener('pointermove', move);
-        this.host.addEventListener('pointerleave', leave);
-        this.detach = () => {
-          this.host.removeEventListener('pointermove', move);
-          this.host.removeEventListener('pointerleave', leave);
+        // The finger lifts (or the page takes the gesture for a scroll): the film fades on its own transition.
+        // A move queued in the same frame would set --glow back to 1 after this: drop it first.
+        const cancelFrame = () => { if (this.frame) { cancelAnimationFrame(this.frame); this.frame = 0; } };
+        const lift = (e: PointerEvent) => {
+          cancelFrame();
+          if (e.pointerType !== 'mouse') this.host.style.removeProperty('--glow');
         };
+        const leave = (e: PointerEvent) => {
+          cancelFrame();
+          if (e.pointerType === 'mouse') ['--rx', '--ry', '--gx', '--glow'].forEach(p => this.host.style.removeProperty(p));
+          else lift(e);
+        };
+        const events = [['pointermove', move], ['pointerup', lift], ['pointercancel', lift], ['pointerleave', leave]] as const;
+        events.forEach(([type, fn]) => this.host.addEventListener(type, fn));
+        this.detach = () => events.forEach(([type, fn]) => this.host.removeEventListener(type, fn));
       });
     });
+  }
+
+  /** Touch drives the film only where there is one: a turned, collected foil card. */
+  private filmByTouch(): boolean {
+    return this.foil() && this.faceUp() && !this.missing();
   }
 
   ngOnDestroy(): void {

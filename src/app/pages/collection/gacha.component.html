@@ -124,6 +124,7 @@
                   <app-collection-card [card]="card" [faceUp]="flow().revealed[i]"
                                        [isNew]="newIds().has(card.id)" [tilt]="flow().phase === 'results'"
                                        [idle]="idles(motion(), flow().phase, landed(), flow().revealed[i])" [style.--i]="narrow() ? 0 : i"
+                                       [foil]="true" [style.--n]="i"
                                        [fx]="flow().phase === 'reveal' ? fx(motion(), newIds().has(card.id)) : 'none'" />
                 </button>
               </li>

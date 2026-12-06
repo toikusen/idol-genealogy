@@ -280,6 +280,68 @@
 }
 @keyframes new-in { from { opacity: 0; transform: translateY(2cqw); } }
 
+/* ── Foil on the turned face (IDOL-026, design idol-023/FACE3) ──
+   One 3.6 s clock per card, offset 0.73 s along the row (--n): the name's stamp passes, the edge
+   line goes round, then the NEW label catches the light. Only background-position, transform, opacity move. */
+/* touch-action: a sideways drag on a turned card is the film's (and the stage's swipe); up and down still scroll, two fingers still zoom. */
+[data-foil] { --foil-delay: calc(var(--n, 0) * -0.73s); touch-action: pan-y pinch-zoom; }
+[data-foil] .caption { z-index: 2; }
+[data-foil] .ink {
+  color: transparent;
+  text-shadow: none;
+  background: linear-gradient(103deg, #dcac78 0% 38%, #9e6842 42%, #f8cc87 44.8%, #fffdf0 46% 48%, #fff 48.6%,
+    #865938 50.7%, #e8bc84 54%, #d5a978 62% 100%) 100% 0 / 205% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: stamp 3.6s var(--foil-delay) linear infinite;
+}
+@keyframes stamp { 0%, 12% { background-position: 100% 0; } 70%, 100% { background-position: 0% 0; } }
+
+/* The film and the edge share the old sheen box; the film replaces the plain gloss. */
+[data-foil] .sheen { z-index: 1; background: none; mix-blend-mode: normal; opacity: 1; transition: none; border-radius: inherit; overflow: hidden; }
+.film, .edge { position: absolute; inset: 0; pointer-events: none; }
+/* Clear down to 57 % of the card, so the face never takes the film. A fixed mask, no face tracking. */
+.film {
+  background:
+    repeating-linear-gradient(119deg, transparent 0 1.35px, #d2f8ff66 1.5px, transparent 1.85px 3px),
+    linear-gradient(112deg, transparent 25%, #50e2ccaa 39%, #8086ffbb 45%, #ef9bb6cc 53%, #eedaa5aa 59%, transparent 72%);
+  background-position: var(--gx, 50%) 0;
+  background-size: 115% 100%, 210% 100%;
+  -webkit-mask-image: linear-gradient(transparent 57%, #0009 78%, #000 100%);
+  mask-image: linear-gradient(transparent 57%, #0009 78%, #000 100%);
+  opacity: calc(var(--glow, 0) * 0.48);
+  transition: opacity 0.25s ease;
+}
+/* A 1.25 px ring: the padding box minus the content box. */
+.edge {
+  border-radius: inherit;
+  padding: 1.25px;
+  background: #a37f6277;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  overflow: hidden;
+}
+.edge::before {
+  content: '';
+  position: absolute;
+  inset: -60%;
+  background: conic-gradient(from -75deg, transparent 0deg 267deg, #bc8c59 281deg, #ffd48a 298deg, #fffdf5 310deg, #f9d9a5 316deg, transparent 323deg);
+  animation: edge-pass 3.6s var(--foil-delay) linear infinite;
+}
+@keyframes edge-pass { to { transform: rotate(360deg); } }
+
+/* Champagne-gold label, the same size, type and place; its pass closes each round. */
+[data-foil] .new {
+  z-index: 2;
+  color: #322339;
+  background: linear-gradient(110deg, #d9ba91 0% 36%, #b58f6d 42%, #fff7d9 47% 51%, #dfba83 54%, #edd3ac 65%) 100% 0 / 235% 100%;
+  animation: new-in 0.3s 0.3s cubic-bezier(0.2, 0.8, 0.3, 1) backwards, label-pass 3.6s var(--foil-delay) linear infinite;
+}
+.is-up[data-fx='debut'][data-foil] .new { animation-delay: 0.8s, var(--foil-delay); }
+@keyframes label-pass { 0%, 66% { background-position: 100% 0; } 92%, 100% { background-position: 0% 0; } }
+
 @media (prefers-reduced-motion: reduce) {
   /* No rotation: the faces swap with a short fade instead. */
   .inner, .is-up .inner, .is-tilt .tilt { transform: none; transition: none; }
@@ -289,5 +351,8 @@
   .omen, .burst, .mote { display: none; }
   .is-up .front { opacity: 1; }
   .is-up .back { opacity: 0; }
-  .new { animation: none; }
+  .new, [data-foil] .new { animation: none; }
+  /* Foil holds still: a flat gold name and a still gold label; no light layer. */
+  [data-foil] .ink { animation: none; background: none; color: #e2bf93; }
+  [data-foil] .sheen { display: none; }
 }
