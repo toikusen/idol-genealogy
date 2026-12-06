@@ -47,4 +47,58 @@ describe('CollectionCardComponent foil (IDOL-026)', () => {
       fixture.destroy();
     }
   });
+
+  describe('touch drives the film', () => {
+    const frame = () => new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve)));
+    const touch = (el: HTMLElement, type: string, fx: number, pointerType = 'touch') => {
+      const r = el.getBoundingClientRect();
+      el.dispatchEvent(new PointerEvent(type, {
+        bubbles: true, pointerType, pointerId: 7, isPrimary: true, clientX: r.left + r.width * fx, clientY: r.top + r.height * 0.85,
+      }));
+    };
+    const style = (el: HTMLElement) => ({ glow: el.style.getPropertyValue('--glow'), gx: el.style.getPropertyValue('--gx'), ry: el.style.getPropertyValue('--ry') });
+
+    it('lights the film where the finger is on a turned foil card, without tilting, and fades on lift', async () => {
+      const { fixture, el } = create({ foil: true, faceUp: true });
+      el.style.width = '250px';
+      touch(el, 'pointerdown', 0.2);
+      touch(el, 'pointermove', 0.2);
+      await frame();
+      expect(style(el)).toEqual({ glow: '1', gx: '77.0%', ry: '' });
+      touch(el, 'pointermove', 0.8);
+      await frame();
+      expect(style(el).gx).toBe('23.0%');
+      touch(el, 'pointerup', 0.8);
+      expect(style(el).glow).toBe('');
+      fixture.destroy();
+    });
+
+    it('fades when the page takes the gesture for a scroll', async () => {
+      const { fixture, el } = create({ foil: true, faceUp: true });
+      el.style.width = '250px';
+      touch(el, 'pointermove', 0.5);
+      await frame();
+      expect(style(el).glow).toBe('1');
+      touch(el, 'pointercancel', 0.5);
+      expect(style(el).glow).toBe('');
+      fixture.destroy();
+    });
+
+    it('does nothing face down, on a missing card, or without foil', async () => {
+      for (const inputs of [{ foil: true, faceUp: false }, { foil: true, missing: true }, { foil: false }]) {
+        const { fixture, el } = create(inputs);
+        el.style.width = '250px';
+        touch(el, 'pointermove', 0.5);
+        await frame();
+        expect(style(el).glow).withContext(JSON.stringify(inputs)).toBe('');
+        fixture.destroy();
+      }
+    });
+
+    it('lets vertical scrolling through but keeps sideways drags on a turned foil card', () => {
+      const { fixture, card } = create({ foil: true, faceUp: true });
+      expect(getComputedStyle(card).touchAction).toBe('pan-y');
+      fixture.destroy();
+    });
+  });
 });

@@ -17,10 +17,11 @@ const browser = await chromium.launch({ channel: 'chrome' });
 const failures = [];
 const check = (ok, what) => { console.log(`${ok ? '✓' : '✗'} ${what}`); if (!ok) failures.push(what); };
 
-async function newStage(width, height, { reduced = false, video = false } = {}) {
+async function newStage(width, height, { reduced = false, video = false, touch = false } = {}) {
   const context = await browser.newContext({
     viewport: { width, height },
     deviceScaleFactor: 2,
+    ...(touch ? { hasTouch: true, isMobile: true } : {}),
     reducedMotion: reduced ? 'reduce' : 'no-preference',
     // ngsw would claim the page and its fetches would bypass context.route.
     serviceWorkers: 'block',
@@ -155,6 +156,56 @@ for (const [w, h] of [[1440, 900], [390, 844]]) {
     '-c:v', 'libx264', '-pix_fmt', 'yuv420p', `${out}/${w}-turn-and-foil.mp4`]);
 }
 rmSync(`${out}/raw`, { recursive: true, force: true });
+
+console.log('— touch, 390×844');
+{
+  const { context, page } = await newStage(390, 844, { touch: true });
+  await openByHand(page);
+  check(page.aborted.ads > 0 && !(await page.evaluate(() => !!navigator.serviceWorker?.controller)),
+    `no service worker, blocked ${page.aborted.ads} ad/analytics and ${page.aborted.writes} write requests`);
+  await turnAll(page, true);
+  await page.locator('.cx-stage[data-phase="results"]').waitFor({ timeout: 10000 });
+  await page.waitForTimeout(600);
+  const cdp = await context.newCDPSession(page);
+  const finger = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
+  const host = page.locator('.cx-cards app-collection-card').first();
+  const film = () => host.evaluate(el => ({ glow: el.style.getPropertyValue('--glow'), gx: el.style.getPropertyValue('--gx'),
+    opacity: Number(getComputedStyle(el.querySelector('.film')).opacity) }));
+  const before = await film();
+  const b = await host.boundingBox();
+  const y = b.y + b.height * 0.8;
+  // Hold and slide sideways across the card, slowly.
+  await finger('touchStart', b.x + b.width * 0.15, y);
+  const seen = [];
+  for (let k = 1; k <= 12; k++) {
+    await finger('touchMove', b.x + b.width * (0.15 + k * 0.06), y);
+    await page.waitForTimeout(40);
+    if (k === 4 || k === 11) seen.push(await film());
+    if (k === 4) await page.screenshot({ path: `${out}/390-touch-film-a.png`, clip: { x: b.x - 14, y: b.y - 14, width: b.width + 28, height: b.height + 28 } });
+  }
+  await page.waitForTimeout(300);
+  seen.push(await film());
+  await page.screenshot({ path: `${out}/390-touch-film-b.png`, clip: { x: b.x - 14, y: b.y - 14, width: b.width + 28, height: b.height + 28 } });
+  await finger('touchEnd');
+  await page.waitForTimeout(500);
+  const after = await film();
+  await page.screenshot({ path: `${out}/390-touch-film-off.png`, clip: { x: b.x - 14, y: b.y - 14, width: b.width + 28, height: b.height + 28 } });
+  const held = seen.at(-1);
+  check(before.opacity === 0 && held.glow === '1' && held.opacity > 0.4,
+    `a held finger lights the film: ${before.opacity} → ${held.opacity.toFixed(2)}`);
+  check(parseFloat(seen[0].gx) > parseFloat(held.gx), `its colour follows the finger: --gx ${seen.map(x => x.gx).join(' → ')}`);
+  check(after.glow === '' && after.opacity === 0, `it fades once the finger lifts: ${after.opacity}`);
+  // Vertical page scroll still belongs to the page.
+  const scrollBefore = await page.evaluate(() => document.scrollingElement.scrollTop + (document.querySelector('.cx-stage')?.scrollTop ?? 0));
+  await finger('touchStart', b.x + b.width * 0.5, y);
+  for (let k = 1; k <= 8; k++) { await finger('touchMove', b.x + b.width * 0.5, y - k * 30); await page.waitForTimeout(16); }
+  await finger('touchEnd');
+  await page.waitForTimeout(600);
+  const scrollAfter = await page.evaluate(() => document.scrollingElement.scrollTop + (document.querySelector('.cx-stage')?.scrollTop ?? 0));
+  check(scrollAfter > scrollBefore, `an upward drag on the card still scrolls the results: ${scrollBefore} → ${scrollAfter}`);
+  check(await page.locator('app-collection-detail [role="dialog"], dialog[open]').count() === 0, 'the drags opened no card detail');
+  await context.close();
+}
 
 console.log('— reduced motion, 1440×900');
 {

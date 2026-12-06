@@ -128,31 +128,44 @@ export class CollectionCardComponent implements OnDestroy {
   constructor() {
     effect(() => { this.card().photo; this.failed.set(false); });
     afterNextRender(() => {
-      if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+      const hover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
       // Outside the zone: pointermove must not trigger change detection.
       this.zone.runOutsideAngular(() => {
         const move = (e: PointerEvent) => {
-          if (!this.tilt() || this.frame) return;
+          // A mouse tilts the card (results only, hover devices). A finger held down on a turned foil card
+          // drives the film the same way, without the tilt (FACE3: slide inside the close-up on phones).
+          const mouse = e.pointerType === 'mouse';
+          if (mouse ? !hover || !this.tilt() : !this.filmByTouch()) return;
+          if (this.frame) return;
           this.frame = requestAnimationFrame(() => {
             this.frame = 0;
             const r = this.host.getBoundingClientRect();
             const x = (e.clientX - r.left) / r.width - 0.5;
             const y = (e.clientY - r.top) / r.height - 0.5;
-            this.host.style.setProperty('--rx', `${(-y * 10).toFixed(2)}deg`);
-            this.host.style.setProperty('--ry', `${(x * 12).toFixed(2)}deg`);
+            if (mouse) {
+              this.host.style.setProperty('--rx', `${(-y * 10).toFixed(2)}deg`);
+              this.host.style.setProperty('--ry', `${(x * 12).toFixed(2)}deg`);
+            }
             this.host.style.setProperty('--gx', `${(50 - x * 90).toFixed(1)}%`);
             this.host.style.setProperty('--glow', '1');
           });
         };
-        const leave = () => ['--rx', '--ry', '--gx', '--glow'].forEach(p => this.host.style.removeProperty(p));
-        this.host.addEventListener('pointermove', move);
-        this.host.addEventListener('pointerleave', leave);
-        this.detach = () => {
-          this.host.removeEventListener('pointermove', move);
-          this.host.removeEventListener('pointerleave', leave);
+        // The finger lifts (or the page takes the gesture for a scroll): the film fades on its own transition.
+        const lift = (e: PointerEvent) => { if (e.pointerType !== 'mouse') this.host.style.removeProperty('--glow'); };
+        const leave = (e: PointerEvent) => {
+          if (e.pointerType === 'mouse') ['--rx', '--ry', '--gx', '--glow'].forEach(p => this.host.style.removeProperty(p));
+          else lift(e);
         };
+        const events = [['pointermove', move], ['pointerup', lift], ['pointercancel', lift], ['pointerleave', leave]] as const;
+        events.forEach(([type, fn]) => this.host.addEventListener(type, fn));
+        this.detach = () => events.forEach(([type, fn]) => this.host.removeEventListener(type, fn));
       });
     });
+  }
+
+  /** Touch drives the film only where there is one: a turned, collected foil card. */
+  private filmByTouch(): boolean {
+    return this.foil() && this.faceUp() && !this.missing();
   }
 
   ngOnDestroy(): void {

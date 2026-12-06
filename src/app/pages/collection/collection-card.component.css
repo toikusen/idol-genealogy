@@ -283,7 +283,8 @@
 /* ── Foil on the turned face (IDOL-026, design idol-023/FACE3) ──
    One 3.6 s clock per card, offset 0.73 s along the row (--n): the name's stamp passes, the edge
    line goes round, then the NEW label catches the light. Only background-position, transform, opacity move. */
-[data-foil] { --foil-delay: calc(var(--n, 0) * -0.73s); }
+/* touch-action: a sideways drag on a turned card is the film's (and the stage's swipe); up and down still scroll. */
+[data-foil] { --foil-delay: calc(var(--n, 0) * -0.73s); touch-action: pan-y; }
 [data-foil] .caption { z-index: 2; }
 [data-foil] .ink {
   color: transparent;
