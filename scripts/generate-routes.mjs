@@ -140,7 +140,6 @@ async function run() {
     staticUrl('/leaderboard', 'daily', '0.6'),
     staticUrl('/events', 'daily', '0.7'),
     staticUrl('/sukigao', 'weekly', '0.8'),
-    staticUrl('/gacha', 'weekly', '0.8'),
     staticUrl('/view', 'monthly', '0.7'),
     staticUrl('/wanted', 'weekly', '0.5'),
     staticUrl('/guide', 'monthly', '0.5'),

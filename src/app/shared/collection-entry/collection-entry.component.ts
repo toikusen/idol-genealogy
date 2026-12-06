@@ -4,6 +4,12 @@ import { AnalyticsService } from '../../core/analytics.service';
 import { COPY } from '../../pages/collection/collection.copy';
 
 /**
+ * Master switch for every link into COLLECTION from member and group pages.
+ * Off until COLLECTION is ready (IDOL-025); /gacha and /collection stay reachable by URL.
+ */
+export const COLLECTION_ENTRY_ENABLED = false;
+
+/**
  * Link card from a group or member page into idolmaps COLLECTION. From a
  * member page it opens their group's pack (or ALL IDOLS for a solo member),
  * and says so: a random pack, the same odds for everyone, no promise of
@@ -15,6 +21,7 @@ import { COPY } from '../../pages/collection/collection.copy';
   imports: [RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    @if (enabled) {
     <a routerLink="/gacha" [queryParams]="groupId() ? { group: groupId() } : {}" class="cl-entry" (click)="track()">
       <span class="cl-entry__text">
         <strong class="cl-entry__title">{{ title() }}</strong>
@@ -22,6 +29,7 @@ import { COPY } from '../../pages/collection/collection.copy';
       </span>
       <span class="cl-entry__cta" aria-hidden="true">{{ t.entryCta }}</span>
     </a>
+    }
   `,
   styles: `
     .cl-entry {
@@ -60,6 +68,7 @@ export class CollectionEntryComponent {
   readonly groupId = input<string | null>(null);
   readonly groupName = input('');
 
+  protected readonly enabled = COLLECTION_ENTRY_ENABLED;
   protected readonly t = COPY;
   protected readonly title = computed(() => {
     if (this.page() === 'group') return COPY.entryGroupTitle;
