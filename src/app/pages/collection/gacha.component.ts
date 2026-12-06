@@ -15,7 +15,7 @@ import { SeoService } from '../../core/seo.service';
 import { SupabaseImgPipe } from '../../shared/supabase-img.pipe';
 import { CollectionCardComponent } from './collection-card.component';
 import { CollectionDetailComponent } from './collection-detail.component';
-import { flipFx, MOTION, Motion, motionMode, newDrawId, nextFrame, turnTime, wait } from './collection-motion';
+import { BACK_GLASS_MS, backIdles, flipFx, MOTION, Motion, motionMode, newDrawId, nextFrame, turnTime, wait } from './collection-motion';
 import { CollectionPackComponent, PACK_ART, packSrcset } from './collection-pack.component';
 import { CollectionShareComponent } from './collection-share.component';
 import { COPY } from './collection.copy';
@@ -97,6 +97,9 @@ export class GachaComponent implements OnDestroy {
     return this.flow().cards.map(id => byId?.get(id)).filter((c): c is CollectionCard => !!c);
   });
   protected readonly fx = flipFx;
+  protected readonly idles = backIdles;
+  /** The row and its landing light are done: the backs may start their idle loop. */
+  protected readonly landed = signal(false);
   protected readonly revealedCount = computed(() => this.flow().revealed.filter(Boolean).length);
   /** "Flip all" is turning the cards one by one: its button waits. */
   protected readonly flipping = signal(false);
@@ -268,6 +271,7 @@ export class GachaComponent implements OnDestroy {
     this.stageTitle.set(this.group()?.name ?? '');
     this.sharePath.set(sharePathFor(packId));
     this.packLeaving.set(false);
+    this.landed.set(false);
     this.current.set(0);
     this.announcement.set('');
     this.flow.set(started);
@@ -282,8 +286,10 @@ export class GachaComponent implements OnDestroy {
       this.flow.update(skipToReveal);
       await nextFrame();
       this.dealFrom(stack, motion);
-      await wait(stack ? motion.deal + motion.stagger * ids.length : 150, run.signal);
+      const dealt = stack ? motion.deal + motion.stagger * ids.length : 150;
+      await wait(dealt, run.signal);
       this.packLeaving.set(false);
+      void wait(Math.max(0, BACK_GLASS_MS - dealt), run.signal).then(() => this.landed.set(true), () => {});
       const first = this.narrow() ? this.soloBtn() : undefined;
       (first?.nativeElement ?? this.cardsEl()?.nativeElement.querySelector('button') as HTMLElement | null)?.focus({ preventScroll: true });
       this.announcement.set(COPY.position(this.current() + 1, ids.length));

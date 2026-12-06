@@ -35,7 +35,7 @@ export const isDiscPhoto = (url: string | null) =>
   template: `
     <div class="card" [class.is-up]="faceUp()" [class.is-tilt]="tilt()" [class.is-missing]="missing()"
          [class.no-color]="!card().color" [class.no-roman]="hideRoman()" [style.--mc]="card().color"
-         [attr.data-fx]="fx() === 'none' ? null : fx()">
+         [attr.data-fx]="fx() === 'none' ? null : fx()" [attr.data-idle]="idle() ? '' : null">
       @if (fx() === 'debut') {
         <!-- Behind the card: the dimming, the falling light (six motes, one card on screen on phones) and the glow. -->
         <span class="omen" aria-hidden="true"></span><span class="burst" aria-hidden="true"></span>
@@ -84,6 +84,8 @@ export class CollectionCardComponent implements OnDestroy {
   readonly isNew = input(false);
   /** How the card turns on the opening stage (flipFx); 'none' everywhere else. */
   readonly fx = input<FlipFx>('none');
+  /** Face down and waiting on the stage: float and breathe (backIdles). Its place in the row comes in as --i. */
+  readonly idle = input(false);
   /** Not collected yet: the same frame in a neutral print, name and colour kept, no photo. */
   readonly missing = input(false);
   /** Pointer tilt. The same for every card; only where a pointer can hover. */

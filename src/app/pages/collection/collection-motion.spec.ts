@@ -1,5 +1,5 @@
 import { PACK_SIZE } from '../../core/collection-draw';
-import { DEBUT_GLOW_MS, FLIP_ALL_MS, flipAllDuration, flipFx, MOTION, motionMode, newDrawId, turnTime } from './collection-motion';
+import { BACK_GLASS_MS, backIdles, DEBUT_GLOW_MS, FLIP_ALL_MS, flipAllDuration, flipFx, MOTION, motionMode, newDrawId, turnTime } from './collection-motion';
 
 describe('collection motion', () => {
   it('lets reduced motion win over the quick-open preference', () => {
@@ -53,6 +53,34 @@ describe('collection motion', () => {
     // collection-card.component.css (890 + 360 ms) minus debut + flip (500 + 420 ms). Change them together.
     const worst = flipAllDuration(m, Array(PACK_SIZE).fill(true)) + DEBUT_GLOW_MS;
     expect(worst).toBeLessThan(1800);
+  });
+
+  describe('face-down idle loop (IDOL-024)', () => {
+    it('does not run before the row has landed', () => {
+      expect(backIdles(MOTION.full, 'reveal', false, false)).toBeFalse();
+      expect(backIdles(MOTION.full, 'sealed', true, false)).toBeFalse();
+      expect(backIdles(MOTION.full, 'opening', true, false)).toBeFalse();
+    });
+
+    it('runs on a face-down card once the row has landed, quick open included', () => {
+      expect(backIdles(MOTION.full, 'reveal', true, false)).toBeTrue();
+      expect(backIdles(MOTION.fast, 'reveal', true, false)).toBeTrue();
+    });
+
+    it('stops as the card starts to turn, and in the results', () => {
+      expect(backIdles(MOTION.full, 'reveal', true, true)).toBeFalse();
+      expect(backIdles(MOTION.full, 'results', true, false)).toBeFalse();
+    });
+
+    it('never runs under reduced motion', () => {
+      expect(backIdles(MOTION.reduced, 'reveal', true, false)).toBeFalse();
+    });
+
+    it('waits out the landing light, which outlasts the slowest deal', () => {
+      // BACK_GLASS_MS mirrors the glass animation in collection-card.component.css (540 + 1600 ms).
+      expect(BACK_GLASS_MS).toBe(2140);
+      for (const m of [MOTION.full, MOTION.fast]) expect(m.deal + m.stagger * PACK_SIZE).toBeLessThan(BACK_GLASS_MS);
+    });
   });
 
   it('mints a different draw id every time', () => {

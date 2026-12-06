@@ -1,3 +1,5 @@
+import type { OpenPhase } from '../../core/collection-open-flow';
+
 /**
  * Durations in ms around the tear. The tear itself (finish, seal off, stack
  * rising) has one fixed timing for every pack: core/collection-tear and
@@ -46,6 +48,16 @@ export const flipFx = (m: Motion, isNew: boolean): FlipFx =>
 
 /** From the tap to the card face up: one flip, a first-time card's debut first. A second tap on it waits this long. */
 export const turnTime = (m: Motion, isNew: boolean) => m.flip + (flipFx(m, isNew) === 'debut' ? m.debut : 0);
+
+/** How long the light through the glass runs as the backs land (collection-card.component.css: glass, 540 + 1600 ms). */
+export const BACK_GLASS_MS = 2140;
+
+/**
+ * A face-down card's idle loop (IDOL-024, Ui's A + B): it floats and its window breathes once the row has
+ * landed, the landing light included, and stops the moment it starts to turn. Never under reduced motion.
+ */
+export const backIdles = (m: Motion, phase: OpenPhase, landed: boolean, up: boolean) =>
+  !m.reduced && phase === 'reveal' && landed && !up;
 
 export type MotionMode = 'full' | 'fast' | 'reduced';
 
