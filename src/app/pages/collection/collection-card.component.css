@@ -64,17 +64,22 @@
    Once the row has landed, each back floats ±5 px / ±0.6° and its window breathes (the one light layer:
    opacity 0.13–0.60, scale 0.90–1.07), 3.6 s a round, the next card 0.72 s later (--i). Ui's loop eases
    bottom ↔ top; it is entered here half way up, where the card is at rest, so nothing jumps when it starts:
-   the cubic-béziers are ease-in-out's two halves. Turning the card drops data-idle; the short transitions
-   let it settle instead of snapping. */
-.card { transition: transform 0.3s ease-out; }
-.back::after { transition: opacity 0.3s ease-out, transform 0.3s ease-out; }
-.card[data-idle] { animation: drift 3.6s calc(var(--i, 0) * 720ms) infinite; }
-/* .is-up keeps the gradient while the light fades out under the turn. */
-.card[data-idle] .back::after,
-.is-up .back::after {
+   the cubic-béziers are ease-in-out's two halves. The light first fades in to that point (0.6 s, pane-in),
+   then both start. Turning the card drops data-idle: the card is back at rest and the light out at once
+   (a transition cannot ease out of an animation that is removed). */
+.card[data-idle] { animation: drift 3.6s calc(var(--i, 0) * 720ms + 600ms) infinite; }
+.card[data-idle] .back::after {
   background: radial-gradient(ellipse at 49% 53%, #ffdb9b66 0%, #ffe6adc4 29%, transparent 69%);
+  animation: pane-in 600ms ease-in calc(var(--i, 0) * 720ms) backwards, pane 3.6s calc(var(--i, 0) * 720ms + 600ms) infinite;
 }
-.card[data-idle] .back::after { animation: pane 3.6s calc(var(--i, 0) * 720ms) infinite; }
+/* Turning: no animation at all, the light goes out. Without this the reveal-phase glass would apply again
+   and replay from 0, its 540 ms delay flashing the back of a debut card (Seri, PR #10).
+   .card raises it to the :host-context rule's weight; being later, it wins. */
+.card.is-up .back::after { animation: none; }
+@keyframes pane-in {
+  from { opacity: 0; transform: scale(0.985); }
+  to { opacity: 0.365; transform: scale(0.985); }
+}
 @keyframes drift {
   0% { transform: translateY(0) rotate(0); animation-timing-function: cubic-bezier(0.29, 0.5, 0.58, 1); }
   25% { transform: translateY(-5px) rotate(-0.6deg); animation-timing-function: ease-in-out; }
@@ -280,7 +285,7 @@
   .inner, .is-up .inner, .is-tilt .tilt { transform: none; transition: none; }
   .front { transform: none; opacity: 0; transition: opacity 120ms linear; }
   .back { transition: opacity 120ms linear; }
-  .card, .back::after, .front::before, .front::after { animation: none !important; transition: none; }
+  .card, .back::after, .front::before, .front::after { animation: none !important; }
   .omen, .burst, .mote { display: none; }
   .is-up .front { opacity: 1; }
   .is-up .back { opacity: 0; }

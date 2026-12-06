@@ -21,15 +21,20 @@ async function stageFor(width, height, { reduced = false, video = false } = {}) 
   const context = await browser.newContext({
     viewport: { width, height },
     reducedMotion: reduced ? 'reduce' : 'no-preference',
+    // ngsw registers immediately and claims the page: its fetches would bypass context.route.
+    serviceWorkers: 'block',
     ...(video ? { recordVideo: { dir: `${out}/raw`, size: { width, height } } } : {}),
   });
+  const page = await context.newPage();
+  page.aborted = 0;
   await context.route('**/*', route => {
     const req = route.request();
-    if (BLOCKED.test(req.url()) || (OWN.test(req.url()) && req.method() !== 'GET')) return route.abort();
+    if (BLOCKED.test(req.url()) || (OWN.test(req.url()) && req.method() !== 'GET')) {
+      page.aborted++;
+      return route.abort();
+    }
     return route.continue();
   });
-  const page = await context.newPage();
-  page.started = Date.now(); // the video's zero, near enough
   await page.goto(`${base}/gacha`);
   const consent = page.getByRole('button', { name: '我了解，繼續瀏覽' });
   const open = page.getByRole('button', { name: /^開啟 \d 張卡包$/ }).last();
@@ -45,8 +50,26 @@ async function stageFor(width, height, { reduced = false, video = false } = {}) 
   await page.mouse.move(x + pack.width * 0.95, y + 3, { steps: 14 });
   await page.mouse.up();
   await page.locator('.cx-stage[data-phase="reveal"]').waitFor({ timeout: 10000 });
+  const controlled = await page.evaluate(() => !!navigator.serviceWorker?.controller);
+  check(!controlled && page.aborted > 0, `no service worker in the way, ${page.aborted} ad/analytics/write requests blocked`);
   return { context, page };
 }
+
+/** The light layer's opacity on card `index`, every frame for `ms`, with whether the card is up yet. */
+const sampleLight = (page, index, ms) => page.evaluate(([index, ms]) => new Promise(resolve => {
+  const card = document.querySelectorAll('.cx-cards .card')[index];
+  const back = card.querySelector('.back');
+  const out = [];
+  const t0 = performance.now();
+  const tick = now => {
+    out.push({ t: now - t0, o: Number(getComputedStyle(back, '::after').opacity), up: card.classList.contains('is-up') });
+    if (now - t0 < ms) requestAnimationFrame(tick); else resolve(out);
+  };
+  requestAnimationFrame(tick);
+}), [index, ms]);
+// Opacity change per ms, so a dropped frame under load does not read as a jump. The fade peaks near
+// 0.0011/ms; a jump to 0.365 in one frame would be about 0.023/ms.
+const maxRate = xs => xs.slice(1).reduce((m, x, k) => Math.max(m, Math.abs(x.o - xs[k].o) / Math.max(1, x.t - xs[k].t)), 0);
 
 const idleCount = page => page.locator('.card[data-idle]').count();
 const rects = page => page.evaluate(() => [...document.querySelectorAll('.cx-cards .card')]
@@ -71,7 +94,11 @@ for (const [w, h] of [[1440, 900], [390, 844]]) {
     getComputedStyle(el).animationName, getComputedStyle(el.querySelector('.back'), '::after').animationName]);
   // Angular scopes keyframe names: _ngcontent-…_drift.
   check(/drift$/.test(anim[0]) && /pane$/.test(anim[1]), `animations: ${anim.join(', ')}`);
-  const loopAt = (Date.now() - page.started) / 1000;
+  const loopAt = Date.now();
+  // The light fades in from 0, no jump (desktop: the second card, 0.72 s later; phone: the one on screen).
+  const fadeIn = await sampleLight(page, w < 700 ? 0 : 1, 1500);
+  check(fadeIn[0].o < 0.05 && maxRate(fadeIn) < 0.004,
+    `light fades in: from ${fadeIn[0].o.toFixed(2)}, fastest change ${maxRate(fadeIn).toFixed(4)}/ms`);
 
   // A whole round plus the stagger, sampled every 60 ms: no card touches another or a bar.
   let worst = Infinity, barGap = Infinity;
@@ -90,16 +117,34 @@ for (const [w, h] of [[1440, 900], [390, 844]]) {
   if (visible > 1) check(worst > 0, `cards never touch: closest ${worst.toFixed(1)} px`);
   check(barGap > 0, `cards clear the bars: closest ${barGap.toFixed(1)} px`);
 
+  // First visit: every card is NEW, so the first one turns with the debut (500 ms hold, back still showing).
+  const sampling = sampleLight(page, 0, 1200);
+  await page.waitForTimeout(150);
+  const flipAt = Date.now();
   await page.locator('.cx-slot').first().click();
-  check(await page.locator('.cx-cards li').first().locator('.card').getAttribute('data-idle') === null, 'loop stops the moment the card turns');
+  const first = page.locator('.cx-cards li').first().locator('.card');
+  check(await first.getAttribute('data-idle') === null, 'loop stops the moment the card turns');
+  check(await first.getAttribute('data-fx') === 'debut', 'the first card turns with the debut');
+  const light = await sampling;
+  const before = light.filter(x => !x.up).at(-1);
+  const after = light.filter(x => x.up);
+  const flash = after.slice(1).some((x, k) => x.o > after[k].o + 0.005);
+  check(after.length > 0 && !flash && after.at(-1).o === 0,
+    `the back's light goes out and stays out while it turns: ${before?.o.toFixed(2)} at the tap → ${after.slice(0, 1).concat(after.filter((_, k) => k % 8 === 7)).map(x => x.o.toFixed(2)).join(' → ')}`);
   await page.waitForTimeout(1400);
   await page.screenshot({ path: `${out}/${w}-one-flipped.png` });
   const vid = page.video();
+  // The video starts a little after the page does: clips are placed back from its end.
+  const closeAt = Date.now();
   await context.close();
+  const back = at => String((closeAt - at) / 1000);
   const raw = await vid.path();
   // Six seconds of the waiting backs, from just before the loop starts.
-  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', String(Math.max(0, loopAt - 0.5)), '-i', raw,
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-sseof', `-${back(loopAt - 500)}`, '-i', raw,
     '-t', '6', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', `${out}/${w}-waiting-backs.mp4`]);
+  // The debut card's turn, from just before the tap.
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-sseof', `-${back(flipAt - 400)}`, '-i', raw,
+    '-t', '2.4', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', `${out}/${w}-debut-flip.mp4`]);
 }
 rmSync(`${out}/raw`, { recursive: true, force: true });
 
