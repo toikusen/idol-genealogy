@@ -1,0 +1,82 @@
+{
+  "tag": "before",
+  "base": "http://127.0.0.1:8794",
+  "blocked": 28,
+  "errors": [],
+  "hero": {
+    "390-light": {
+      "packH": 343,
+      "packPctH": 40.6,
+      "packPctW": 56.4,
+      "openBottom": 609,
+      "viewportH": 844
+    },
+    "390-dark": {
+      "packH": 343,
+      "packPctH": 40.6,
+      "packPctW": 56.4,
+      "openBottom": 609,
+      "viewportH": 844
+    },
+    "1440-light": {
+      "packH": 380,
+      "packPctH": 42.3,
+      "packPctW": 16.9,
+      "openBottom": 662,
+      "viewportH": 900
+    },
+    "1440-dark": {
+      "packH": 380,
+      "packPctH": 42.3,
+      "packPctW": 16.9,
+      "openBottom": 662,
+      "viewportH": 900
+    }
+  },
+  "banner": {
+    "390x844": {
+      "bannerTop": 618,
+      "openBottom": 609,
+      "clear": true,
+      "packPctH": 40.6
+    },
+    "375x667": {
+      "bannerTop": 441,
+      "openBottom": 433,
+      "clear": true,
+      "packPctH": 30.4
+    },
+    "360x780": {
+      "bannerTop": 554,
+      "openBottom": 467,
+      "clear": true,
+      "packPctH": 30.4
+    },
+    "1440x900": {
+      "bannerTop": 685,
+      "openBottom": 662,
+      "clear": true,
+      "packPctH": 42.3
+    }
+  },
+  "header": {
+    "360": {
+      "brandRight": 178,
+      "soundLeft": 206,
+      "soundRight": 250,
+      "bookLeft": 256,
+      "bookRight": 348,
+      "scrollWidth": 360,
+      "ok": true
+    },
+    "375": {
+      "brandRight": 178,
+      "soundLeft": 221,
+      "soundRight": 265,
+      "bookLeft": 271,
+      "bookRight": 363,
+      "scrollWidth": 375,
+      "ok": true
+    }
+  }
+}
