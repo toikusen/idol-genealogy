@@ -166,7 +166,10 @@ test.describe('desktop', () => {
     await expect(page.getByRole('button', { name: '全部翻開' })).toBeDisabled();
     await expect(stage(page)).toHaveAttribute('data-phase', 'results', { timeout: 10_000 });
     // #16 shows a title in place of the count; the NEW count is in the announcement.
-    await expect(stage(page).getByRole('heading', { name: '五張卡片，已全數揭曉' })).toBeVisible();
+    await expect(stage(page).getByRole('heading', { name: '這包抽到這 5 位' })).toBeVisible();
+    // IDOL-033: no haul eyebrow above it, no arrow on the button.
+    await expect(stage(page)).not.toContainText('本包收穫');
+    await expect(stage(page).getByRole('link', { name: '查看收藏冊' })).toHaveText('查看收藏冊');
     await expect(stage(page).locator('.cx-sr')).toContainText('5 張新收藏');
     const first = await resultNames(page);
     expect(new Set(first).size).toBe(5);
@@ -461,6 +464,31 @@ test('phone: a second tap on a first-time card while it turns is ignored; the bu
   await solo.click();
   await expect(pos).toHaveText('3 / 5');
 });
+
+// IDOL-033: phones get pack A (about 55 % of the height, the open button still on the first screen);
+// wide and tall screens get pack B (about 70 %) with the title and buttons beside it.
+for (const { width, height, min, max, beside } of [
+  { width: 390, height: 844, min: 0.5, max: 0.62, beside: false },
+  { width: 1440, height: 900, min: 0.66, max: 0.78, beside: true },
+]) {
+  test(`hero at ${width}×${height}: the pack is ${min * 100}–${max * 100} % of the height, open button on the first screen (IDOL-033)`, async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('cookie_consent', 'accepted'));
+    await page.setViewportSize({ width, height });
+    await page.goto('/gacha');
+    await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
+    const pack = (await page.locator('.cx-hero__pack').boundingBox())!;
+    const open = (await openButton(page).boundingBox())!;
+    const title = (await page.locator('.cx-headline').boundingBox())!;
+    expect(pack.height / height).toBeGreaterThanOrEqual(min);
+    expect(pack.height / height).toBeLessThanOrEqual(max);
+    expect(open.y + open.height).toBeLessThanOrEqual(height);
+    if (beside) expect(pack.x + pack.width).toBeLessThan(title.x);
+    else expect(title.y + title.height).toBeLessThanOrEqual(pack.y + 8);
+    // No English slogans on the page.
+    await expect(page.locator('.cx')).not.toContainText('EVERY IDOL');
+    await expect(page.locator('.cx')).not.toContainText('FREE TO COLLECT');
+  });
+}
 
 for (const [width, height] of [[375, 667], [390, 844], [1024, 768]]) {
   test(`first visit at ${width}×${height}: the cookie banner covers none of the pack controls`, async ({ page }) => {

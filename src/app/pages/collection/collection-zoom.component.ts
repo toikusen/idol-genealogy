@@ -33,7 +33,7 @@ export const PREPARE_MS = 2000;
             (keydown.arrowleft)="step(-1)" (keydown.arrowright)="step(1)">
       @if (card(); as c) {
         <div class="zm__head">
-          <p class="zm__where">{{ t.packHaul }}<span aria-hidden="true">/</span>{{ t.position(index() + 1, cards().length) }}</p>
+          <p class="zm__where">{{ t.position(index() + 1, cards().length) }}</p>
           <button type="button" class="zm__close" #closeBtn (click)="close()" [attr.aria-label]="t.zoomClose">
             {{ t.close }}<span aria-hidden="true">✕</span>
           </button>

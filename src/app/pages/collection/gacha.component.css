@@ -7,11 +7,11 @@
   text-align: center;
 }
 
-.cx-eyebrow { margin: 0; font: 600 clamp(8px, 2.3vw, 10px)/1 var(--sans); letter-spacing: 0.26em; white-space: nowrap; color: var(--ink-soft); }
-.cx-headline { text-wrap: balance; margin: 8px 0 0; font: 500 clamp(21px, 5.6vw, 34px)/1.3 var(--serif-jp); letter-spacing: 0.04em; }
+.cx-headline { text-wrap: balance; margin: 4px 0 0; font: 500 clamp(21px, 5.6vw, 34px)/1.3 var(--serif-jp); letter-spacing: 0.04em; }
 
 .cx-hero__pack {
-  width: min(52vw, 280px, 25dvh);
+  /* The pack is the page: about 57 % of the viewport height on phones (100:164 pack, so width = 55dvh / 1.64). */
+  width: min(78vw, 360px, 33.5dvh);
   margin: 18px 0 16px;
   padding: 0;
   border: 0;
@@ -56,10 +56,31 @@
    gives up height until the pack chips, the quick-open switch and both open buttons sit above it. */
 @media (max-height: 800px) {
   .cx-hero { padding-top: 12px; }
-  .cx-eyebrow { display: none; }
   .cx-headline { margin-top: 0; }
   .cx-hero__pack { width: min(52vw, 280px, 18dvh); margin: 10px 0; }
   .cx-cta { margin-top: 10px; }
+}
+
+/* Wide and tall screens: the pack takes about 72 % of the height, so the controls move beside it. */
+@media (min-width: 960px) and (min-height: 801px) {
+  .cx-hero {
+    display: grid;
+    grid-template-columns: auto minmax(0, 400px);
+    grid-template-rows: 1fr repeat(5, auto) 1fr;
+    column-gap: 72px;
+    justify-content: center;
+    justify-items: start;
+    min-height: calc(100dvh - 72px);
+    text-align: left;
+  }
+  .cx-hero > * { grid-column: 2; }
+  .cx-hero > .cx-hero__pack { width: min(92vw, 460px, 42.7dvh); grid-column: 1; grid-row: 1 / -1; align-self: center; margin: 12px 0; }
+  .cx-headline { grid-row: 2; }
+  .cx-packs { grid-row: 3; margin-top: 20px; }
+  .cx-hero > .cx-note { grid-row: 4; }
+  .cx-cta { grid-row: 5; }
+  .cx-pool { grid-row: 6; align-self: start; }
+  .cx-packs, .cx-cta { justify-content: flex-start; }
 }
 
 .cx-pool { margin: 8px 0 0; min-height: 20px; font-size: 13px; color: var(--ink-soft); }
@@ -72,15 +93,14 @@
   margin: 0 auto;
   padding: 20px 16px 0;
   border-top: 1px solid var(--line);
-  font-size: 13px;
-  line-height: 1.7;
+  font-size: 14px;
+  line-height: 1.8;
   color: var(--ink-soft);
-  text-align: center;
 }
 .cx-about p { margin: 0; }
-.cx-contrib { display: grid; gap: 2px; margin-top: 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); }
-.cx-contrib strong { font: 600 16px/1.4 var(--serif-jp); }
-.cx-contrib a { justify-self: center; min-height: 44px; display: inline-flex; align-items: center; color: inherit; font-weight: 600; }
+.cx-about .cx-contrib { margin-top: 8px; color: var(--ink); }
+.cx-contrib strong { margin-right: 4px; font: 600 15px/1.6 var(--serif-jp); }
+.cx-contrib a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; font-weight: 600; text-underline-offset: 3px; }
 .cx-credit { margin: 8px 0 0; text-align: center; font-size: 12px; }
 .cx-credit a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink-soft); }
 
@@ -254,8 +274,8 @@
 }
 .cx-stage[data-phase='results'] { --cw: min(206px, calc((100vw - 32px - 56px) / 5)); --gap: 14px; }
 .cx-stage[data-phase='results'] .cx-stage__play { padding-top: 40px; }
-.cx-stage__eyebrow { margin: 0 0 14px; font-size: 13px; font-weight: 600; letter-spacing: 0.12em; opacity: 0.8; }
-.cx-stage__title { margin: 0; font: 600 46px/1.25 var(--serif-jp); letter-spacing: 0.04em; }
+/* The cards are the result: the line above them is a caption, not a banner. */
+.cx-stage__title { margin: 0; font: 500 22px/1.4 var(--serif-jp); letter-spacing: 0.04em; opacity: 0.9; }
 .cx-stage[data-phase='results'] .cx-stage__summary { margin-bottom: 0; }
 .cx-stage[data-phase='results'] .cx-cards { padding-block: 44px 0; max-width: 1210px; }
 .cx-stage[data-phase='results'] .cx-stage__actions { padding-top: 16px; gap: 0; }
@@ -296,7 +316,7 @@
   .cx-stage[data-phase='results']:not([data-count='1']) .cx-cards li { width: calc((100% - 18px) / 3); max-width: 107px; }
   .cx-stage[data-phase='results'] .cx-cards { padding-block: 24px 0; row-gap: 9px; }
   .cx-stage[data-phase='results'] .cx-stage__play { padding-top: 32px; }
-  .cx-stage__title { font-size: 32px; }
+  .cx-stage__title { font-size: 18px; }
   .cx-stage__exit { flex-direction: column; gap: 8px; }
   .cx-stage__exit .cx-btn { width: 100%; }
 }

@@ -22,7 +22,6 @@
 
 .zm__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .zm__where { margin: 0; font-size: 14px; letter-spacing: 0.04em; }
-.zm__where span { margin: 0 18px; opacity: 0.7; }
 .zm__close {
   display: inline-flex; align-items: center; gap: 14px;
   min-height: 44px; padding: 0 16px;

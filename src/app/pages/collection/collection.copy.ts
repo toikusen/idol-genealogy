@@ -5,8 +5,7 @@
  */
 export const COPY = {
   brand: 'COLLECTION',
-  eyebrow: 'EVERY IDOL DESERVES TO BE COLLECTED',
-  headline: '每一次開包，都是新的相遇。',
+  headline: '開一包，看看今天遇到誰。',
   packAll: '全偶像卡包',
   packGroup: '團體卡包',
   pickGroup: '選擇團體',
@@ -49,8 +48,7 @@ export const COPY = {
   share: '分享',
   // Pack overview and zoom (IDOL-029)
   packDone: '開包完成',
-  packHaul: '本包收穫',
-  allRevealedTitle: (n: number) => (n === 1 ? '這張卡片，已經揭曉' : `${'一二三四五'[n - 1] ?? n}張卡片，已全數揭曉`),
+  allRevealedTitle: (n: number) => (n === 1 ? '這張卡片，已經揭曉' : `這包抽到這 ${n} 位`),
   zoomHint: '點選卡片，放大查看或分享',
   viewBook: '查看收藏冊',
   zoomCard: (name: string, i: number, n: number) => `放大${name}，第 ${i} 張，共 ${n} 張`,
@@ -102,7 +100,7 @@ export const COPY = {
   showOwned: '已收藏',
   showMissing: '未收藏',
   missing: '還沒遇到',
-  emptyBook: '收藏冊還是空的。開一包，認識第一位偶像吧。',
+  emptyBook: '還沒有卡，先去開一包。',
   noMatch: '沒有符合條件的卡片',
   showMore: (n: number) => `顯示更多（還有 ${n} 張）`,
   goOpen: '去開卡包',
@@ -124,7 +122,7 @@ export const COPY = {
   shareFormatX: '橫式（X）',
   shareFormatStory: '直式（限動）',
   shareText: '分享文字',
-  shareDefault: (pack: boolean) => (pack ? 'idolmaps 開了一包偶像卡！你也來遇見新的推吧。' : 'idolmaps 抽到這張偶像卡！你也來遇見新的推吧。'),
+  shareDefault: (pack: boolean) => (pack ? '在 idolmaps 開了一包卡，抽到這幾位' : 'idolmaps 抽到這張偶像卡！你也來遇見新的推吧。'),
   shareTags: '#idolmaps #偶像收藏卡',
   shareGenerating: '正在產生圖片…',
   shareFailed: '圖片產生失敗，請再試一次。',
