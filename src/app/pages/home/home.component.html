@@ -4,14 +4,7 @@
   <div id="main-content" style="position: relative; z-index: 1; max-width: 880px; margin: 0 auto; padding: 0 32px 96px;">
 
     <!-- ══ HERO ══ -->
-    <header style="padding: 72px 0 40px; text-align: center; position: relative;">
-
-      <!-- Decorative top mark -->
-      <div style="display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 40px;">
-        <div style="height: 1px; width: 60px; background: linear-gradient(to right, transparent, rgba(232,121,160,0.4));"></div>
-        <span style="font-size: 0.7rem; color: var(--text-faint-45); letter-spacing: 0.35em; text-transform: uppercase;">Archive · 記録庫</span>
-        <div style="height: 1px; width: 60px; background: linear-gradient(to left, transparent, rgba(232,121,160,0.4));"></div>
-      </div>
+    <header style="padding: 56px 0 40px; text-align: center; position: relative;">
 
       <!-- Primary display heading -->
       <h1 style="
@@ -23,9 +16,9 @@
 
       <!-- Subtitle -->
       <p style="
-        font-size: 1.25rem; font-weight: 300;
-        font-style: italic; letter-spacing: 0.08em;
-        color: var(--text-faint-65); margin: 0 0 12px;
+        font-size: 1.25rem; font-weight: 500;
+        letter-spacing: 0.08em;
+        color: var(--text-secondary); margin: 0 0 12px;
       ">台灣地下偶像資料庫</p>
       <p class="home-snippet-answer">
         Idol Maps 是台灣地下偶像成員與團體的公開資料庫，收錄活動歷程、所屬關係、演出場地與近期活動行程。
@@ -37,11 +30,8 @@
     <section aria-label="搜尋" style="margin-bottom: 28px;">
       <div class="search-box" style="
         background: var(--bg-surface);
-        backdrop-filter: blur(16px) saturate(1.3);
-        -webkit-backdrop-filter: blur(16px) saturate(1.3);
-        border: 1px solid var(--border-subtle);
-        border-radius: 3px;
-        box-shadow: 0 2px 24px rgba(45,27,46,0.05), 0 1px 0 rgba(255,255,255,0.9) inset;
+        border: 1px solid var(--border-default);
+        border-radius: 6px;
         overflow: hidden;
       ">
         <div style="display: flex; align-items: center; gap: 0; padding: 0 24px;">
@@ -113,7 +103,7 @@
           <strong class="home-sukigao__title">別擋我推</strong>
           <span class="home-sukigao__sub">輸入排隊順位和身高，看你站哪、看得到誰</span>
         </span>
-        <span class="home-sukigao__cta home-oshiview__cta" aria-hidden="true">試試看<span class="home-sukigao__arrow">→</span></span>
+        <span class="home-sukigao__cta home-oshiview__cta" aria-hidden="true">試試看</span>
       </a>
       <a routerLink="/sukigao" class="home-sukigao" aria-label="玩台灣地偶顏控9選：憑直覺選出最中你臉的 9 位偶像">
         <span class="home-sukigao__faces" aria-hidden="true">
@@ -131,7 +121,7 @@
             憑直覺選出最中你臉的 9 位偶像@if (sukigaoPlays) {<span class="home-sukigao__plays"> · 已玩 {{ sukigaoPlays | number }} 次</span>}
           </span>
         </span>
-        <span class="home-sukigao__cta" aria-hidden="true">開始玩<span class="home-sukigao__arrow">→</span></span>
+        <span class="home-sukigao__cta" aria-hidden="true">開始玩</span>
       </a>
       </app-swipe-carousel>
     }
@@ -157,7 +147,6 @@
               <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/>
             </svg>
             <span class="nav-tab-tw">成員</span>
-            <span class="nav-tab-en">Members</span>
             <span class="nav-tab-count">{{memberCount || ''}}</span>
           </button>
 
@@ -179,7 +168,6 @@
               <path d="M13.5 20c0-2.5 2.2-4.5 5-4.5s5 2 5 4.5"/>
             </svg>
             <span class="nav-tab-tw">團體</span>
-            <span class="nav-tab-en">Groups</span>
             <span class="nav-tab-count">{{groupCount}}</span>
           </button>
 
@@ -198,7 +186,6 @@
               <path d="M3 21h18M3 7l9-4 9 4M4 7v14M20 7v14M8 10v2M8 15v2M12 10v2M12 15v2M16 10v2M16 15v2"/>
             </svg>
             <span class="nav-tab-tw">公司</span>
-            <span class="nav-tab-en">Companies</span>
             <span class="nav-tab-count">{{companyCount}}</span>
           </button>
 
@@ -220,7 +207,6 @@
               <line x1="3" y1="10" x2="21" y2="10"/>
             </svg>
             <span class="nav-tab-tw">活動</span>
-            <span class="nav-tab-en">Events</span>
           </button>
 
           <!-- 場地 -->
@@ -239,7 +225,6 @@
               <circle cx="12" cy="10" r="3"/>
             </svg>
             <span class="nav-tab-tw">場地</span>
-            <span class="nav-tab-en">Venues</span>
           </button>
 
         </div>
@@ -256,7 +241,7 @@
             font-size: 0.72rem; letter-spacing: 0.3em;
             text-transform: uppercase; color: var(--text-label);
             white-space: nowrap;
-          ">RESULTS · 検索結果</span>
+          ">搜尋結果</span>
           <div style="flex: 1; height: 1px; background: linear-gradient(to right, rgba(232,121,160,0.2), transparent);"></div>
         </div>
 
@@ -566,7 +551,7 @@
               font-size: 0.72rem; letter-spacing: 0.35em;
               text-transform: uppercase; color: var(--section-member);
               white-space: nowrap;
-            ">RECENT · 最近更新</span>
+            ">最近更新</span>
             <div style="flex: 1; height: 1px; background: linear-gradient(to right, var(--section-member-muted), transparent);"></div>
             <button
               (click)="openMemberInsertPanel()"
@@ -637,7 +622,7 @@
                   <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
                   <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
                 </svg>
-                協助補充資料　·　Contribute
+                協助補充資料
               </a>
             </div>
           </div>
@@ -655,7 +640,7 @@
               font-size: 0.72rem; letter-spacing: 0.35em;
               text-transform: uppercase; color: var(--section-group);
               white-space: nowrap;
-            ">GROUPS · 團體列表</span>
+            ">團體</span>
             <div style="flex: 1; height: 1px; background: linear-gradient(to right, var(--section-group-muted), transparent);"></div>
             <button
               (click)="showGroupInsertPanel = true"
@@ -753,7 +738,7 @@
               font-size: 0.72rem; letter-spacing: 0.35em;
               text-transform: uppercase; color: var(--section-company);
               white-space: nowrap;
-            ">COMPANIES · 事務所一覧</span>
+            ">公司</span>
             <div style="flex: 1; min-width: 20px; height: 1px; background: linear-gradient(to right, var(--section-company-muted), transparent);"></div>
             <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
               <span style="
@@ -1282,10 +1267,10 @@
         Idol Maps 是專為台灣地下偶像生態設計的開放資料庫，目前收錄 {{ memberCount }} 位成員、{{ groupCount }} 個團體與 {{ companyCount }} 間公司的資料，並整合台灣北中南演出場地與近期活動行程。
       </p>
       <p style="margin-bottom: 10px;">
-        每位成員的頁面記錄了完整的活動履歷，包含跨團體、跨公司的歷史脈絡，讓散落在各社群平台的資訊得以被系統性地保存。資料由社群成員提案貢獻，並經管理員審核後上線。
+        每位成員的頁面記錄了完整的活動履歷，包含跨團體、跨公司的歷史脈絡，把散在各社群的資訊整理在同一個地方。資料由社群成員提案貢獻，並經管理員審核後上線。
       </p>
       <p style="margin-bottom: 24px;">
-        無論是想查詢某位成員的團體歷史、了解某個團體的成員組成變遷，還是想掌握特定場地的近期演出行程，都可以在這裡找到紀錄。
+        想查某位成員待過哪些團、某團換過哪些人、某個場地最近有什麼演出，都可以在這裡找。
         <a routerLink="/about" style="color: var(--text-link); text-decoration: underline; text-underline-offset: 3px;">了解更多關於本站</a>
         ，或閱讀
         <a routerLink="/learn" style="color: var(--text-link); text-decoration: underline; text-underline-offset: 3px;">資料閱讀指南</a>
@@ -1305,7 +1290,7 @@
         台灣地偶圈自 2010 年代中期逐漸成形，目前活躍的團體橫跨台北、台中、高雄等地，類型涵蓋王道、搖滾、樂曲等多元風格。一位成員的完整歷程可能跨越多個團體，資訊散落各處，難以系統性地查詢。
       </p>
       <p style="margin-bottom: 24px;">
-        然而，這些資訊往往只存在於粉絲的記憶和已消失的社群貼文裡——Idol Maps 的目標，就是在資訊散佚之前，把每一段活動歷程都記錄下來。
+        很多資料只留在粉絲的記憶和已經刪掉的貼文裡。我們想趁還找得到的時候，把它們記下來。
       </p>
 
       <!-- 如何使用 -->
