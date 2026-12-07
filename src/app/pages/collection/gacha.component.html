@@ -104,7 +104,7 @@
           <div class="cx-stage__pack" #stagePackEl [class.is-leaving]="packLeaving()">
             <app-collection-pack #stagePack [variant]="stageKind()" [title]="stageTitle()" [count]="openedCount()"
                                  [interactive]="flow().phase === 'sealed'" [reduced]="motion().reduced"
-                                 (tear)="tearNow()" [class.is-spent]="packLeaving()" />
+                                 (tear)="tearNow('drag')" (tearStart)="tearStarted('drag')" [class.is-spent]="packLeaving()" />
           </div>
         }
         @if (showCards()) {
@@ -137,7 +137,7 @@
         @switch (flow().phase) {
           @case ('sealed') {
             <div class="cx-stage__buttons">
-              <button type="button" class="cx-btn cx-btn--ghost" #tearBtn (click)="tearNow()">{{ t.tearNow }}</button>
+              <button type="button" class="cx-btn cx-btn--ghost" #tearBtn (click)="tearNow('button')">{{ t.tearNow }}</button>
               <button type="button" class="cx-btn cx-btn--ghost" (click)="skipPack()">{{ t.skipPack }}</button>
             </div>
           }

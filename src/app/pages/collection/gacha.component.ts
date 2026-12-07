@@ -1,5 +1,6 @@
 import {
-  afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, OnDestroy, signal, viewChild,
+  afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, OnDestroy, signal, untracked,
+  viewChild,
 } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -7,6 +8,7 @@ import { AnalyticsService } from '../../core/analytics.service';
 import { Catalog, CollectionCard, isCardId, packPool } from '../../core/collection-catalog';
 import { CollectionCatalogService } from '../../core/collection-catalog.service';
 import { drawPack, PACK_SIZE } from '../../core/collection-draw';
+import { NextDestination, PackFunnel } from '../../core/collection-funnel';
 import {
   advance, allRevealed, closeFlow, IDLE_FLOW, OpenFlowState, revealAll, revealCard, showResults, skipToReveal, startOpening,
 } from '../../core/collection-open-flow';
@@ -143,6 +145,10 @@ export class GachaComponent implements OnDestroy {
   /** The card a tap just turned, and until when (performance.now()) a second tap on it is ignored. */
   private turning: { index: number; until: number } | null = null;
   private returnFocus: HTMLElement | null = null;
+  /** The opening funnel (IDOL-031): each step at most once per pack. */
+  private readonly funnel = new PackFunnel((event, params) => this.analytics.trackEvent(event, params));
+  /** How this pack's cards came face up, for pack_all_revealed. */
+  private revealMethod: 'one_by_one' | 'flip_all' | 'skip' = 'one_by_one';
 
   constructor() {
     const seo = inject(SeoService);
@@ -150,6 +156,11 @@ export class GachaComponent implements OnDestroy {
     // After setPage, which resets robots to index: the pack stays out of search until COLLECTION launches.
     seo.setRobotsNoIndex(true);
     // ?group=ID: a group pack straight away (links from group and member pages).
+    effect(() => {
+      const state = this.flow();
+      if ((state.phase !== 'reveal' && state.phase !== 'results') || !allRevealed(state)) return;
+      untracked(() => this.funnel.track('pack_all_revealed', { size: state.cards.length, method: this.revealMethod, pack_type: this.stageKind() }));
+    });
     const destroyRef = inject(DestroyRef);
     this.route.queryParamMap.pipe(takeUntilDestroyed(destroyRef)).subscribe(params => {
       const id = params.get('group');
@@ -244,7 +255,8 @@ export class GachaComponent implements OnDestroy {
 
     const packId = this.packKind() === 'group' && this.groupId() ? this.groupId()! : 'all';
     const before = this.storage.doc().entries;
-    const result = this.storage.commit({ drawId: newDrawId(), packId, cardIds: ids, createdAt: new Date().toISOString() });
+    const drawId = newDrawId();
+    const result = this.storage.commit({ drawId, packId, cardIds: ids, createdAt: new Date().toISOString() });
     this.newIds.set(new Set(result.newIds));
     this.saved.set(result.saved);
     this.touchedGroups.set(this.progressFor(ids, before));
@@ -264,6 +276,9 @@ export class GachaComponent implements OnDestroy {
     this.motion.set(motion);
     this.openedCount.set(ids.length);
     this.stageKind.set(packId === 'all' ? 'all' : 'group');
+    this.funnel.start(drawId);
+    this.revealMethod = 'one_by_one';
+    if (motion.skipPack) this.funnel.track('pack_skip', { method: 'fast', pack_type: this.stageKind() });
     // The torn picture is needed only once the player tears: fetched now, while the pack travels and waits.
     const torn = PACK_ART.open?.[this.stageKind()];
     if (torn) Object.assign(new Image(), { srcset: packSrcset(torn) });
@@ -352,13 +367,30 @@ export class GachaComponent implements OnDestroy {
   }
 
   /** "Tear it for me" (button, Enter, Space) or a drag past the threshold; a tap on the pack does not tear. */
-  protected tearNow(): void {
-    this.onTear?.();
+  protected tearNow(method: 'drag' | 'button'): void {
+    if (!this.onTear) return;
+    this.tearStarted(method);
+    this.funnel.track('pack_torn', { method, pack_type: this.stageKind() });
+    this.onTear();
+  }
+
+  /** The first drag on the seal (or the button, which tears in one go). */
+  protected tearStarted(method: 'drag' | 'button'): void {
+    this.funnel.track('pack_tear_start', { method, pack_type: this.stageKind() });
   }
 
   /** Skip the pack only: the same cards, face down, ready to flip. */
   protected skipPack(): void {
+    if (this.packRun && !this.funnel.has('pack_torn')) this.funnel.track('pack_skip', { method: 'skip_pack', pack_type: this.stageKind() });
     this.packRun?.abort();
+  }
+
+  /**
+   * The way out after the reveal (IDOL-029 hooks its buttons here): pack_next_click, once per pack.
+   * ponytail: reserved, no caller until the exit screen lands.
+   */
+  protected trackNext(destination: NextDestination): void {
+    this.funnel.track('pack_next_click', { destination, pack_type: this.stageKind() });
   }
 
   /** Phone reveal: flip the card on screen, then move to the next, then the whole pack. */
@@ -441,6 +473,7 @@ export class GachaComponent implements OnDestroy {
     const { flipStagger } = this.motion();
     const run = this.run;
     const down = this.flow().revealed.flatMap((up, i) => (up ? [] : [i]));
+    if (down.length) this.revealMethod = 'flip_all';
     if (!flipStagger || !run) {
       this.flow.update(revealAll);
       this.checkAllRevealed();
@@ -462,6 +495,8 @@ export class GachaComponent implements OnDestroy {
 
   /** Straight to the results. Same cards: only the animation is dropped. */
   protected skip(): void {
+    if (this.inPack() && !this.funnel.has('pack_torn')) this.funnel.track('pack_skip', { method: 'skip_all', pack_type: this.stageKind() });
+    if (!allRevealed(this.flow())) this.revealMethod = 'skip';
     this.run?.abort();
     this.finish();
   }
