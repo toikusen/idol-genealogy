@@ -61,6 +61,12 @@
   .cx-cta { margin-top: 10px; }
 }
 
+/* Phones on a first visit (390×844): the cookie banner covers the bottom ~225 px, so until it is
+   accepted the pack keeps its old size and the open buttons stay above the banner (IDOL-033). */
+@media (min-height: 801px) and (max-width: 959px) {
+  :host-context(body:has(.cookie-banner)) .cx-hero__pack { width: min(52vw, 280px, 25dvh); }
+}
+
 /* Wide and tall screens: the pack takes about 72 % of the height, so the controls move beside it. */
 @media (min-width: 960px) and (min-height: 801px) {
   .cx-hero {
