@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { CollectionCard } from '../../core/collection-catalog';
-import { CollectionCardComponent } from './collection-card.component';
+import { CollectionCardComponent, RETRY_MS } from './collection-card.component';
 
 const CARD = {
   id: 'm1', memberId: 'm1', name: '天鳩 姬愛', roman: 'Tenkyuu Kyua', groups: [{ id: 'g1', name: 'ZETTA' }],
@@ -124,5 +124,47 @@ describe('CollectionCardComponent foil (IDOL-026)', () => {
       expect(getComputedStyle(card).touchAction).toBe('pan-y pinch-zoom');
       fixture.destroy();
     });
+  });
+});
+
+describe('CollectionCardComponent photo loading (IDOL-028)', () => {
+  const PHOTO = 'https://x.supabase.co/storage/v1/object/public/member-photos/ig/a.jpg';
+  const create = () => {
+    const fixture = TestBed.createComponent(CollectionCardComponent);
+    fixture.componentRef.setInput('card', { ...CARD, photo: PHOTO });
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    return { fixture, el, img: () => el.querySelector('.photo img') as HTMLImageElement | null };
+  };
+
+  it('shows the print under the photo until it loads', () => {
+    const { fixture, el, img } = create();
+    expect(el.querySelector('.photo')!.classList).toContain('is-loading');
+    expect(el.querySelector('.photo__empty')).not.toBeNull();
+    img()!.dispatchEvent(new Event('load'));
+    fixture.detectChanges();
+    expect(el.querySelector('.photo')!.classList).not.toContain('is-loading');
+    expect(el.querySelector('.photo__empty')).toBeNull();
+  });
+
+  it('asks again after each failure, then keeps the print', () => {
+    jasmine.clock().install();
+    try {
+      const { fixture, el, img } = create();
+      const first = img()!.getAttribute('src')!;
+      for (const [n, ms] of RETRY_MS.entries()) {
+        img()!.dispatchEvent(new Event('error'));
+        jasmine.clock().tick(ms);
+        fixture.detectChanges();
+        expect(img()!.getAttribute('src')).toBe(`${first}#retry${n + 1}`);
+      }
+      img()!.dispatchEvent(new Event('error'));
+      fixture.detectChanges();
+      expect(img()).toBeNull();
+      expect(el.querySelector('.photo')!.classList).not.toContain('is-loading');
+      expect(el.querySelector('.photo__empty span')!.textContent).toBe('IDOLMAPS COLLECTION');
+    } finally {
+      jasmine.clock().uninstall();
+    }
   });
 });

@@ -2,11 +2,15 @@ import {
   afterNextRender, ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, input, NgZone,
   OnDestroy, signal,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { CollectionCard } from '../../core/collection-catalog';
 import { isSquarePhoto } from '../../core/storage.service';
 import { SupabaseImgPipe } from '../../shared/supabase-img.pipe';
 import { FlipFx } from './collection-motion';
 import { COPY } from './collection.copy';
+
+/** Waits before each retry of a photo that failed to load. */
+export const RETRY_MS = [1500, 4000] as const;
 
 /** CJK glyphs count 1, everything else about half: a rough printed width. */
 export const printedWidth = (text: string) =>
@@ -29,7 +33,7 @@ export const isDiscPhoto = (url: string | null) =>
 @Component({
   selector: 'app-collection-card',
   standalone: true,
-  imports: [SupabaseImgPipe],
+  imports: [NgTemplateOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './collection-card.component.css',
   template: `
@@ -48,20 +52,25 @@ export const isDiscPhoto = (url: string | null) =>
         <div class="inner">
           <div class="face back" aria-hidden="true"></div>
           <div class="face front">
-            <div class="photo" [class.is-disc]="disc()">
+            <div class="photo" [class.is-disc]="disc()" [class.is-loading]="loading()">
               @if (!missing() && card().photo && !failed()) {
-                <img [src]="card().photo | supabaseImg: photoWidth()" alt="" decoding="async" draggable="false"
-                     [attr.loading]="lazy() ? 'lazy' : null" (error)="failed.set(true)">
+                <!-- The print shows until the photo lands: a slow network never turns up a blank face (IDOL-028). -->
+                @if (loading()) { <ng-container [ngTemplateOutlet]="print" [ngTemplateOutletContext]="{ label: true }" /> }
+                <img [src]="photoSrc()" alt="" decoding="async" draggable="false"
+                     [attr.loading]="lazy() ? 'lazy' : null" (load)="loaded.set(true)" (error)="onError()">
               } @else {
+                <ng-container [ngTemplateOutlet]="print" [ngTemplateOutletContext]="{ label: !missing() }" />
+              }
+              <ng-template #print let-label="label">
                 <div class="photo__empty">
                   <svg viewBox="-50 -50 100 100" aria-hidden="true">
                     <g><circle cx="0" cy="-19" r="16.5"/><circle cx="18.07" cy="-5.87" r="16.5"/>
                     <circle cx="11.17" cy="15.37" r="16.5"/><circle cx="-11.17" cy="15.37" r="16.5"/>
                     <circle cx="-18.07" cy="-5.87" r="16.5"/></g>
                   </svg>
-                  @if (!missing()) { <span>IDOLMAPS COLLECTION</span> }
+                  @if (label) { <span>IDOLMAPS COLLECTION</span> }
                 </div>
-              }
+              </ng-template>
             </div>
             <div class="caption">
               <p class="name" [attr.data-long]="longName() ? '' : null"><span class="ink">{{ card().name }}</span></p>
@@ -100,6 +109,15 @@ export class CollectionCardComponent implements OnDestroy {
   /** Where the debut's motes fall, % of the card (Ui's prototype E). */
   protected readonly motes = [[-3, 20], [99, 50], [15, 0], [91, 3], [1, 88], [102, 80]] as const;
   protected readonly failed = signal(false);
+  protected readonly loaded = signal(false);
+  protected readonly loading = computed(() => !this.loaded() && !this.failed() && !this.missing() && !!this.card().photo);
+  /** Retries so far on this photo; each one asks again under a new fragment, so the browser fetches anew. */
+  private readonly attempt = signal(0);
+  protected readonly photoSrc = computed(() => {
+    const src = this.img.transform(this.card().photo, this.photoWidth());
+    const n = this.attempt();
+    return n && src ? `${src}#retry${n}` : src;
+  });
   protected readonly disc = computed(() => isDiscPhoto(this.card().photo));
   /** Past ~10 full-width glyphs the name drops from 21 px to 18 px (at the 250 px reference width). */
   protected readonly longName = computed(() => printedWidth(this.card().name) > 10);
@@ -120,13 +138,21 @@ export class CollectionCardComponent implements OnDestroy {
     return value && value.toLowerCase() !== name.trim().toLowerCase() ? value : null;
   });
 
+  private readonly img = new SupabaseImgPipe();
+  private retryTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly host: HTMLElement = inject(ElementRef).nativeElement;
   private readonly zone = inject(NgZone);
   private frame = 0;
   private detach: (() => void) | null = null;
 
   constructor() {
-    effect(() => { this.card().photo; this.failed.set(false); });
+    effect(() => {
+      this.card().photo;
+      clearTimeout(this.retryTimer);
+      this.failed.set(false);
+      this.loaded.set(false);
+      this.attempt.set(0);
+    });
     afterNextRender(() => {
       const hover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
       // Outside the zone: pointermove must not trigger change detection.
@@ -169,6 +195,16 @@ export class CollectionCardComponent implements OnDestroy {
     });
   }
 
+  /** A failed photo is asked for again after RETRY_MS; past the last retry the print stays for good. */
+  protected onError(): void {
+    const n = this.attempt();
+    if (n >= RETRY_MS.length) {
+      this.failed.set(true);
+      return;
+    }
+    this.retryTimer = setTimeout(() => this.attempt.set(n + 1), RETRY_MS[n]);
+  }
+
   /** Touch drives the film only where there is one: a turned, collected foil card. */
   private filmByTouch(): boolean {
     return this.foil() && this.faceUp() && !this.missing();
@@ -176,6 +212,7 @@ export class CollectionCardComponent implements OnDestroy {
 
   ngOnDestroy(): void {
     this.detach?.();
+    clearTimeout(this.retryTimer);
     if (this.frame) cancelAnimationFrame(this.frame);
   }
 }
