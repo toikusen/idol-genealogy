@@ -126,10 +126,10 @@ describe('GachaComponent sounds (IDOL-032)', () => {
     expect(plays).toEqual([]);
   });
 
-  it('a press on the sealed pack primes the tear muted; the tear itself is heard', () => {
+  it('the open click primes the tear muted (iOS unlock); the tear itself is heard', async () => {
     const { c, plays, primes } = setup();
-    c.flow.set({ phase: 'sealed', cards: ['a', 'b', 'c'], revealed: [false, false, false] });
-    c.primeTear();
+    c.ready = () => false; // stop right after the prime: the draw itself needs the real services
+    await c.open(5);
     expect(primes).toEqual(['tear.m4a']);
     expect(plays).toEqual([]);
     c.onTear = () => {};
@@ -137,9 +137,10 @@ describe('GachaComponent sounds (IDOL-032)', () => {
     expect(plays).toEqual(['tear.m4a']);
   });
 
-  it('no priming once the pack is open', () => {
-    const { c, primes } = setup();
-    c.primeTear();
+  it('turned off: the open click primes nothing', async () => {
+    const { c, primes } = setup('off');
+    c.ready = () => false;
+    await c.open(1);
     expect(primes).toEqual([]);
   });
 

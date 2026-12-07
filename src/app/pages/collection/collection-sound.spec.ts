@@ -1,7 +1,7 @@
 import { AudioLike, PackSound, PackSoundEnv, SOUND_KEY } from './collection-sound';
 
 /** A fake page: records plays per file, a Map for localStorage. */
-export const fakeSoundEnv = (opts: { stored?: string; visible?: boolean; refuse?: boolean; session?: { type: string } } = {}) => {
+export const fakeSoundEnv = (opts: { stored?: string; visible?: boolean; refuse?: boolean | string; session?: { type: string } } = {}) => {
   const plays: string[] = [];
   /** Muted plays (iOS unlock), kept apart from what the player hears. */
   const primes: string[] = [];
@@ -13,7 +13,8 @@ export const fakeSoundEnv = (opts: { stored?: string; visible?: boolean; refuse?
         currentTime: 0, preload: '', muted: false,
         play: () => {
           (a.muted ? primes : plays).push(src.split('/').pop()!);
-          return opts.refuse ? Promise.reject(new DOMException('x', 'NotAllowedError')) : Promise.resolve();
+          const refusal = opts.refuse === true ? 'NotAllowedError' : opts.refuse;
+          return refusal ? Promise.reject(new DOMException('x', refusal)) : Promise.resolve();
         },
         pause: () => {},
       };
@@ -109,6 +110,17 @@ describe('PackSound (IDOL-032)', () => {
     await Promise.resolve();
     expect(els[0].muted).toBeFalse();
     expect(pause).not.toHaveBeenCalled();
+  });
+
+  it('a muted start the browser aborts leaves the sound unprimed, so the next click tries again', async () => {
+    const { env, primes, els } = fakeSoundEnv({ refuse: 'AbortError' });
+    const sound = new PackSound(env);
+    sound.prime('tear');
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(els[0].muted).toBeFalse();
+    sound.prime('tear');
+    expect(primes).toEqual(['tear.m4a', 'tear.m4a']);
   });
 
   it('primes nothing while off', () => {

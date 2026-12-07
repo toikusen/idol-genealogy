@@ -239,11 +239,6 @@ export class GachaComponent implements OnDestroy {
     void this.router.navigate([], { queryParams: { group: id }, replaceUrl: true });
   }
 
-  /** A press on the sealed pack unlocks the tear sound for iOS: a drag tear fires outside any gesture. */
-  protected primeTear(): void {
-    if (this.flow().phase === 'sealed') this.sound.prime('tear');
-  }
-
   protected setSound(on: boolean): void {
     this.sound.setEnabled(on);
     this.soundOn.set(on);
@@ -261,6 +256,9 @@ export class GachaComponent implements OnDestroy {
 
   /** Draws, stores, then plays the opening. The pack is final and saved before the first frame moves. */
   protected async open(size: number): Promise<void> {
+    // Every way in is a click, which iOS counts as a gesture (a touch pointerdown is not): unlock the tear
+    // sound here, since a drag tear fires later in pointermove, outside any gesture.
+    this.sound.prime('tear');
     if (!this.ready()) return;
     const pool = this.activePool();
     const ids = drawPack(pool, size);

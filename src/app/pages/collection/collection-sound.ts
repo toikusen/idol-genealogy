@@ -82,8 +82,9 @@ export class PackSound {
 
   /**
    * iOS lets an element play from script only once it has played inside a gesture. A drag tear fires in
-   * pointermove, which is not one, so the pack's pointerdown starts `name` muted here and stops it again,
-   * unless a real play() unmuted it in the meantime.
+   * pointermove, which is not one, so the click that opens the pack starts `name` muted here and stops it
+   * again, unless a real play() unmuted it in the meantime. A refused start (NotAllowedError, AbortError)
+   * leaves it unprimed, for the next click to try again.
    */
   prime(name: PackSoundName): void {
     if (!this.on || this.primed.has(name)) return;

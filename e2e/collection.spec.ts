@@ -17,6 +17,7 @@ const seedRandom = (page: Page, seed: number) => page.addInitScript(s => {
 const hostMap = process.env['E2E_HOST_MAP'];
 
 /** Read-only RPCs the collection pages call; any other RPC, and every non-GET, is aborted. */
+// A new read-only RPC must be added here, or the e2e aborts it.
 const READ_RPCS = ['get_collection_cards', 'get_sukigao_candidates'];
 /** Supabase requests seen this test: let through, or aborted. Reset before each test. */
 const supabase = { allowed: [] as string[], blocked: [] as string[] };

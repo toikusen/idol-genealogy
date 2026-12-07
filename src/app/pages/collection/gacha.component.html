@@ -3,7 +3,7 @@
     <a class="cx-brand" routerLink="/gacha"><span>IDOLMAPS</span><strong>{{ t.brand }}</strong></a>
     <!-- In the header: a third switch under the pack would wrap and push the open buttons under a phone's cookie banner. -->
     <!-- Phones (≤ 419 px): a speaker icon, the word stays for screen readers, the checkbox covers the icon. -->
-    <label class="cx-switch cx-head__sound">
+    <label class="cx-switch cx-head__sound" [title]="t.sound">
       <input type="checkbox" [checked]="soundOn()" (change)="setSound($any($event.target).checked)">
       <span class="cx-head__sound-text">{{ t.sound }}</span>
       <svg class="cx-head__icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor"
@@ -120,8 +120,7 @@
           <div class="cx-stage__pack" #stagePackEl [class.is-leaving]="packLeaving()">
             <app-collection-pack #stagePack [variant]="stageKind()" [title]="stageTitle()" [count]="openedCount()"
                                  [interactive]="flow().phase === 'sealed'" [reduced]="motion().reduced"
-                                 (tear)="tearNow('drag')" (tearStart)="tearStarted('drag')" (pointerdown)="primeTear()"
-                                 [class.is-spent]="packLeaving()" />
+                                 (tear)="tearNow('drag')" (tearStart)="tearStarted('drag')" [class.is-spent]="packLeaving()" />
           </div>
         }
         @if (showCards()) {
