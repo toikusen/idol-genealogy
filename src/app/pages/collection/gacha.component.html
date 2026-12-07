@@ -103,8 +103,8 @@
         @if (showPack()) {
           <div class="cx-stage__pack" #stagePackEl [class.is-leaving]="packLeaving()">
             <app-collection-pack #stagePack [variant]="stageKind()" [title]="stageTitle()" [count]="openedCount()"
-                                 [interactive]="flow().phase === 'sealed'" [reduced]="motion().reduced" [firstHint]="firstHint()"
-                                 [hint]="t.tearHint" (tear)="tearNow()" [class.is-spent]="packLeaving()" />
+                                 [interactive]="flow().phase === 'sealed'" [reduced]="motion().reduced"
+                                 (tear)="tearNow()" [class.is-spent]="packLeaving()" />
           </div>
         }
         @if (showCards()) {

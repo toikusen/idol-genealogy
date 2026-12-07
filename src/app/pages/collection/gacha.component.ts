@@ -25,9 +25,6 @@ const CARD_PHOTO_WIDTH = 720;
 const NARROW = '(max-width: 699px)';
 const SWIPE_PX = 40;
 
-/** The tear hint nudges once per visit; later packs keep it still. */
-let hintNudged = false;
-
 export interface GroupProgress { id: string; name: string; have: number; total: number }
 
 /**
@@ -105,7 +102,6 @@ export class GachaComponent implements OnDestroy {
   protected readonly flipping = signal(false);
   protected readonly inPack = computed(() => ['preparing', 'sealed', 'opening'].includes(this.flow().phase));
   protected readonly showPack = computed(() => this.inPack() || this.packLeaving());
-  protected readonly firstHint = signal(true);
   /** Phones: the reveal shows one card at a time; this is the one on screen. Kept across rotation. */
   protected readonly narrow = signal(false);
   protected readonly current = signal(0);
@@ -330,8 +326,6 @@ export class GachaComponent implements OnDestroy {
       await wait(motion.focus, pack.signal);
 
       // SEALED: wait for the player. The pack is already drawn and saved; leaving now loses nothing.
-      this.firstHint.set(!hintNudged);
-      hintNudged = true;
       this.flow.update(advance);
       await nextFrame();
       this.tearBtn()?.nativeElement.focus({ preventScroll: true });

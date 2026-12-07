@@ -288,29 +288,60 @@
 .is-dragging .grip { cursor: grabbing; }
 .is-dragging .fold { transition: none; }
 
-/* "Hold the seal and pull": on the first pack it appears after 350 ms and the arrow moves 12 px once;
-   later packs keep it hidden until a tap (.is-nudged) shows it again. */
-.hint {
+/* The scored tear line (IDOL-027 A, Ui's preview.html at 600 px = 100cqw): short scores pressed into the foil
+   just above the tear line, a dark crease under each, from the notch to the far edge. After 2 s untouched they
+   fade in and a glint runs along them left to right, which says both where to start and which way to pull.
+   They fade within 100 ms once a drag starts (.is-touched) and come back 2 s after the rip springs shut.
+   Scores: 1.33cqw on a 2.33cqw pitch, 0.33cqw tall, crease 0.17cqw (8 / 14 / 2 / 1 px on the 600-px pack). */
+.score {
+  /* Pixel floors (IDOL-027 visibility): the stage pack is about 146 px wide on a 390-px phone, where the
+     preview's 0.33cqw score would be half a pixel and the glint invisible. Same pattern, never thinner. */
+  --dash: max(3px, 1.33cqw);
+  --gap: max(5px, 2.33cqw);
+  --line: max(1.5px, 0.33cqw);
+  --crease: max(1px, 0.17cqw);
+  --pitch: repeating-linear-gradient(90deg, #000 0 var(--dash), transparent var(--dash) var(--gap));
   position: absolute;
-  left: calc(var(--notch) + 6cqw);
-  bottom: calc(100% + 2cqw);
-  margin: 0;
-  color: var(--hint, #fdf4f9);
-  font: 600 max(12px, 5cqw)/1 var(--sans);
-  letter-spacing: 0.08em;
-  white-space: nowrap;
+  left: calc(var(--notch) + 2.2cqw);
+  right: calc(100% - var(--end) + 1cqw);
+  top: calc(var(--tear) - var(--line));
+  height: calc(var(--line) + var(--crease));
   pointer-events: none;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 232, 214, 0.45) 0 var(--dash), transparent var(--dash) var(--gap)) top / 100% var(--line) no-repeat,
+    repeating-linear-gradient(90deg, #522c54 0 var(--dash), transparent var(--dash) var(--gap)) bottom / 100% var(--crease) no-repeat;
   opacity: 0;
-  animation: hint-in 0.2s 0.35s ease-out forwards;
+  transition: opacity 0.1s linear;
 }
-.hint i { display: inline-block; font-style: normal; animation: hint-nudge 0.32s 0.35s ease-out forwards; }
-@keyframes hint-in { to { opacity: 0.9; } }
-@keyframes hint-nudge { to { transform: translateX(12px); } }
-.is-reduced .hint { animation: none; opacity: 0.9; }
-.is-repeat .hint { animation: none; opacity: 0; }
-.is-repeat .hint i, .is-reduced .hint i { animation: none; }
-.is-touched .hint, .is-opening .hint { visibility: hidden; }
-.is-nudged .hint { animation: none; opacity: 0.9; }
+.pack:not(.is-touched):not(.is-opening) .score { animation: score-in 0.4s 2s ease-out both; }
+.is-nudged:not(.is-touched) .score { animation-delay: 0s; }
+@keyframes score-in { from { opacity: 0; } to { opacity: 1; } }
+/* The glint lights only the scores: the band moves under a mask cut to their shape. Tuned up from the
+   preview (peak cream → white, band 40 → 56cqw with a wider flat core) so it reads at 390 px. */
+.score__lit {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  -webkit-mask: var(--pitch);
+  mask: var(--pitch);
+}
+.score__lit i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 56cqw;
+  background: linear-gradient(90deg, transparent, rgba(255, 236, 222, 0.35) 22%, rgba(255, 246, 238, 0.9) 38%, #fff 46% 54%, rgba(255, 246, 238, 0.9) 62%, rgba(255, 236, 222, 0.35) 78%, transparent);
+  transform: translateX(-46cqw);
+  animation: score-glint 3.2s linear infinite;
+}
+@keyframes score-glint { to { transform: translateX(90cqw); } }
+/* Reduced motion: no glint; the scores stand still, a little stronger so the line still reads. */
+.is-reduced .score__lit { display: none; }
+.is-reduced .score { background:
+    repeating-linear-gradient(90deg, rgba(255, 232, 214, 0.8) 0 var(--dash), transparent var(--dash) var(--gap)) top / 100% var(--line) no-repeat,
+    repeating-linear-gradient(90deg, #522c54 0 var(--dash), transparent var(--dash) var(--gap)) bottom / 100% var(--crease) no-repeat; }
+
 /* A tap does not tear: the seal strip twitches up at the notch, twice, so it reads as "pull here". */
 .is-nudged:not(.is-reduced) .seal { animation: seal-wiggle 0.42s ease-out; transform-origin: 100% var(--tear); }
 @keyframes seal-wiggle {
@@ -405,8 +436,6 @@
   /* The fold stays: it is not an animation but the rip's end under the finger, shown only while dragging
      and gone on release, so it simply appears and disappears with the touch (IDOL-020). */
   .sheen, .fold { transition: none; }
-  .hint, .hint i { animation: none; opacity: 0.9; }
-  .is-repeat .hint { opacity: 0; }
-  .is-nudged .hint { opacity: 0.9; }
+  .score__lit { display: none; }
   .is-nudged .seal { animation: none; }
 }

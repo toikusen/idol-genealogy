@@ -28,7 +28,6 @@ export const COPY = {
   skip: '跳過',
   skipPack: '跳過開包',
   tearNow: '幫我撕開',
-  tearHint: '按住封口往旁邊拉開',
   sealedAnnounce: '卡包已就位。按住封口往旁邊拖曳撕開，或按「幫我撕開」。',
   flip: '翻開',
   next: '下一張',

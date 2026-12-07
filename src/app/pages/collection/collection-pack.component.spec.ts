@@ -126,7 +126,7 @@ describe('CollectionPackComponent', () => {
     for (let k = 1; k <= 5; k++) send('pointermove', x + (dx * k) / 5, y + 1);
   };
 
-  it('does not tear on a tap: the seal wiggles and the hint shows', async () => {
+  it('does not tear on a tap: the seal wiggles and the scored line shows', async () => {
     const { fixture, el, send, tears } = await ready();
     send('pointerdown', 120, 40);
     send('pointerup', 120, 40);
@@ -151,7 +151,7 @@ describe('CollectionPackComponent', () => {
     fixture.destroy();
   });
 
-  it('springs back when let go short of 60 %, and the click after the drag is not a tap', async () => {
+  it('springs back when let go short of 50 %, and the click after the drag is not a tap', async () => {
     const { fixture, el, send, tears } = await ready(true);
     drag(send, 60, 30, 100);
     expect(progress(el)).toBeGreaterThan(0.35);
@@ -212,13 +212,63 @@ describe('CollectionPackComponent', () => {
     fixture.destroy();
   });
 
-  it('tears once when let go past 60 %, either way', async () => {
+  it('tears once when let go past 50 %, either way', async () => {
     const { fixture, el, send, tears } = await ready(true);
     drag(send, 200, 30, -170);
-    expect(progress(el)).toBeGreaterThan(0.6);
+    expect(progress(el)).toBeGreaterThan(0.5);
     send('pointerup', 30, 31);
     send('click', 30, 31);
     expect(tears()).toBe(1);
+    fixture.destroy();
+  });
+
+  it('springs back when let go at exactly 50 % (the line is 242.5 px)', async () => {
+    const { fixture, el, send, tears } = await ready(true);
+    drag(send, 20, 30, 121.25);
+    expect(progress(el)).toBe(0.5);
+    send('pointerup', 141.25, 31);
+    expect(progress(el)).toBe(0);
+    expect(tears()).toBe(0);
+    fixture.destroy();
+  });
+
+  it('locks past 50 %: dragging back does not close the rip, the release tears it and buzzes 12 ms', async () => {
+    const buzz = spyOn(navigator, 'vibrate').and.returnValue(true);
+    const { fixture, el, send, tears } = await ready(true);
+    drag(send, 20, 30, 150);
+    const locked = progress(el);
+    expect(locked).toBeGreaterThan(0.5);
+    for (const x of [120, 60, 0]) send('pointermove', x, 31);
+    expect(progress(el)).toBe(locked);
+    // Forward still goes on.
+    send('pointermove', 190, 31);
+    expect(progress(el)).toBeGreaterThan(locked);
+    expect(buzz).not.toHaveBeenCalled();
+    send('pointerup', 0, 31);
+    expect(tears()).toBe(1);
+    expect(buzz).toHaveBeenCalledOnceWith(12 as unknown as Iterable<number>);
+    fixture.destroy();
+  });
+
+  it('shows the scored line only while untouched: after 2 s idle, gone once a drag starts', async () => {
+    const { fixture, el, send } = await ready();
+    const score = el.querySelector<HTMLElement>('.score')!;
+    expect(el.querySelector('.hint')).toBeNull();
+    expect(getComputedStyle(score).animationName).toContain('score-in');
+    expect(getComputedStyle(score).animationDelay).toBe('2s');
+    expect(getComputedStyle(score).transitionDuration).toBe('0.1s');
+    drag(send, 20, 30, 40);
+    expect(el.querySelector('.pack')!.classList).toContain('is-touched');
+    expect(getComputedStyle(score).animationName).toBe('none');
+    fixture.destroy();
+  });
+
+  it('reduced motion keeps the scores but drops the glint', async () => {
+    const { fixture, el } = await ready(true);
+    fixture.detectChanges();
+    expect(el.querySelector('.pack')!.classList).toContain('is-reduced');
+    expect(getComputedStyle(el.querySelector('.score__lit')!).display).toBe('none');
+    expect(el.querySelector('.score')).not.toBeNull();
     fixture.destroy();
   });
 
@@ -231,7 +281,7 @@ describe('CollectionPackComponent', () => {
     fixture.destroy();
   });
 
-  it('never tears on pointercancel, even past 60 %, and springs back', async () => {
+  it('never tears on pointercancel, even past 50 %, and springs back', async () => {
     const { fixture, el, send, tears } = await ready(true);
     drag(send, 10, 30, 180);
     expect(progress(el)).toBeGreaterThan(0.6);
