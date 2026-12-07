@@ -25,6 +25,10 @@
         <input type="checkbox" [checked]="storage.doc().settings.fast" (change)="setFast($any($event.target).checked)">
         <span>{{ t.fast }}</span>
       </label>
+      <label class="cx-switch">
+        <input type="checkbox" [checked]="soundOn()" (change)="setSound($any($event.target).checked)">
+        <span>{{ t.sound }}</span>
+      </label>
     </div>
     @if (unknownGroup()) { <p class="cx-note" role="status">{{ t.unknownGroup }}</p> }
 

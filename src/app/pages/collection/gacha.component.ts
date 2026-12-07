@@ -14,6 +14,7 @@ import {
 } from '../../core/collection-open-flow';
 import { CollectionStorageService } from '../../core/collection-storage.service';
 import { SeoService } from '../../core/seo.service';
+import { PackSound } from './collection-sound';
 import { SupabaseImgPipe } from '../../shared/supabase-img.pipe';
 import { CollectionCardComponent } from './collection-card.component';
 import { BACK_GLASS_MS, backIdles, flipFx, MOTION, Motion, motionMode, newDrawId, nextFrame, turnTime, wait } from './collection-motion';
@@ -147,6 +148,9 @@ export class GachaComponent implements OnDestroy {
   private returnFocus: HTMLElement | null = null;
   /** The opening funnel (IDOL-031): each step at most once per pack. */
   private readonly funnel = new PackFunnel((event, params) => this.analytics.trackEvent(event, params));
+  /** Tear, flip, flip-all and new-card sounds (IDOL-032). */
+  private readonly sound = new PackSound();
+  protected readonly soundOn = signal(this.sound.enabled);
   /** How this pack's cards came face up, for pack_all_revealed. */
   private revealMethod: 'one_by_one' | 'flip_all' | 'skip' = 'one_by_one';
 
@@ -235,6 +239,11 @@ export class GachaComponent implements OnDestroy {
     void this.router.navigate([], { queryParams: { group: id }, replaceUrl: true });
   }
 
+  protected setSound(on: boolean): void {
+    this.sound.setEnabled(on);
+    this.soundOn.set(on);
+  }
+
   protected setFast(fast: boolean): void {
     this.storage.setFast(fast);
   }
@@ -273,6 +282,7 @@ export class GachaComponent implements OnDestroy {
     const run = this.run = new AbortController();
     const photosReady = this.preload(ids);
 
+    this.sound.warm();
     this.motion.set(motion);
     this.openedCount.set(ids.length);
     this.stageKind.set(packId === 'all' ? 'all' : 'group');
@@ -371,6 +381,7 @@ export class GachaComponent implements OnDestroy {
     if (!this.onTear) return;
     this.tearStarted(method);
     this.funnel.track('pack_torn', { method, pack_type: this.stageKind() });
+    this.sound.play('tear');
     this.onTear();
   }
 
@@ -475,7 +486,11 @@ export class GachaComponent implements OnDestroy {
     const { flipStagger } = this.motion();
     const run = this.run;
     const down = this.flow().revealed.flatMap((up, i) => (up ? [] : [i]));
-    if (down.length) this.revealMethod = 'flip_all';
+    if (down.length) {
+      this.revealMethod = 'flip_all';
+      // One fan for the lot, not a flip per card.
+      this.sound.play('revealAll');
+    }
     if (!flipStagger || !run) {
       this.flow.update(revealAll);
       this.checkAllRevealed();
@@ -498,7 +513,10 @@ export class GachaComponent implements OnDestroy {
   /** Straight to the results. Same cards: only the animation is dropped. */
   protected skip(): void {
     if (this.inPack() && !this.funnel.has('pack_torn')) this.funnel.track('pack_skip', { method: 'skip_all', pack_type: this.stageKind() });
-    if (!allRevealed(this.flow())) this.revealMethod = 'skip';
+    if (!allRevealed(this.flow())) {
+      this.revealMethod = 'skip';
+      this.sound.play('revealAll');
+    }
     this.run?.abort();
     this.finish();
   }
@@ -534,6 +552,8 @@ export class GachaComponent implements OnDestroy {
     if (this.flow() !== before) {
       this.analytics.trackEvent('card_reveal', { position: index + 1 });
       const card = this.cards()[index];
+      this.sound.play('flip');
+      if (card && this.newIds().has(card.id)) this.sound.play('newCard');
       this.turning = { index, until: performance.now() + turnTime(this.motion(), !!card && this.newIds().has(card.id)) };
     }
     // One at a time, the last card waits for "view the whole pack".

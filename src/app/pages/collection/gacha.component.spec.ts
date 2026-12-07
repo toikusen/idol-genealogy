@@ -4,6 +4,9 @@ import { AnalyticsService } from '../../core/analytics.service';
 import { CollectionCatalogService } from '../../core/collection-catalog.service';
 import { CollectionStorageService } from '../../core/collection-storage.service';
 import { SeoService } from '../../core/seo.service';
+import { fakeSoundEnv } from './collection-sound.spec';
+import { MOTION } from './collection-motion';
+import { PackSound } from './collection-sound';
 import { GachaComponent, sharePathFor } from './gacha.component';
 
 describe('sharePathFor', () => {
@@ -57,5 +60,76 @@ describe('GachaComponent funnel exit (IDOL-029)', () => {
     c.flow.set({ phase: 'results', cards: ['a'], revealed: [true] });
     c.trackNext('collection');
     expect(events).toEqual([['pack_next_click', { destination: 'close', pack_type: 'all' }]]);
+  });
+});
+
+describe('GachaComponent sounds (IDOL-032)', () => {
+  const card = (id: string) => ({
+    id, memberId: id, name: id, roman: null, groups: [], color: null, colorName: null,
+    photo: null, isCurrent: true, active: true, shareEligible: true,
+  });
+  const setup = (stored?: string) => {
+    TestBed.configureTestingModule({
+      imports: [GachaComponent],
+      providers: [
+        provideRouter([]),
+        { provide: SeoService, useValue: { setPage: () => {}, setRobotsNoIndex: () => {} } },
+        { provide: CollectionCatalogService, useValue: {} },
+        { provide: CollectionStorageService, useValue: {} },
+        { provide: AnalyticsService, useValue: { trackEvent: () => {} } },
+      ],
+    });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const c = TestBed.createComponent(GachaComponent).componentInstance as any;
+    const fake = fakeSoundEnv({ stored });
+    c.sound = new PackSound(fake.env);
+    const ids = ['a', 'b', 'c'];
+    c.catalog.set({ cards: new Map(ids.map(id => [id, card(id)])), pool: ids, groups: [], source: 'rpc' });
+    c.newIds.set(new Set(['b']));
+    c.motion.set({ ...MOTION.full, flipStagger: 0 });
+    c.flow.set({ phase: 'reveal', cards: ids, revealed: [false, false, false] });
+    return { c, plays: fake.plays };
+  };
+
+  it('a card turning flips; only a NEW card adds the shimmer', () => {
+    const { c, plays } = setup();
+    c.reveal(0);
+    expect(plays).toEqual(['flip.m4a']);
+    c.reveal(1);
+    expect(plays).toEqual(['flip.m4a', 'flip.m4a', 'new-card.m4a']);
+    c.reveal(1); // already up: nothing
+    expect(plays.length).toBe(3);
+  });
+
+  it('"flip all" is one fan, no flip per card', async () => {
+    const { c, plays } = setup();
+    await c.revealEverything();
+    expect(plays).toEqual(['reveal-all.m4a']);
+  });
+
+  it('fast mode: "flip all" staggers the cards but still plays one fan', async () => {
+    const { c, plays } = setup();
+    c.motion.set(MOTION.fast);
+    c.run = new AbortController();
+    await c.revealEverything();
+    expect(c.flow().revealed).toEqual([true, true, true]);
+    expect(plays).toEqual(['reveal-all.m4a']);
+    c.run.abort();
+  });
+
+  it('turned off: no sound anywhere', async () => {
+    const { c, plays } = setup('off');
+    c.reveal(1);
+    await c.revealEverything();
+    c.onTear = () => {};
+    c.tearNow('button');
+    expect(plays).toEqual([]);
+  });
+
+  it('tearing the pack plays the tear', () => {
+    const { c, plays } = setup();
+    c.onTear = () => {};
+    c.tearNow('drag');
+    expect(plays).toEqual(['tear.m4a']);
   });
 });
