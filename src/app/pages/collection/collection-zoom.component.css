@@ -1,0 +1,59 @@
+/* IDOL-029 A-final-zoom: sizes in CSS px from A-final-工程標註.md. */
+.zm {
+  box-sizing: border-box;
+  width: min(366px, calc(100vw - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  margin: auto;
+  padding: 18px 12px 20px;
+  border: 1px solid rgba(253, 244, 249, 0.28);
+  border-radius: 16px;
+  background: #1f1a29;
+  color: var(--blush, #fdf4f9);
+  font-family: var(--sans, system-ui, sans-serif);
+  text-align: center;
+}
+.zm::backdrop { background: rgba(17, 13, 24, 0.82); }
+.zm.is-closing, .zm.is-closing::backdrop { opacity: 0; transition: opacity 140ms ease-in; }
+.zm[open]::backdrop { animation: zm-fade 180ms ease-out; }
+@keyframes zm-fade { from { opacity: 0; } }
+.zm :is(button):focus-visible { outline: 3px solid #dc6390; outline-offset: 3px; }
+
+.zm__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.zm__where { margin: 0; font-size: 14px; letter-spacing: 0.04em; }
+.zm__where span { margin: 0 18px; opacity: 0.7; }
+.zm__close {
+  display: inline-flex; align-items: center; gap: 14px;
+  min-height: 44px; padding: 0 16px;
+  border: 1px solid rgba(253, 244, 249, 0.45); border-radius: 7px;
+  background: none; color: inherit; font: 700 15px/1 var(--sans, system-ui); cursor: pointer;
+}
+
+.zm__stage { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
+.zm__arrow {
+  flex: none; display: grid; place-items: center;
+  width: 44px; height: 44px; padding: 0;
+  border: 1px solid rgba(253, 244, 249, 0.45); border-radius: 50%;
+  background: none; color: inherit; cursor: pointer;
+}
+.zm__arrow svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.zm__card { display: block; width: 222px; margin: 0 auto; animation: zm-swap 120ms linear; }
+@keyframes zm-swap { from { opacity: 0; } }
+
+.zm__name { margin: 14px 0; font: 500 24px/1.3 var(--serif-jp, serif); letter-spacing: 0.04em; }
+.zm__share { width: 100%; min-height: 48px; border-radius: 7px; font-size: 16px; }
+.zm__status { min-height: 1.5em; margin: 10px 0 0; font-size: 13px; line-height: 1.5; opacity: 0.85; overflow-wrap: anywhere; }
+.zm__status:empty { margin: 0; min-height: 0; }
+
+@media (min-width: 700px) {
+  .zm { width: 550px; padding: 20px 24px 28px; }
+  .zm__card { width: 272px; }
+  .zm__name { font-size: 28px; }
+  .zm__share { width: 272px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zm.is-closing, .zm.is-closing::backdrop { transition: none; }
+  .zm[open]::backdrop, .zm__card { animation: none; }
+}

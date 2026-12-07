@@ -2,7 +2,7 @@
 // docs/collection/screenshots/ (git-ignored: they show real member photos).
 // Usage: node scripts/collection-screens.mjs [baseUrl]   (default http://localhost:4320)
 import { chromium } from '@playwright/test';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 
 const base = process.argv[2] ?? 'http://localhost:4320';
 const out = 'docs/collection/screenshots';
@@ -55,26 +55,16 @@ for (const [w, h] of sizes) {
   await page.waitForTimeout(1200);
   await shot('4-results');
 
-  // Share images: only once, at one width (they do not depend on the viewport).
-  if (w === 1440) {
-    await page.getByRole('button', { name: '分享' }).click();
-    for (const [label, file] of [['橫式（X）', 'share-x'], ['直式（限動）', 'share-story']]) {
-      await page.getByRole('button', { name: label }).click();
-      await page.locator('.sh__preview img').waitFor({ timeout: 20000 });
-      const data = await page.evaluate(async () => {
-        const src = document.querySelector('.sh__preview img').src;
-        const buf = await (await fetch(src)).arrayBuffer();
-        return Array.from(new Uint8Array(buf));
-      });
-      writeFileSync(`${out}/p1-${file}.png`, Buffer.from(data));
-      await page.screenshot({ path: `${out}/p1-${w}-5-${file}-dialog.png` });
-    }
-    await page.keyboard.press('Escape');
-    await page.locator('.cx-slot').first().click();
-    await page.waitForTimeout(600);
-    await shot('6-card-detail');
-    await page.keyboard.press('Escape');
-  }
+  // The zoom (IDOL-029): tap a card, step once, close.
+  await page.locator('.cx-slot').nth(2).click();
+  await page.locator('dialog.zm[open]').waitFor({ timeout: 5000 });
+  await page.waitForTimeout(600);
+  await shot('5-zoom');
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(400);
+  await shot('6-zoom-next');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(400);
 
   await page.locator('.cx-stage').getByRole('link', { name: '收藏冊' }).click();
   await page.locator('.bk__grid li').first().waitFor({ timeout: 30000 });
