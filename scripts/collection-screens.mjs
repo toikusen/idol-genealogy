@@ -9,13 +9,28 @@ const out = 'docs/collection/screenshots';
 mkdirSync(out, { recursive: true });
 const sizes = [[375, 667], [390, 844], [768, 1024], [1024, 768], [1440, 900]];
 const report = [];
+// Ads and analytics never leave the machine (no gacha_view or funnel events in GA); nothing is written anywhere.
+const BLOCKED = /googlesyndication|doubleclick|googleadservices|adtrafficquality|fundingchoices|google-analytics|googletagmanager|google\.com\/g\/collect/;
 
 const browser = await chromium.launch({ channel: 'chrome' });
 for (const [w, h] of sizes) {
-  const context = await browser.newContext({ viewport: { width: w, height: h }, acceptDownloads: true });
+  const context = await browser.newContext({
+    viewport: { width: w, height: h },
+    acceptDownloads: true,
+    // ngsw would claim the page and its fetches would bypass context.route.
+    serviceWorkers: 'block',
+  });
+  const aborted = { ads: 0, writes: 0 };
+  await context.route('**/*', route => {
+    const req = route.request();
+    if (BLOCKED.test(req.url())) { aborted.ads++; return route.abort(); }
+    if (req.method() !== 'GET' && req.method() !== 'HEAD') { aborted.writes++; return route.abort(); }
+    return route.continue();
+  });
   const page = await context.newPage();
   const errors = [];
-  page.on('console', m => m.type() === 'error' && errors.push(m.text()));
+  // A request aborted above logs "net::ERR_FAILED"; it is counted in `aborted`, not as a page error.
+  page.on('console', m => m.type() === 'error' && !m.text().includes('net::ERR_FAILED') && errors.push(m.text()));
   page.on('pageerror', e => errors.push(e.message));
   // Cumulative layout shift, collected by the page itself.
   await page.addInitScript(() => {
@@ -45,6 +60,8 @@ for (const [w, h] of sizes) {
   await open.click();
   await page.waitForTimeout(700);
   await shot('2-opening');
+  // Since IDOL-018 a pack waits sealed until it is torn; the button is the no-drag way.
+  await page.getByRole('button', { name: '幫我撕開' }).click();
   await page.locator('.cx-stage[data-phase="reveal"]').waitFor({ timeout: 10000 });
   await page.waitForTimeout(900);
   await page.locator('.cx-slot').first().click();
@@ -80,7 +97,7 @@ for (const [w, h] of sizes) {
 
   const cls = await page.evaluate(() => window.__cls);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
-  report.push({ width: w, errors, cls: Number(cls.toFixed(4)), horizontalScroll: overflow, coveredByCookieBanner: covered });
+  report.push({ width: w, errors, aborted, cls: Number(cls.toFixed(4)), horizontalScroll: overflow, coveredByCookieBanner: covered });
   await context.close();
 }
 await browser.close();

@@ -13,6 +13,8 @@ export const wrapIndex = (i: number, step: number, n: number) => (n ? (((i + ste
 
 const OPEN_MS = 180;
 const CLOSE_MS = 140;
+/** Longest wait for the share image; past it the share carries text and link only. */
+export const PREPARE_MS = 2000;
 
 /**
  * The pack's overview, one card large (IDOL-029 A-final-zoom): previous / next around the pack in order,
@@ -53,7 +55,9 @@ const CLOSE_MS = 140;
           }
         </div>
         <p class="zm__name">{{ c.name }}</p>
-        <button type="button" class="cx-btn cx-btn--light zm__share" (click)="share()">{{ t.shareCard }}</button>
+        <!-- aria-disabled, not disabled: a focused button keeps keyboard focus while the image renders. -->
+        <button type="button" class="cx-btn cx-btn--light zm__share" (click)="share()"
+                [attr.aria-disabled]="ready() ? null : 'true'">{{ ready() ? t.shareCard : t.sharePreparing }}</button>
         <p class="zm__status" role="status">{{ status() }}</p>
       }
       <p class="cx-sr" aria-live="polite">{{ announcement() }}</p>
@@ -75,6 +79,8 @@ export class CollectionZoomComponent implements OnDestroy {
   protected readonly status = signal('');
   protected readonly announcement = signal('');
   protected readonly closing = signal(false);
+  /** False while the current card's share image renders (at most PREPARE_MS). */
+  protected readonly ready = signal(true);
 
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private readonly closeBtn = viewChild<ElementRef<HTMLElement>>('closeBtn');
@@ -83,6 +89,7 @@ export class CollectionZoomComponent implements OnDestroy {
   /** The current card's share image, rendered ahead so the share sheet opens inside the tap's user activation. */
   private file: { id: string; file: File } | null = null;
   private closeTimer: ReturnType<typeof setTimeout> | undefined;
+  private prepareTimer: ReturnType<typeof setTimeout> | undefined;
 
   /** Opens on card `index`; focus goes back to `from` on close. */
   show(index: number, from: HTMLElement | null): void {
@@ -114,6 +121,7 @@ export class CollectionZoomComponent implements OnDestroy {
 
   ngOnDestroy(): void {
     clearTimeout(this.closeTimer);
+    clearTimeout(this.prepareTimer);
   }
 
   protected step(by: number): void {
@@ -132,7 +140,7 @@ export class CollectionZoomComponent implements OnDestroy {
    */
   protected async share(): Promise<void> {
     const card = this.card();
-    if (!card) return;
+    if (!card || !this.ready()) return;
     this.shared.emit();
     const url = siteUrl(this.path());
     const text = `${COPY.shareDefault(false)}\n${COPY.shareTags}`;
@@ -160,12 +168,21 @@ export class CollectionZoomComponent implements OnDestroy {
 
   private prepare(): void {
     const card = this.card();
-    if (!card || typeof navigator.share !== 'function' || this.file?.id === card.id) return;
+    clearTimeout(this.prepareTimer);
+    if (!card || typeof navigator.share !== 'function' || this.file?.id === card.id) return this.ready.set(true);
+    this.ready.set(false);
+    const settle = () => {
+      if (this.card()?.id !== card.id) return;
+      clearTimeout(this.prepareTimer);
+      this.ready.set(true);
+    };
+    this.prepareTimer = setTimeout(settle, PREPARE_MS);
     renderShareImage({ format: 'story', kind: 'card', cards: [card] }).then(
       blob => {
         if (this.card()?.id === card.id) this.file = { id: card.id, file: new File([blob], 'idolmaps-collection-card.png', { type: 'image/png' }) };
+        settle();
       },
-      () => {}, // no image: the share carries text and link only
+      settle, // no image: the share carries text and link only
     );
   }
 

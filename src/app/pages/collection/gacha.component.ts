@@ -504,6 +504,8 @@ export class GachaComponent implements OnDestroy {
   }
 
   protected close(): void {
+    // ✕ or Esc on the results is a way out too; mid-pack closes stay out of the funnel.
+    if (this.flow().phase === 'results') this.trackNext('close');
     this.run?.abort();
     this.flow.update(closeFlow);
     this.returnFocus?.focus({ preventScroll: true });

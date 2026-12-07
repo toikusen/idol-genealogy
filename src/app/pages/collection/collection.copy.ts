@@ -58,6 +58,7 @@ export const COPY = {
   nextCard: '下一張卡',
   zoomAnnounce: (i: number, n: number, name: string) => `第 ${i} 張，共 ${n} 張，${name}`,
   shareCard: '分享這張卡',
+  sharePreparing: '分享圖準備中…',
   card: (i: number) => `第 ${i} 張`,
   unrevealed: '尚未翻開',
   resultsAnnounce: (names: string, fresh: number) => `結果：${names}。${fresh > 0 ? `${fresh} 張新收藏。` : ''}`,

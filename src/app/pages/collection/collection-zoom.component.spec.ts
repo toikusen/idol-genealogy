@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { AnalyticsService } from '../../core/analytics.service';
 import { CollectionCard } from '../../core/collection-catalog';
-import { CollectionZoomComponent, wrapIndex } from './collection-zoom.component';
+import { CollectionZoomComponent, PREPARE_MS, wrapIndex } from './collection-zoom.component';
 
 const card = (i: number) => ({
   id: `m${i}`, memberId: `m${i}`, name: `名${i}`, roman: null, groups: [], color: null, colorName: null,
@@ -32,7 +32,15 @@ describe('CollectionZoomComponent (IDOL-029)', () => {
     const dialog = el.querySelector('dialog')!;
     const text = (sel: string) => el.querySelector(sel)?.textContent?.trim();
     const key = (k: string) => { dialog.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true })); fixture.detectChanges(); };
-    return { fixture, el, dialog, opener, text, key, events };
+    /** Waits out the share image (at most PREPARE_MS) so "share this card" is live. */
+    const untilReady = async () => {
+      const deadline = Date.now() + PREPARE_MS + 500;
+      while (el.querySelector('.zm__share[aria-disabled]') && Date.now() < deadline) {
+        await new Promise(r => setTimeout(r, 50));
+        fixture.detectChanges();
+      }
+    };
+    return { fixture, el, dialog, opener, text, key, events, untilReady };
   };
 
   it('opens on the tapped card, cycles with the arrow keys, says where it is once', async () => {
@@ -64,13 +72,14 @@ describe('CollectionZoomComponent (IDOL-029)', () => {
   });
 
   it('a cancelled share sheet keeps the same card; no share sheet copies the link', async () => {
-    const { fixture, el, opener, text, events } = setup();
+    const { fixture, el, opener, text, events, untilReady } = setup();
     const nav = navigator as Navigator & { share?: unknown };
     const original = nav.share;
     let shared = 0;
     fixture.componentInstance.shared.subscribe(() => shared++);
     fixture.componentInstance.show(1, opener);
     fixture.detectChanges();
+    await untilReady();
     try {
       Object.defineProperty(navigator, 'share', { configurable: true, value: () => Promise.reject(new DOMException('x', 'AbortError')) });
       (el.querySelector('.zm__share') as HTMLButtonElement).click();
@@ -87,7 +96,43 @@ describe('CollectionZoomComponent (IDOL-029)', () => {
       expect(copy).toHaveBeenCalledWith('https://idolmaps.com/gacha');
       expect(text('.zm__status')).toBe('已複製連結');
       expect(shared).toBe(2);
-      expect(events.map(([, p]) => (p as { share_method: string }).share_method)).toEqual(['web_share_link', 'copy_link']);
+      const methods = events.map(([, p]) => (p as { share_method: string }).share_method);
+      // With the image ready the sheet gets the file; a browser that can't share files gets text and link.
+      expect(['web_share', 'web_share_link']).toContain(methods[0]);
+      expect(methods[1]).toBe('copy_link');
+    } finally {
+      Object.defineProperty(navigator, 'share', { configurable: true, value: original });
+    }
+    fixture.destroy();
+  });
+  it('holds "share this card" as preparing, focusable, until the image is ready or PREPARE_MS passes', async () => {
+    const { fixture, el, opener, events, untilReady } = setup();
+    const nav = navigator as Navigator & { share?: unknown };
+    const original = nav.share;
+    let shared = 0;
+    fixture.componentInstance.shared.subscribe(() => shared++);
+    try {
+      Object.defineProperty(navigator, 'share', { configurable: true, value: () => Promise.reject(new DOMException('x', 'AbortError')) });
+      fixture.componentInstance.show(0, opener);
+      fixture.detectChanges();
+      const button = el.querySelector('.zm__share') as HTMLButtonElement;
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+      expect(button.disabled).toBeFalse();
+      expect(button.textContent?.trim()).toBe('分享圖準備中…');
+      await Promise.resolve(); // show() moves focus to close first
+      button.focus();
+      button.click();
+      await new Promise(r => setTimeout(r));
+      expect(shared).toBe(0);
+
+      await untilReady();
+      expect(button.hasAttribute('aria-disabled')).toBeFalse();
+      expect(button.textContent?.trim()).toBe('分享這張卡');
+      expect(document.activeElement).toBe(button);
+      button.click();
+      await new Promise(r => setTimeout(r));
+      expect(shared).toBe(1);
+      expect(events.length).toBe(1);
     } finally {
       Object.defineProperty(navigator, 'share', { configurable: true, value: original });
     }

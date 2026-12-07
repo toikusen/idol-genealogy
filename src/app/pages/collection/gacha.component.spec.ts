@@ -35,3 +35,27 @@ describe('GachaComponent SEO', () => {
     expect(calls).toEqual(['setPage /gacha', 'noindex true']);
   });
 });
+
+describe('GachaComponent funnel exit (IDOL-029)', () => {
+  it('✕ on the results is pack_next_click destination close, still once per pack', () => {
+    const events: [string, unknown][] = [];
+    TestBed.configureTestingModule({
+      imports: [GachaComponent],
+      providers: [
+        provideRouter([]),
+        { provide: SeoService, useValue: { setPage: () => {}, setRobotsNoIndex: () => {} } },
+        { provide: CollectionCatalogService, useValue: {} },
+        { provide: CollectionStorageService, useValue: {} },
+        { provide: AnalyticsService, useValue: { trackEvent: (e: string, p: unknown) => events.push([e, p]) } },
+      ],
+    });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const c = TestBed.createComponent(GachaComponent).componentInstance as any;
+    c.funnel.start('d1');
+    c.flow.set({ phase: 'results', cards: ['a'], revealed: [true] });
+    c.close();
+    c.flow.set({ phase: 'results', cards: ['a'], revealed: [true] });
+    c.trackNext('collection');
+    expect(events).toEqual([['pack_next_click', { destination: 'close', pack_type: 'all' }]]);
+  });
+});
