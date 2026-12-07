@@ -161,7 +161,7 @@ test.describe('desktop', () => {
     expect(errors).toEqual([]);
   });
 
-  test('half a tear follows the mouse and springs back; leaving mid-drag writes nothing; past 60 % it tears', async ({ page }) => {
+  test('half a tear follows the mouse and springs back; leaving mid-drag writes nothing; past 50 % it tears', async ({ page }) => {
     await page.goto('/gacha');
     await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
     await openSealed(page);
@@ -173,7 +173,7 @@ test.describe('desktop', () => {
     expect(await ripScale(page)).toBeLessThan(0.45);
     expect(sealedGap).toBeLessThan(2);
     expect(await ripGap(page)).toBeGreaterThanOrEqual(RIP_GAP_MIN);
-    // Let go short of 60 %: the rip springs shut and the pack stays sealed (the release is not a tap).
+    // Let go short of 50 %: the rip springs shut and the pack stays sealed (the release is not a tap).
     await page.mouse.up();
     await expect.poll(() => ripScale(page)).toBe(0);
     await expect(stage(page)).toHaveAttribute('data-phase', 'sealed');
@@ -201,13 +201,14 @@ test.describe('desktop', () => {
     await expect(skipPackButton(page)).toBeVisible();
     for (const part of ['.pack .body', '.pack .seal']) {
       await stage(page).locator(part).click({ force: true });
+      // The tap shows the scored line at once, not after the 2 s idle delay (IDOL-027).
+      await expect(stage(page).locator('.score')).toHaveCSS('opacity', '1', { timeout: 1000 });
       await page.waitForTimeout(600);
       await expect(stage(page)).toHaveAttribute('data-phase', 'sealed');
     }
     expect(await ripScale(page)).toBe(0);
     await expect(stage(page).locator('.pack')).toHaveClass(/is-nudged/);
-    await expect(stage(page).locator('.hint')).toContainText('按住封口往旁邊拉開');
-    await expect(stage(page).locator('.hint')).toHaveCSS('opacity', '0.9');
+    await expect(stage(page).locator('.score')).toHaveCSS('opacity', '1', { timeout: 1000 });
     await tearButton(page).click();
     await expect(stage(page)).toHaveAttribute('data-phase', 'reveal', { timeout: 10_000 });
     await expect(page.getByText('已翻開 0 / 5')).toBeVisible();
@@ -477,7 +478,7 @@ test.describe('touch', () => {
     await touch('touchEnd', x);
     await expect.poll(() => ripScale(page)).toBe(0);
     await expect(stage(page)).toHaveAttribute('data-phase', 'sealed');
-    // Past 60 %: the pack tears open, written once.
+    // Past 50 %: the pack tears open, written once.
     await touch('touchStart', x);
     for (let k = 1; k <= 12; k++) await touch('touchMove', x + pack.width * 0.06 * k);
     await touch('touchEnd', x);

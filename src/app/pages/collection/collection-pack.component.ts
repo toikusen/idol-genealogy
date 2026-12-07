@@ -2,7 +2,9 @@ import {
   afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, input, NgZone, output, signal, viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { backDuration, finishDuration, inTearBand, tearIntent, tearProgress, tearSettles } from '../../core/collection-tear';
+import {
+  backDuration, dragProgress, finishDuration, inTearBand, TEAR_BUZZ_MS, tearIntent, tearProgress, tearSettles,
+} from '../../core/collection-tear';
 import { wait } from './collection-motion';
 
 export type PackVariant = 'all' | 'group';
@@ -98,8 +100,10 @@ interface Gesture { id: number; x: number; y: number; length: number; dir: 1 | -
  * name and its label colour differ.
  *
  * While `interactive`, the player tears it by hand: press anywhere in the seal
- * band and drag sideways. A tap never tears; it wiggles the seal and shows the
- * hint. The component reports `tear` once the player has torn far enough; the
+ * band and drag sideways. Left alone for 2 s, the scored tear line shows where
+ * (IDOL-027 A: short scores along the seal's lower edge, a glint running left to
+ * right); it fades as soon as a drag starts. A tap never tears; it wiggles the
+ * seal and shows the scores at once. The component reports `tear` once the player has torn far enough; the
  * parent then calls `finishTear`. The button below the pack is the alternative.
  */
 @Component({
@@ -109,7 +113,7 @@ interface Gesture { id: number; x: number; y: number; length: number; dir: 1 | -
   styleUrl: './collection-pack.component.css',
   template: `
     <div class="pack" #pack [attr.data-variant]="variant()" [class.has-image]="!!baseStem()" [class.has-open]="!!openStem()"
-         [class.is-interactive]="canTear()" [class.is-repeat]="!firstHint()" [class.is-reduced]="reduced()"
+         [class.is-interactive]="canTear()" [class.is-reduced]="reduced()"
          [style.aspect-ratio]="'100 / ' + art().height" [style.--h]="art().height + 'cqw'" [style.--tear]="art().tearY + 'cqw'"
          [style.--notch]="art().notchX + '%'" [style.--end]="art().endX + '%'">
       <div class="shadow" data-part="sink"></div>
@@ -158,7 +162,7 @@ interface Gesture { id: number; x: number; y: number; length: number; dir: 1 | -
           <span class="fold"></span>
           <span class="grip"></span>
         </div>
-        <p class="hint" aria-hidden="true">{{ hint() }} <i>→</i></p>
+        <div class="score" aria-hidden="true"><div class="score__lit"><i></i></div></div>
       }
     </div>
     <ng-template #pic let-stem>
@@ -186,9 +190,6 @@ export class CollectionPackComponent {
   /** Waiting for the player: the seal band takes drags; a tap only shows how. */
   readonly interactive = input(false);
   readonly reduced = input(false);
-  /** The first pack of the visit nudges its hint arrow once; later packs keep it still. */
-  readonly firstHint = input(true);
-  readonly hint = input('');
   /** The player let go past the threshold or dragged the rip to the end. */
   readonly tear = output<void>();
 
@@ -307,7 +308,7 @@ export class CollectionPackComponent {
     await wait(260, signal);
   }
 
-  /** Linear run of the rip's end to `target`, one transform write per frame. */
+  /** Ease-out run of the rip's end to `target`, one transform write per frame. */
   private tearTo(target: number, duration: number, signal: AbortSignal): Promise<void> {
     const from = this.progress;
     const start = performance.now();
@@ -315,7 +316,7 @@ export class CollectionPackComponent {
       const step = (now: number) => {
         if (signal.aborted) return reject(signal.reason);
         const k = duration > 0 ? Math.min(1, (now - start) / duration) : 1;
-        this.progress = from + (target - from) * k;
+        this.progress = from + (target - from) * (1 - (1 - k) ** 3);
         this.render(this.progress);
         if (k < 1) requestAnimationFrame(step);
         else resolve();
@@ -391,9 +392,11 @@ export class CollectionPackComponent {
       } catch {
         // The pointer is already gone (or synthetic): the drag still works, just uncaptured.
       }
+      // A tap's "show me now" ends here: after a spring back the line waits out its 2 s again.
+      el.classList.remove('is-nudged');
       el.classList.add('is-dragging', 'is-touched');
     }
-    this.progress = tearProgress(e.clientX - g.x, g.dir, g.length);
+    this.progress = dragProgress(this.progress, tearProgress(e.clientX - g.x, g.dir, g.length));
     this.render(this.progress);
     if (this.progress >= 1) this.release('complete');
   };
@@ -405,11 +408,14 @@ export class CollectionPackComponent {
     this.gesture = null;
   };
 
-  /** The system took the gesture (scroll, call, palm): never a tear, the rip springs shut. */
+  /**
+   * The system took the gesture (scroll, call, palm): the rip springs shut, unless the tear is already
+   * locked past half, which never goes back (IDOL-027): then it finishes as on a release.
+   */
   private readonly onCancel = (e: PointerEvent): void => {
     if (!this.gesture || e.pointerId !== this.gesture.id) return;
     this.suppressClick = true;
-    if (this.gesture.state === 'tearing') this.release('back');
+    if (this.gesture.state === 'tearing') this.release(tearSettles(this.progress));
     this.gesture = null;
   };
 
@@ -428,6 +434,7 @@ export class CollectionPackComponent {
     this.gesture = null;
     if (outcome === 'complete') {
       this.torn = true;
+      globalThis.navigator?.vibrate?.(TEAR_BUZZ_MS);
       this.zone.run(() => this.tear.emit());
       return;
     }
