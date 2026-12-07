@@ -1,5 +1,7 @@
-import { Component, OnInit } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ViewportScroller } from '@angular/common';
+import { Component, inject, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Router, RouterLink, Scroll } from '@angular/router';
 import { SeoService } from '../../core/seo.service';
 import { siteUrl } from '../../core/public-url.utils';
 
@@ -12,7 +14,15 @@ import { siteUrl } from '../../core/public-url.utils';
 export class TermsComponent implements OnInit {
   today = new Date().toLocaleDateString('zh-TW', { year: 'numeric', month: 'long', day: 'numeric' });
 
-  constructor(private seo: SeoService) {}
+  constructor(private seo: SeoService) {
+    // The app scrolls every navigation to the top and has no anchor scrolling. For /terms#copyright (the
+    // gacha's sound credit link) this waits for the router's Scroll event, then one more task: the
+    // router's own scroll to the top handles the same event after this subscriber.
+    const scroller = inject(ViewportScroller);
+    inject(Router).events.pipe(takeUntilDestroyed()).subscribe(e => {
+      if (e instanceof Scroll && e.anchor) setTimeout(() => scroller.scrollToAnchor(e.anchor!));
+    });
+  }
 
   ngOnInit(): void {
     const pageUrl = siteUrl('/terms');
