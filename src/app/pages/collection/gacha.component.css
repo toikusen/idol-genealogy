@@ -107,7 +107,7 @@
 .cx-about .cx-contrib { margin-top: 8px; color: var(--ink); }
 .cx-contrib strong { margin-right: 4px; font: 600 15px/1.6 var(--serif-jp); }
 .cx-contrib a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; font-weight: 600; text-underline-offset: 3px; }
-.cx-credit { margin: 8px 0 0; text-align: center; font-size: 12px; }
+.cx-credit { margin: 8px 0 0; font-size: 12px; }
 .cx-credit a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink-soft); }
 
 /* ── Group picker ── */
