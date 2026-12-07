@@ -52,7 +52,7 @@ const tearButton = (page: Page) => page.getByRole('button', { name: '幫我撕�
 const skipPackButton = (page: Page) => page.getByRole('button', { name: '跳過開包' });
 const resultNames = async (page: Page) =>
   (await stage(page).locator('.cx-slot').evaluateAll(els => els.map(e => e.getAttribute('aria-label') ?? '')))
-    .map(label => label.replace(/^第 \d 張：/, '').replace(/，NEW$/, ''));
+    .map(label => label.replace(/^第 \d 張：/, '').replace(/，NEW$/, '').replace(/^放大/, '').replace(/，第 \d 張，共 \d 張$/, ''));
 const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('idolmaps.collection') ?? 'null'));
 const draws = async (page: Page) => (await stored(page))?.draws.length ?? 0;
 const owned = async (page: Page) => Object.keys((await stored(page))?.entries ?? {}).length;
@@ -135,7 +135,7 @@ test.describe('desktop', () => {
     await openSealed(page);
     // Saved on the tap that opened it, before any tearing.
     expect(await draws(page)).toBe(1);
-    await expect(page.locator('.cx-sr')).toContainText('幫我撕開');
+    await expect(stage(page).locator('.cx-sr')).toContainText('幫我撕開');
     await dragTear(page, 1.05);
     await expect(stage(page)).toHaveAttribute('data-phase', 'reveal', { timeout: 10_000 });
     await expect(page.getByText('已翻開 0 / 5')).toBeVisible();
@@ -148,7 +148,9 @@ test.describe('desktop', () => {
     // While the cards turn one by one, the button waits.
     await expect(page.getByRole('button', { name: '全部翻開' })).toBeDisabled();
     await expect(stage(page)).toHaveAttribute('data-phase', 'results', { timeout: 10_000 });
-    await expect(page.getByText(/其中 5 張是新收藏/)).toBeVisible();
+    // #16 shows a title in place of the count; the NEW count is in the announcement.
+    await expect(stage(page).getByRole('heading', { name: '五張卡片，已全數揭曉' })).toBeVisible();
+    await expect(stage(page).locator('.cx-sr')).toContainText('5 張新收藏');
     const first = await resultNames(page);
     expect(new Set(first).size).toBe(5);
     expect(await draws(page)).toBe(1);
@@ -243,7 +245,7 @@ test.describe('desktop', () => {
       await page.keyboard.press('Space');
     }
     await expect(stage(page)).toHaveAttribute('data-phase', 'results', { timeout: 10_000 });
-    await expect(page.locator('.cx-sr')).toContainText('結果：');
+    await expect(stage(page).locator('.cx-sr')).toContainText('結果：');
     expect(await draws(page)).toBe(1);
   });
 
@@ -358,7 +360,7 @@ test('phone: one card at a time, swipe to the next, the fifth offers the whole p
   await expect(solo).toBeFocused({ timeout: 5_000 });
   await solo.click();
   await expect(solo).toHaveText('下一張');
-  await expect(page.locator('.cx-sr')).toContainText('第 1 張：');
+  await expect(stage(page).locator('.cx-sr')).toContainText('第 1 張：');
   await solo.click();
   await expect(stage(page).locator('.cx-stage__pos')).toHaveText('2 / 5');
   await expect(solo).toHaveText('翻開');
