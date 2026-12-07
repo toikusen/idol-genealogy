@@ -192,6 +192,9 @@ export class CollectionPackComponent {
   readonly reduced = input(false);
   /** The player let go past the threshold or dragged the rip to the end. */
   readonly tear = output<void>();
+  /** A drag on the seal turned into a tear (once per pack; the funnel's pack_tear_start). */
+  readonly tearStart = output<void>();
+  private tearStarted = false;
 
   /** The artwork to draw; PACK_ART unless a test passes another. */
   readonly artwork = input<PackArt>(PACK_ART);
@@ -395,6 +398,10 @@ export class CollectionPackComponent {
       // A tap's "show me now" ends here: after a spring back the line waits out its 2 s again.
       el.classList.remove('is-nudged');
       el.classList.add('is-dragging', 'is-touched');
+      if (!this.tearStarted) {
+        this.tearStarted = true;
+        this.zone.run(() => this.tearStart.emit());
+      }
     }
     this.progress = dragProgress(this.progress, tearProgress(e.clientX - g.x, g.dir, g.length));
     this.render(this.progress);
