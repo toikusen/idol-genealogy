@@ -490,7 +490,8 @@ for (const { width, height, min, max, beside } of [
   });
 }
 
-for (const [width, height] of [[375, 667], [390, 844], [1024, 768]]) {
+// 1440×900 is the side-by-side layout (pack B, IDOL-033): both open buttons sit beside the pack.
+for (const [width, height] of [[375, 667], [390, 844], [1024, 768], [1440, 900]]) {
   test(`first visit at ${width}×${height}: the cookie banner covers none of the pack controls`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto('/gacha');
@@ -502,6 +503,10 @@ for (const [width, height] of [[375, 667], [390, 844], [1024, 768]]) {
     expect(await controls.count()).toBe(5);
     for (const box of await controls.evaluateAll(els => els.map(e => e.getBoundingClientRect().bottom))) {
       expect(box).toBeLessThanOrEqual(top);
+    }
+    if (width >= 960 && height > 800) {
+      const pack = (await page.locator('.cx-hero__pack').boundingBox())!;
+      for (const btn of await page.locator('.cx-cta .cx-btn').all()) expect((await btn.boundingBox())!.x).toBeGreaterThan(pack.x + pack.width);
     }
   });
 }
