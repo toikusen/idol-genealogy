@@ -496,7 +496,7 @@ for (const { width, height, min, max, beside } of [
 }
 
 // From 960 wide and 600 tall it is the side-by-side layout (pack B, IDOL-033/034): both open buttons sit beside the pack.
-for (const [width, height] of [[375, 667], [390, 844], [1024, 768], [1280, 720], [1440, 780], [1536, 730], [1440, 900]]) {
+for (const [width, height] of [[375, 667], [390, 844], [1024, 768], [960, 600], [1023, 650], [1280, 680], [1366, 657], [1280, 720], [1440, 780], [1536, 730], [1440, 900]]) {
   test(`first visit at ${width}×${height}: the cookie banner covers none of the pack controls`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto('/gacha');

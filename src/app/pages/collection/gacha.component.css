@@ -55,7 +55,7 @@
 /* Short narrow screens (375×667, 800×600): the first-visit cookie banner covers the bottom ~210 px, so the pack
    gives up height until the pack chips, the quick-open switch and both open buttons sit above it.
    Wide screens from 600 px tall lay out side by side instead (below). */
-@media (max-height: 800px) and (max-width: 959px), (max-height: 599px) {
+@media (width < 960px) and (height <= 800px), (height < 600px) {
   .cx-hero { padding-top: 12px; }
   .cx-headline { margin-top: 0; }
   .cx-hero__pack { width: min(52vw, 280px, 18dvh); margin: 10px 0; }
@@ -64,13 +64,13 @@
 
 /* Phones on a first visit (390×844): the cookie banner covers the bottom ~225 px, so until it is
    accepted the pack keeps its old size and the open buttons stay above the banner (IDOL-033). */
-@media (min-height: 801px) and (max-width: 959px) {
+@media (width < 960px) and (height > 800px) {
   :host-context(body:has(.cookie-banner)) .cx-hero__pack { width: min(52vw, 280px, 25dvh); }
 }
 
 /* Wide screens: the pack takes about 70 % of the height, so the controls move beside it. From 600 px tall,
    not 801: a laptop browser's viewport is often 720–800 px (1440×900 minus the toolbars ≈ 780) (IDOL-034). */
-@media (min-width: 960px) and (min-height: 600px) {
+@media (width >= 960px) and (height >= 600px) {
   .cx-hero {
     display: grid;
     grid-template-columns: auto minmax(0, 400px);
@@ -89,6 +89,13 @@
   .cx-cta { grid-row: 5; }
   .cx-pool { grid-row: 6; align-self: start; }
   .cx-packs, .cx-cta { justify-content: flex-start; }
+}
+
+/* First visit on a short wide screen: the cookie banner covers the bottom ~215 px, and the centred column puts the
+   open buttons under it below about 682 px tall (1366×657). Until it is accepted the column sits at the top; the
+   pack may run under the banner (IDOL-034 review). */
+@media (width >= 960px) and (600px <= height < 720px) {
+  :host-context(body:has(.cookie-banner)) .cx-hero { grid-template-rows: 0 repeat(5, auto) 1fr; }
 }
 
 .cx-pool { margin: 8px 0 0; min-height: 20px; font-size: 13px; color: var(--ink-soft); }
