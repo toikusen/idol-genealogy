@@ -49,8 +49,8 @@ before 與 after 的頁首數字相同（頁首沒改）。e2e 的 `header fits 
 - 按鈕箭頭：「查看收藏冊」、「看看怎麼提案新增」拿掉 `→`。
 
 ### 站首頁
-- 報告試作 `6301df1a`：刪 `Archive · 記録庫` 與漸層細線、副標改正體 500、區塊標題只留中文（搜尋結果／最近更新／團體／公司／協助補充資料）、拿掉 body 的粉紫放射漸層。
-- 另外拿掉 `app.component` 的全站粉紫漸層覆蓋層 `.global-ambient-bg`（試作只拿掉 body 那層，深色模式下右下角還看得到紫色光暈）。這層是全站的，其他頁面的背景也會變成純色。
+- 報告試作 `6301df1a`：刪 `Archive · 記録庫` 與漸層細線、副標改正體 500、區塊標題只留中文（搜尋結果／最近更新／團體／公司／協助補充資料）。
+- 全站粉紫漸層（body 的 `background-image` 與 `app.component` 的 `.global-ambient-bg`，淺色與深色）維持 master 的樣子，只在首頁與 /gacha（含開包流程）不顯示（owner 12-08）。做法是 `src/styles.css` 一條 `body:has(app-home, app-gacha)` 規則：跟著路由元件走，prerender 的 HTML 與切頁後的畫面一致，不需要 JS。`:has()` 要 Safari 15.4 以上，更舊的 Safari 首頁與 /gacha 會照舊顯示漸層。e2e `ambient gradient (light|dark)` 檢查 /、/gacha 沒有漸層，/events、/about 有，以及從 /about 點回首頁後沒有。前後對照圖（1440，淺色與深色，/about 與首頁）：`~/Desktop/idol-maps-IDOL-033-shots_2026-12-07/r2/`，before＝`61b3157d`。
 - 分類 tab：拿掉英文副標（Members／Groups／Companies／Events／Venues）。
 - 搜尋框：拿掉毛玻璃 `backdrop-filter`、柔陰影與內光，改成實底＋1px 邊框、6px 圓角。
 - 推廣卡（別擋我推、顏控9選）：圓角 18→8px；「試試看→／開始玩→」從粉色膠囊改成底線文字、拿掉箭頭；手機上整張卡就是連結，所以藏起這段文字；顏控9選的頭像 44→52px（手機 38→44px），讓兩張卡看起來不一樣。深色模式的「試試看」用較亮的粉色（#f09abb），原本的 #c2457d 在深色底只有約 3.6:1。
@@ -111,4 +111,3 @@ before 與 after 的頁首數字相同（頁首沒改）。e2e 的 `header fits 
 - `sw-update.spec.ts` 沒跑（需要新舊兩份 dist）。
 - 卡包從首頁飛到開包舞台的動畫：舞台上的卡包沒有放大（約束是不動動畫），所以點下去時卡包會「變小」，桌面方案 B 尤其明顯（首頁 72%，舞台約 44%，從 `flow-sealed-1440-*-after.png` 目測）。要不要一起放大舞台卡包，請 owner 決定。
 - 1024×768 等「寬 ≥960 但高 ≤800」的螢幕仍走既有的矮螢幕規則（18dvh），不是方案 B；這是原本就有的行為，沒改。
-- 首頁其他頁面（成員頁、團體頁等）因為拿掉全站漸層覆蓋層，背景也變成純色；這些頁面只在 prod-sim 跑過，沒有截前後圖。

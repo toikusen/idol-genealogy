@@ -671,3 +671,30 @@ test('the sound credit link on /gacha lands on the copyright section of /terms (
   await expect(page.locator('#copyright')).toBeInViewport({ timeout: 10_000 });
   await expect(page.locator('li', { hasText: 'shimmer_1' })).toBeVisible();
 });
+
+// IDOL-033 (owner 12-08): the pink/purple ambient gradient stays everywhere except the home page and /gacha.
+const ambient = (page: Page) => page.evaluate(() => {
+  const body = getComputedStyle(document.body).backgroundImage;
+  const overlay = document.querySelector('.global-ambient-bg');
+  const layer = overlay && getComputedStyle(overlay).display !== 'none' ? getComputedStyle(overlay).backgroundImage : 'none';
+  return { body: body.includes('radial-gradient'), overlay: layer.includes('radial-gradient') };
+});
+
+for (const theme of ['light', 'dark']) {
+  test(`ambient gradient (${theme}): none on / and /gacha, kept on /events and /about, also after in-app navigation (IDOL-033)`, async ({ page }) => {
+    await page.addInitScript(t => { localStorage.setItem('theme', t); localStorage.setItem('cookie_consent', 'accepted'); }, theme);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    for (const [path, ready, shown] of [
+      ['/', 'app-home', false], ['/gacha', 'app-gacha', false], ['/events', 'app-root', true], ['/about', 'app-root', true],
+    ] as const) {
+      await page.goto(path);
+      await page.locator(ready).first().waitFor();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      expect(await ambient(page), path).toEqual({ body: shown, overlay: shown });
+    }
+    // /about → home through the router: the gradient goes with the page, not on a reload.
+    await page.locator('a[href="/"]').first().click();
+    await page.locator('app-home').waitFor();
+    expect(await ambient(page), 'about → home').toEqual({ body: false, overlay: false });
+  });
+}
