@@ -19,7 +19,15 @@ if (hostMap) {
   test.beforeEach(async ({ context }) => {
     // A production build loads AdSense, whose auto ads can open a full-page vignette on a link tap
     // (#google_vignette) and hold the navigation. The flow under test is ours, so ads stay out.
-    await context.route(/googlesyndication\.com|doubleclick\.net|adtrafficquality\.google/, route => route.abort());
+    await context.route(/googlesyndication\.com|doubleclick\.net|adtrafficquality\.google|googletagmanager\.com|google-analytics\.com/, route => route.abort());
+    // Reads may go to production Supabase; no write may.
+    await context.route(/^https:\/\/[a-z0-9]+\.supabase\.co\//, route => {
+      const method = route.request().method();
+      const { pathname } = new URL(route.request().url());
+      if (/^\/rest\/v1\/rpc\/(increment_view|log_related_click)/.test(pathname)) return route.fulfill({ status: 200, contentType: 'application/json', body: 'null' });
+      const write = ['PATCH', 'PUT', 'DELETE'].includes(method) || (method === 'POST' && pathname.startsWith('/rest/v1/') && !pathname.startsWith('/rest/v1/rpc/'));
+      return write ? route.abort() : route.fallback();
+    });
     await context.route(/^https?:\/\/idolmaps\.com\//, async route => {
       const request = route.request();
       const url = new URL(request.url());
@@ -257,7 +265,7 @@ test.describe('desktop', () => {
     }
     expect(await draws(page)).toBe(2);
 
-    await page.locator('.cx-switch input').check();
+    await page.getByLabel('快速開包').check();
     await openButton(page).click();
     await expect(stage(page)).toHaveAttribute('data-phase', 'reveal', { timeout: 10_000 });
     await expect(stage(page).locator('.pack')).toHaveCount(0);
@@ -486,3 +494,79 @@ test.describe('touch', () => {
     expect(await draws(page)).toBe(1);
   });
 });
+
+/** Records every <audio> play the page asks for, by file name, before the page's own scripts run. */
+const recordPlays = (page: Page) => page.addInitScript(() => {
+  const w = window as unknown as { plays: string[] };
+  w.plays = [];
+  const play = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+    w.plays.push(this.src.split('/').pop() ?? '');
+    return play.call(this);
+  };
+});
+const plays = (page: Page) => page.evaluate(() => (window as unknown as { plays: string[] }).plays);
+
+for (const [width, height] of [[1440, 900], [390, 844]]) {
+  test(`sounds at ${width}: tear, flip, NEW shimmer; files answer 200; the switch silences all (IDOL-032)`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const errors: string[] = [];
+    page.on('pageerror', e => errors.push(e.message));
+    page.on('console', m => { if (m.type() === 'error' && !/googlesyndication|doubleclick|adtraffic|googletagmanager|google-analytics|cdn-cgi/.test(m.location().url)) errors.push(`${m.text()} (${m.location().url})`); });
+    const audio: { file: string; status: number; type: string }[] = [];
+    page.on('response', r => { if (r.url().includes('/collection/sound/')) audio.push({ file: r.url().split('/').pop()!, status: r.status(), type: r.headers()['content-type'] ?? '' }); });
+    await recordPlays(page);
+    await page.goto('/gacha');
+    await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
+    await expect(page.getByLabel('音效')).toBeChecked();
+    await page.screenshot({ path: `test-results/idol-032-gacha-switch-${width}.png` });
+    await openSealed(page);
+    await tearButton(page).click();
+    await expect(stage(page)).toHaveAttribute('data-phase', 'reveal', { timeout: 10_000 });
+    // First pack ever: every card is NEW. A tap while the cards are still being dealt is ignored.
+    await expect(width < 600 ? stage(page).locator('.cx-stage__buttons .cx-btn--light') : stage(page).locator('.cx-slot').first()).toBeFocused({ timeout: 5_000 });
+    const flipOne = width < 600 ? stage(page).locator('.cx-stage__buttons .cx-btn--light') : stage(page).locator('.cx-slot').first();
+    await flipOne.click();
+    await expect.poll(() => plays(page)).toEqual(['tear.m4a', 'flip.m4a', 'new-card.m4a']);
+    for (const file of ['tear.m4a', 'flip.m4a', 'reveal-all.m4a', 'new-card.m4a']) {
+      // page.request skips context.route: ask the local server directly, never idolmaps.com.
+      const res = hostMap
+        ? await page.request.get(`http://${hostMap}/collection/sound/${file}`, { headers: { host: 'idolmaps.com' } })
+        : await page.request.get(`/collection/sound/${file}`);
+      expect(res.status(), file).toBe(200);
+      expect(res.headers()['content-type'], file).toMatch(/audio\/(mp4|x-m4a|aac)/);
+    }
+    expect(audio.every(a => a.status === 200 || a.status === 206), JSON.stringify(audio)).toBeTruthy();
+
+    await page.getByRole('button', { name: '跳過', exact: true }).click();
+    await expect(stage(page)).toHaveAttribute('data-phase', 'results');
+    await page.goto('/gacha');
+    await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
+    await page.getByLabel('音效').uncheck();
+    expect(await page.evaluate(() => localStorage.getItem('idolmaps.collection.sound'))).toBe('off');
+    await page.reload();
+    await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
+    await expect(page.getByLabel('音效')).not.toBeChecked();
+    await openSealed(page);
+    await tearButton(page).click();
+    await expect(stage(page)).toHaveAttribute('data-phase', 'reveal', { timeout: 10_000 });
+    await flipOne.click();
+    await page.waitForTimeout(500);
+    expect(await plays(page)).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+}
+
+for (const [width, height] of [[1440, 900], [390, 844]]) {
+  test(`terms credit the CC BY shimmer at ${width} (IDOL-032)`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/terms');
+    const credit = page.locator('li', { hasText: 'shimmer_1' });
+    await expect(credit).toBeVisible({ timeout: 30_000 });
+    await expect(credit.getByRole('link', { name: 'shimmer_1' })).toHaveAttribute('href', 'https://opengameart.org/content/shimmer-glitter-magic');
+    await expect(credit).toContainText('The Berklee College of Music');
+    await expect(credit).toContainText('CC BY 3.0');
+    await credit.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `test-results/idol-032-terms-credit-${width}.png` });
+  });
+}

@@ -1,6 +1,11 @@
 <div class="cx" lang="zh-TW">
   <header class="cx-head">
     <a class="cx-brand" routerLink="/gacha"><span>IDOLMAPS</span><strong>{{ t.brand }}</strong></a>
+    <!-- In the header: a third switch under the pack would wrap and push the open buttons under a phone's cookie banner. -->
+    <label class="cx-switch cx-head__sound">
+      <input type="checkbox" [checked]="soundOn()" (change)="setSound($any($event.target).checked)">
+      <span>{{ t.sound }}</span>
+    </label>
     <a class="cx-book" routerLink="/collection">{{ t.bookCount(storage.count()) }}</a>
   </header>
 
@@ -24,10 +29,6 @@
       <label class="cx-switch">
         <input type="checkbox" [checked]="storage.doc().settings.fast" (change)="setFast($any($event.target).checked)">
         <span>{{ t.fast }}</span>
-      </label>
-      <label class="cx-switch">
-        <input type="checkbox" [checked]="soundOn()" (change)="setSound($any($event.target).checked)">
-        <span>{{ t.sound }}</span>
       </label>
     </div>
     @if (unknownGroup()) { <p class="cx-note" role="status">{{ t.unknownGroup }}</p> }

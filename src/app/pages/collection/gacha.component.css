@@ -36,6 +36,7 @@
 
 .cx-switch { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px 0 8px; font-size: 14px; white-space: nowrap; cursor: pointer; }
 .cx-switch input { width: 18px; height: 18px; accent-color: var(--ink); }
+.cx-head__sound { margin-left: auto; margin-right: -4px; }
 
 /* Short screens (375×667, 1024×768): the first-visit cookie banner covers the bottom ~210 px, so the pack
    gives up height until the pack chips, the quick-open switch and both open buttons sit above it. */
