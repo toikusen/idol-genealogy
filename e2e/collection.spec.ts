@@ -201,12 +201,14 @@ test.describe('desktop', () => {
     await expect(skipPackButton(page)).toBeVisible();
     for (const part of ['.pack .body', '.pack .seal']) {
       await stage(page).locator(part).click({ force: true });
+      // The tap shows the scored line at once, not after the 2 s idle delay (IDOL-027).
+      await expect(stage(page).locator('.score')).toHaveCSS('opacity', '1', { timeout: 1000 });
       await page.waitForTimeout(600);
       await expect(stage(page)).toHaveAttribute('data-phase', 'sealed');
     }
     expect(await ripScale(page)).toBe(0);
     await expect(stage(page).locator('.pack')).toHaveClass(/is-nudged/);
-    await expect(stage(page).locator('.score')).toHaveCSS('opacity', '1');
+    await expect(stage(page).locator('.score')).toHaveCSS('opacity', '1', { timeout: 1000 });
     await tearButton(page).click();
     await expect(stage(page)).toHaveAttribute('data-phase', 'reveal', { timeout: 10_000 });
     await expect(page.getByText('已翻開 0 / 5')).toBeVisible();

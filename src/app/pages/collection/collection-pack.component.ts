@@ -392,6 +392,8 @@ export class CollectionPackComponent {
       } catch {
         // The pointer is already gone (or synthetic): the drag still works, just uncaptured.
       }
+      // A tap's "show me now" ends here: after a spring back the line waits out its 2 s again.
+      el.classList.remove('is-nudged');
       el.classList.add('is-dragging', 'is-touched');
     }
     this.progress = dragProgress(this.progress, tearProgress(e.clientX - g.x, g.dir, g.length));
@@ -406,11 +408,14 @@ export class CollectionPackComponent {
     this.gesture = null;
   };
 
-  /** The system took the gesture (scroll, call, palm): never a tear, the rip springs shut. */
+  /**
+   * The system took the gesture (scroll, call, palm): the rip springs shut, unless the tear is already
+   * locked past half, which never goes back (IDOL-027): then it finishes as on a release.
+   */
   private readonly onCancel = (e: PointerEvent): void => {
     if (!this.gesture || e.pointerId !== this.gesture.id) return;
     this.suppressClick = true;
-    if (this.gesture.state === 'tearing') this.release('back');
+    if (this.gesture.state === 'tearing') this.release(tearSettles(this.progress));
     this.gesture = null;
   };
 

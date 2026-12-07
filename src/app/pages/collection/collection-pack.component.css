@@ -313,9 +313,13 @@
   opacity: 0;
   transition: opacity 0.1s linear;
 }
-.pack:not(.is-touched):not(.is-opening) .score { animation: score-in 0.4s 2s ease-out both; }
-.is-nudged:not(.is-touched) .score { animation-delay: 0s; }
-@keyframes score-in { from { opacity: 0; } to { opacity: 1; } }
+.pack:not(.is-touched):not(.is-opening) .score { opacity: 1; transition: opacity 0.4s ease-out 2s; }
+/* Inserted already untouched: start from 0 so the 2 s wait and the fade-in still run. */
+@starting-style { .pack:not(.is-touched):not(.is-opening) .score { opacity: 0; } }
+/* A tap shows it at once; reduced motion, from the start. No transition: dropping it also cancels the one
+   already waiting out its 2 s (changing only the delay would not). A drag still fades it out (.score). */
+.pack.is-nudged:not(.is-touched):not(.is-opening) .score,
+.pack.is-reduced:not(.is-touched):not(.is-opening) .score { transition: none; }
 /* The glint lights only the scores: the band moves under a mask cut to their shape. Tuned up from the
    preview (peak cream → white, band 40 → 56cqw with a wider flat core) so it reads at 390 px. */
 .score__lit {
@@ -437,5 +441,6 @@
      and gone on release, so it simply appears and disappears with the touch (IDOL-020). */
   .sheen, .fold { transition: none; }
   .score__lit { display: none; }
+  .pack:not(.is-touched):not(.is-opening) .score { transition: none; }
   .is-nudged .seal { animation: none; }
 }

@@ -250,16 +250,51 @@ describe('CollectionPackComponent', () => {
     fixture.destroy();
   });
 
-  it('shows the scored line only while untouched: after 2 s idle, gone once a drag starts', async () => {
+  const opacity = (el: Element) => Number(getComputedStyle(el).opacity);
+  const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+
+  it('keeps the scored line hidden for the first 2 s untouched; a tap shows it at once', async () => {
     const { fixture, el, send } = await ready();
-    const score = el.querySelector<HTMLElement>('.score')!;
+    const score = el.querySelector('.score')!;
     expect(el.querySelector('.hint')).toBeNull();
-    expect(getComputedStyle(score).animationName).toContain('score-in');
-    expect(getComputedStyle(score).animationDelay).toBe('2s');
-    expect(getComputedStyle(score).transitionDuration).toBe('0.1s');
+    await sleep(500);
+    expect(opacity(score)).toBe(0);
+    send('pointerdown', 120, 300);
+    send('pointerup', 120, 300);
+    send('click', 120, 300);
+    await sleep(500);
+    expect(opacity(score)).toBe(1);
+    fixture.destroy();
+  });
+
+  it('fades the scored line out over about 100 ms once a drag starts', async () => {
+    const { fixture, el, send } = await ready();
+    const score = el.querySelector('.score')!;
+    send('click', 120, 300);
+    await sleep(500);
+    expect(opacity(score)).toBe(1);
     drag(send, 20, 30, 40);
     expect(el.querySelector('.pack')!.classList).toContain('is-touched');
-    expect(getComputedStyle(score).animationName).toBe('none');
+    await sleep(40);
+    // Mid-fade: neither still full nor already gone.
+    const mid = opacity(score);
+    expect(mid).toBeGreaterThan(0);
+    expect(mid).toBeLessThan(1);
+    await sleep(150);
+    expect(opacity(score)).toBe(0);
+    // Let go short: once shut, the line waits out its 2 s again (the tap's shortcut is spent).
+    send('pointerup', 60, 31);
+    expect(el.querySelector('.pack')!.classList).not.toContain('is-nudged');
+    await sleep(800);
+    expect(opacity(score)).toBe(0);
+    fixture.destroy();
+  });
+
+  it('reduced motion shows the still scored line from the start, no 2 s wait', async () => {
+    const { fixture, el } = await ready(true);
+    fixture.detectChanges();
+    await sleep(50);
+    expect(opacity(el.querySelector('.score')!)).toBe(1);
     fixture.destroy();
   });
 
@@ -281,12 +316,13 @@ describe('CollectionPackComponent', () => {
     fixture.destroy();
   });
 
-  it('never tears on pointercancel, even past 50 %, and springs back', async () => {
+  it('on pointercancel short of 50 % springs back, never tears', async () => {
     const { fixture, el, send, tears } = await ready(true);
-    drag(send, 10, 30, 180);
-    expect(progress(el)).toBeGreaterThan(0.6);
-    send('pointercancel', 190, 31);
-    send('pointerup', 190, 31);
+    drag(send, 10, 30, 100);
+    expect(progress(el)).toBeGreaterThan(0.35);
+    expect(progress(el)).toBeLessThanOrEqual(0.5);
+    send('pointercancel', 110, 31);
+    send('pointerup', 110, 31);
     expect(tears()).toBe(0);
     expect(progress(el)).toBe(0);
     // A second finger is ignored; the first keeps pulling.
@@ -296,6 +332,18 @@ describe('CollectionPackComponent', () => {
     expect(progress(el)).toBeLessThan(0.3);
     send('pointermove', 110, 31);
     expect(progress(el)).toBeGreaterThan(0.4);
+    fixture.destroy();
+  });
+
+  it('on pointercancel past 50 % (locked) tears it, as a release would', async () => {
+    const { fixture, el, send, tears } = await ready(true);
+    drag(send, 10, 30, 180);
+    const locked = progress(el);
+    expect(locked).toBeGreaterThan(0.5);
+    send('pointercancel', 190, 31);
+    send('pointerup', 190, 31);
+    expect(tears()).toBe(1);
+    expect(progress(el)).toBe(locked);
     fixture.destroy();
   });
 
