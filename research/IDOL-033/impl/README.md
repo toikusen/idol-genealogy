@@ -77,7 +77,9 @@ before 與 after 的頁首數字相同（頁首沒改）。e2e 的 `header fits 
 
 沒動的（沒打星號）：單張結果「這張卡片，已經揭曉」、單張分享文字、`點選卡片，放大查看或分享`、`COMPLETE COLLECTION`、團體／成員頁入口的 `開卡包 →`（入口仍關閉）、卡包上的日文標語、頁尾 `偶像成員記録 · Idol Archive`、收藏冊頁的 `看看怎麼提案新增 →`（`/collection`，不在抽卡頁範圍）。
 
-## 前後對照圖（`shots/`）
+## 前後對照圖
+
+截圖不放在 repo 裡（60 張 PNG，約 16.5 MB）：截圖在 Item 329 與桌面資料夾 `~/Desktop/idol-maps-IDOL-033-shots_2026-12-07/`（另含兩份 measure json）。repo 只留量測 json 與截圖腳本。
 
 檔名 `<畫面>-<寬>-<主題>-<before|after>.png`，寬 1440（1440×900）與 390（390×844），主題 light／dark。每次開包是隨機抽卡，前後圖裡的成員不同。
 
@@ -94,7 +96,7 @@ before 與 after 的頁首數字相同（頁首沒改）。e2e 的 `header fits 
 
 深色主題、方案 B 的開包流程：`flow-*-1440-dark-after.png`，撕開、翻牌、結果都正常，沒有 console error。
 
-重跑：`BASE=http://127.0.0.1:<port> node research/IDOL-033/impl/shots.mjs <before|after>`（先 `pnpm build`，再 `wrangler pages dev dist/idol-genealogy/browser`）。
+重跑：`BASE=http://127.0.0.1:<port> node research/IDOL-033/impl/shots.mjs <before|after>`（先 `pnpm build`，再 `wrangler pages dev dist/idol-genealogy/browser`）。腳本會把 PNG 寫進 `research/IDOL-033/impl/shots/`，不要 commit。
 
 ## 測試
 
