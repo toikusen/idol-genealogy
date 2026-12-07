@@ -170,6 +170,23 @@ describe('HomeComponent', () => {
     });
   });
 
+  it('IDOL-033: no template chrome — no Archive mark, English tab labels, glass search or CTA arrows', async () => {
+    await setup();
+    const fixture = TestBed.createComponent(HomeComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.textContent).not.toContain('記録庫');
+    expect(el.querySelectorAll('.nav-tab-en').length).toBe(0);
+    expect([...el.querySelectorAll('.nav-tab')].map(t => t.textContent ?? '').join('')).not.toMatch(/[A-Za-z]/);
+    const search = el.querySelector<HTMLElement>('.search-box')!;
+    expect(search.style.backdropFilter || '').toBe('');
+    expect(search.style.boxShadow || '').toBe('');
+    for (const cta of el.querySelectorAll('.home-sukigao__cta')) expect(cta.textContent).not.toContain('→');
+    expect(el.querySelector('header p[style*="italic"]')).toBeNull();
+  });
+
   // ── Issue 1: *ngIf → @if ─────────────────────────────────────────────────
 
   it('toggles venue proposal panels before deferred panel content loads', async () => {

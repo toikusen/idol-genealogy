@@ -166,7 +166,10 @@ test.describe('desktop', () => {
     await expect(page.getByRole('button', { name: '全部翻開' })).toBeDisabled();
     await expect(stage(page)).toHaveAttribute('data-phase', 'results', { timeout: 10_000 });
     // #16 shows a title in place of the count; the NEW count is in the announcement.
-    await expect(stage(page).getByRole('heading', { name: '五張卡片，已全數揭曉' })).toBeVisible();
+    await expect(stage(page).getByRole('heading', { name: '這包抽到這 5 位' })).toBeVisible();
+    // IDOL-033: no haul eyebrow above it, no arrow on the button.
+    await expect(stage(page)).not.toContainText('本包收穫');
+    await expect(stage(page).getByRole('link', { name: '查看收藏冊' })).toHaveText('查看收藏冊');
     await expect(stage(page).locator('.cx-sr')).toContainText('5 張新收藏');
     const first = await resultNames(page);
     expect(new Set(first).size).toBe(5);
@@ -462,7 +465,33 @@ test('phone: a second tap on a first-time card while it turns is ignored; the bu
   await expect(pos).toHaveText('3 / 5');
 });
 
-for (const [width, height] of [[375, 667], [390, 844], [1024, 768]]) {
+// IDOL-033: phones get pack A (about 55 % of the height, the open button still on the first screen);
+// wide and tall screens get pack B (about 70 %) with the title and buttons beside it.
+for (const { width, height, min, max, beside } of [
+  { width: 390, height: 844, min: 0.5, max: 0.62, beside: false },
+  { width: 1440, height: 900, min: 0.66, max: 0.78, beside: true },
+]) {
+  test(`hero at ${width}×${height}: the pack is ${min * 100}–${max * 100} % of the height, open button on the first screen (IDOL-033)`, async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('cookie_consent', 'accepted'));
+    await page.setViewportSize({ width, height });
+    await page.goto('/gacha');
+    await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
+    const pack = (await page.locator('.cx-hero__pack').boundingBox())!;
+    const open = (await openButton(page).boundingBox())!;
+    const title = (await page.locator('.cx-headline').boundingBox())!;
+    expect(pack.height / height).toBeGreaterThanOrEqual(min);
+    expect(pack.height / height).toBeLessThanOrEqual(max);
+    expect(open.y + open.height).toBeLessThanOrEqual(height);
+    if (beside) expect(pack.x + pack.width).toBeLessThan(title.x);
+    else expect(title.y + title.height).toBeLessThanOrEqual(pack.y + 8);
+    // No English slogans on the page.
+    await expect(page.locator('.cx')).not.toContainText('EVERY IDOL');
+    await expect(page.locator('.cx')).not.toContainText('FREE TO COLLECT');
+  });
+}
+
+// 1440×900 is the side-by-side layout (pack B, IDOL-033): both open buttons sit beside the pack.
+for (const [width, height] of [[375, 667], [390, 844], [1024, 768], [1440, 900]]) {
   test(`first visit at ${width}×${height}: the cookie banner covers none of the pack controls`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto('/gacha');
@@ -474,6 +503,10 @@ for (const [width, height] of [[375, 667], [390, 844], [1024, 768]]) {
     expect(await controls.count()).toBe(5);
     for (const box of await controls.evaluateAll(els => els.map(e => e.getBoundingClientRect().bottom))) {
       expect(box).toBeLessThanOrEqual(top);
+    }
+    if (width >= 960 && height > 800) {
+      const pack = (await page.locator('.cx-hero__pack').boundingBox())!;
+      for (const btn of await page.locator('.cx-cta .cx-btn').all()) expect((await btn.boundingBox())!.x).toBeGreaterThan(pack.x + pack.width);
     }
   });
 }
@@ -638,3 +671,30 @@ test('the sound credit link on /gacha lands on the copyright section of /terms (
   await expect(page.locator('#copyright')).toBeInViewport({ timeout: 10_000 });
   await expect(page.locator('li', { hasText: 'shimmer_1' })).toBeVisible();
 });
+
+// IDOL-033 (owner 12-08): the pink/purple ambient gradient stays everywhere except the home page and /gacha.
+const ambient = (page: Page) => page.evaluate(() => {
+  const body = getComputedStyle(document.body).backgroundImage;
+  const overlay = document.querySelector('.global-ambient-bg');
+  const layer = overlay && getComputedStyle(overlay).display !== 'none' ? getComputedStyle(overlay).backgroundImage : 'none';
+  return { body: body.includes('radial-gradient'), overlay: layer.includes('radial-gradient') };
+});
+
+for (const theme of ['light', 'dark']) {
+  test(`ambient gradient (${theme}): none on / and /gacha, kept on /events and /about, also after in-app navigation (IDOL-033)`, async ({ page }) => {
+    await page.addInitScript(t => { localStorage.setItem('theme', t); localStorage.setItem('cookie_consent', 'accepted'); }, theme);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    for (const [path, ready, shown] of [
+      ['/', 'app-home', false], ['/gacha', 'app-gacha', false], ['/events', 'app-root', true], ['/about', 'app-root', true],
+    ] as const) {
+      await page.goto(path);
+      await page.locator(ready).first().waitFor();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      expect(await ambient(page), path).toEqual({ body: shown, overlay: shown });
+    }
+    // /about → home through the router: the gradient goes with the page, not on a reload.
+    await page.locator('a[href="/"]').first().click();
+    await page.locator('app-home').waitFor();
+    expect(await ambient(page), 'about → home').toEqual({ body: false, overlay: false });
+  });
+}
