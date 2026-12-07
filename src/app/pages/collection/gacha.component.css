@@ -227,6 +227,25 @@
 .cx-stage__buttons { flex-basis: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .cx-stage__buttons .cx-btn { min-height: 48px; padding: 0 20px; }
 
+/* ── Pack overview (IDOL-029 A-final): sizes from A-final-工程標註.md ── */
+.cx-stage__done { display: flex; align-items: center; gap: 12px; }
+.cx-stage__done p { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: 0.06em; }
+.cx-stage__done span { margin-left: 16px; font-family: var(--sans); }
+.cx-stage[data-phase='results'] .cx-stage__bar {
+  width: min(100% - 32px, 1324px); box-sizing: border-box; margin: 0 auto; padding-inline: 0;
+  border-bottom: 1px solid rgba(253, 244, 249, 0.2);
+}
+.cx-stage[data-phase='results'] { --cw: min(206px, calc((100vw - 32px - 56px) / 5)); --gap: 14px; }
+.cx-stage[data-phase='results'] .cx-stage__play { padding-top: 40px; }
+.cx-stage__eyebrow { margin: 0 0 14px; font-size: 13px; font-weight: 600; letter-spacing: 0.12em; opacity: 0.8; }
+.cx-stage__title { margin: 0; font: 600 46px/1.25 var(--serif-jp); letter-spacing: 0.04em; }
+.cx-stage[data-phase='results'] .cx-stage__summary { margin-bottom: 0; }
+.cx-stage[data-phase='results'] .cx-cards { padding-block: 44px 0; max-width: 1210px; }
+.cx-stage[data-phase='results'] .cx-stage__actions { padding-top: 16px; gap: 0; }
+.cx-stage__zoomhint { font-size: 14px; opacity: 0.85; margin-bottom: 24px; }
+.cx-stage__exit { gap: 14px; }
+.cx-stage__exit .cx-btn { min-width: 176px; border-radius: 7px; font-size: 16px; gap: 20px; }
+
 /* Group progress after a pack: personal numbers only. */
 .cx-progress { display: grid; gap: 4px 24px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); flex-basis: 100%; max-width: 760px; margin: 12px 0 0; padding: 0; list-style: none; }
 .cx-progress a {
@@ -255,7 +274,14 @@
   .cx-stage[data-phase='results']:not([data-count='1']) { --gap: 10px; }
   .cx-stage[data-phase='results'] .cx-cards { width: 100%; box-sizing: border-box; }
   /* A share of the row, not of the viewport: the scrollbar must not push the second card down. */
-  .cx-stage[data-phase='results']:not([data-count='1']) .cx-cards li { width: calc(50% - 5px); max-width: 220px; }
+  /* Three over two, centred: about 107 px a card at 390, 9 px apart. */
+  .cx-stage[data-phase='results']:not([data-count='1']) { --gap: 9px; }
+  .cx-stage[data-phase='results']:not([data-count='1']) .cx-cards li { width: calc((100% - 18px) / 3); max-width: 107px; }
+  .cx-stage[data-phase='results'] .cx-cards { padding-block: 24px 0; row-gap: 9px; }
+  .cx-stage[data-phase='results'] .cx-stage__play { padding-top: 32px; }
+  .cx-stage__title { font-size: 32px; }
+  .cx-stage__exit { flex-direction: column; gap: 8px; }
+  .cx-stage__exit .cx-btn { width: 100%; }
 }
 
 @media (prefers-reduced-motion: reduce) {

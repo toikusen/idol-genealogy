@@ -16,10 +16,9 @@ import { CollectionStorageService } from '../../core/collection-storage.service'
 import { SeoService } from '../../core/seo.service';
 import { SupabaseImgPipe } from '../../shared/supabase-img.pipe';
 import { CollectionCardComponent } from './collection-card.component';
-import { CollectionDetailComponent } from './collection-detail.component';
 import { BACK_GLASS_MS, backIdles, flipFx, MOTION, Motion, motionMode, newDrawId, nextFrame, turnTime, wait } from './collection-motion';
 import { CollectionPackComponent, PACK_ART, packSrcset } from './collection-pack.component';
-import { CollectionShareComponent } from './collection-share.component';
+import { CollectionZoomComponent } from './collection-zoom.component';
 import { COPY } from './collection.copy';
 
 const CARD_PHOTO_WIDTH = 720;
@@ -41,7 +40,7 @@ export interface GroupProgress { id: string; name: string; have: number; total: 
 @Component({
   selector: 'app-gacha',
   standalone: true,
-  imports: [RouterLink, CollectionCardComponent, CollectionPackComponent, CollectionDetailComponent, CollectionShareComponent],
+  imports: [RouterLink, CollectionCardComponent, CollectionPackComponent, CollectionZoomComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './gacha.component.html',
   styleUrls: ['./collection-fonts.css', './collection-ui.css', './gacha.component.css'],
@@ -132,7 +131,8 @@ export class GachaComponent implements OnDestroy {
   private readonly soloBtn = viewChild<ElementRef<HTMLElement>>('soloBtn');
   private readonly summaryEl = viewChild<ElementRef<HTMLElement>>('summaryEl');
   private readonly groupDialog = viewChild<ElementRef<HTMLDialogElement>>('groupDialog');
-  protected readonly detail = viewChild.required(CollectionDetailComponent);
+  protected readonly zoom = viewChild.required(CollectionZoomComponent);
+  protected readonly isNewCard = (id: string) => this.newIds().has(id);
 
   private run: AbortController | null = null;
   /** The pack part of a run; aborting only this one skips to the card backs. */
@@ -385,12 +385,15 @@ export class GachaComponent implements OnDestroy {
     this.packRun?.abort();
   }
 
-  /**
-   * The way out after the reveal (IDOL-029 hooks its buttons here): pack_next_click, once per pack.
-   * ponytail: reserved, no caller until the exit screen lands.
-   */
+  /** The way out after the reveal (IDOL-029): pack_next_click, once per pack. */
   protected trackNext(destination: NextDestination): void {
     this.funnel.track('pack_next_click', { destination, pack_type: this.stageKind() });
+  }
+
+  /** "Open another": the same pack size again, through the usual open(). */
+  protected openAgain(): void {
+    this.trackNext('open_again');
+    void this.open(this.openedCount() === 1 ? 1 : 5);
   }
 
   /** Phone reveal: flip the card on screen, then move to the next, then the whole pack. */
@@ -446,8 +449,7 @@ export class GachaComponent implements OnDestroy {
     }
     const state = this.flow();
     if (state.phase === 'results') {
-      const card = this.cards()[index];
-      this.detail().show(card, this.storage.doc().entries[card.id] ?? null);
+      this.zoom().show(index, event.currentTarget as HTMLElement);
       return;
     }
     // Cards take taps once the last one has landed.
@@ -502,6 +504,8 @@ export class GachaComponent implements OnDestroy {
   }
 
   protected close(): void {
+    // ✕ or Esc on the results is a way out too; mid-pack closes stay out of the funnel.
+    if (this.flow().phase === 'results') this.trackNext('close');
     this.run?.abort();
     this.flow.update(closeFlow);
     this.returnFocus?.focus({ preventScroll: true });

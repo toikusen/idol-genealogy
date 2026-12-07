@@ -95,7 +95,10 @@
         } @else if (flow().phase !== 'results') {
           <button type="button" class="cx-btn cx-btn--ghost" (click)="skip()">{{ t.skip }}</button>
         } @else {
-          <button type="button" class="cx-btn cx-btn--ghost" (click)="close()" [attr.aria-label]="t.backToPacks">✕</button>
+          <div class="cx-stage__done">
+            <p>{{ t.packDone }}<span>{{ t.position(cards().length, cards().length) }}</span></p>
+            <button type="button" class="cx-btn cx-btn--ghost" (click)="close()" [attr.aria-label]="t.backToPacks">✕</button>
+          </div>
         }
       </div>
 
@@ -110,8 +113,8 @@
         @if (showCards()) {
           @if (flow().phase === 'results') {
             <div class="cx-stage__summary" #summaryEl tabindex="-1">
-              <p class="cx-stage__count"><strong>{{ cards().length }}</strong> 張
-                <span>・{{ newCount() > 0 ? t.newCards(newCount()) : t.allSeen }}</span></p>
+              <p class="cx-stage__eyebrow">{{ t.packHaul }}</p>
+              <h2 class="cx-stage__title">{{ t.allRevealedTitle(cards().length) }}</h2>
               @if (!saved()) {
                 <p class="cx-stage__warn" role="alert">{{ t.notSaved }}：{{ t.issue[storage.issue() ?? 'unavailable'] }}</p>
               }
@@ -120,7 +123,7 @@
           <ul class="cx-cards" #cardsEl (pointerdown)="swipeStart($event)" (pointerup)="swipeEnd($event)">
             @for (card of cards(); track card.id; let i = $index) {
               <li [class.is-current]="i === current()">
-                <button type="button" class="cx-slot" [attr.data-card-id]="card.id" [attr.aria-label]="cardLabel(card, i, flow().revealed[i])" (click)="tapCard(i, $event)">
+                <button type="button" class="cx-slot" [attr.data-card-id]="card.id" [attr.aria-label]="flow().phase === 'results' ? t.zoomCard(card.name, i + 1, cards().length) : cardLabel(card, i, flow().revealed[i])" (click)="tapCard(i, $event)">
                   <app-collection-card [card]="card" [faceUp]="flow().revealed[i]"
                                        [isNew]="newIds().has(card.id)" [tilt]="flow().phase === 'results'"
                                        [idle]="idles(motion(), flow().phase, landed(), flow().revealed[i])" [style.--i]="narrow() ? 0 : i"
@@ -159,10 +162,10 @@
             }
           }
           @case ('results') {
-            <div class="cx-stage__buttons">
-              <button type="button" class="cx-btn cx-btn--light" (click)="open(openedCount() === 1 ? 1 : 5)">{{ t.again }}</button>
-              <button type="button" class="cx-btn cx-btn--ghost" (click)="share.open()">{{ t.share }}</button>
-              <a class="cx-btn cx-btn--ghost" routerLink="/collection">{{ t.book }}</a>
+            <p class="cx-stage__hint cx-stage__zoomhint">{{ t.zoomHint }}</p>
+            <div class="cx-stage__buttons cx-stage__exit">
+              <a class="cx-btn cx-btn--light" routerLink="/collection" (click)="trackNext('collection')">{{ t.viewBook }}<span aria-hidden="true">→</span></a>
+              <button type="button" class="cx-btn cx-btn--ghost" (click)="openAgain()">{{ t.again }}</button>
             </div>
             @if (touchedGroups().length) {
               <ul class="cx-progress" [attr.aria-label]="t.groupProgress">
@@ -185,7 +188,5 @@
     </div>
   }
 
-  <app-collection-share #share [cards]="cards()" kind="pack" [path]="sharePath()"
-                        [title]="stageKind() === 'group' ? stageTitle() : undefined" />
-  <app-collection-detail [sharePath]="sharePath()" />
+  <app-collection-zoom [cards]="cards()" [isNew]="isNewCard" [path]="sharePath()" (shared)="trackNext('share')" />
 </div>

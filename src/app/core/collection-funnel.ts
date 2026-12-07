@@ -6,10 +6,10 @@ import { AnalyticsParams } from './analytics.service';
  *   pack_torn          the pack tore open
  *   pack_skip          the pack was not torn: fast mode, "skip the pack", or "skip" straight to the results
  *   pack_all_revealed  every card of the pack is face up
- *   pack_next_click    the way out after the reveal (IDOL-029): destination = collection | open_again | share
+ *   pack_next_click    the way out after the reveal (IDOL-029): destination = collection | open_again | share | close
  */
 export type FunnelEvent = 'pack_tear_start' | 'pack_torn' | 'pack_skip' | 'pack_all_revealed' | 'pack_next_click';
-export type NextDestination = 'collection' | 'open_again' | 'share';
+export type NextDestination = 'collection' | 'open_again' | 'share' | 'close';
 
 /** Sends each funnel event at most once per pack; a new pack (`start`) opens a fresh set. */
 export class PackFunnel {
