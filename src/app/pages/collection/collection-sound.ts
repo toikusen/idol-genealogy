@@ -14,6 +14,7 @@ export const SOUND_KEY = 'idolmaps.collection.sound';
 export interface AudioLike {
   currentTime: number;
   preload: string;
+  muted: boolean;
   play(): Promise<void> | void;
   pause(): void;
 }
@@ -23,12 +24,15 @@ export interface PackSoundEnv {
   storage: Pick<Storage, 'getItem' | 'setItem'> | null;
   /** False while the page is in the background. */
   visible(): boolean;
+  /** navigator.audioSession where the browser has it (Safari 16.4+), else undefined. */
+  audioSession(): { type: string } | undefined;
 }
 
 const browserEnv = (): PackSoundEnv => ({
   makeAudio: src => new Audio(src),
   storage: (() => { try { return window.localStorage; } catch { return null; } })(),
   visible: () => document.visibilityState === 'visible',
+  audioSession: () => (navigator as Navigator & { audioSession?: { type: string } }).audioSession,
 });
 
 /**
@@ -38,6 +42,8 @@ const browserEnv = (): PackSoundEnv => ({
  */
 export class PackSound {
   private readonly audio = new Map<PackSoundName, AudioLike>();
+  private readonly primed = new Set<PackSoundName>();
+  private sessionSet = false;
   private on: boolean;
 
   constructor(private readonly env: PackSoundEnv = browserEnv()) {
@@ -63,13 +69,52 @@ export class PackSound {
 
   play(name: PackSoundName): void {
     if (!this.on || !this.env.visible()) return;
+    this.ambient();
     const a = this.get(name);
     try {
+      a.muted = false;
       a.pause();
       a.currentTime = 0;
       const p = a.play();
       if (p && typeof p.catch === 'function') p.catch(() => {});
     } catch { /* an element that cannot play stays quiet */ }
+  }
+
+  /**
+   * iOS lets an element play from script only once it has played inside a gesture. A drag tear fires in
+   * pointermove, which is not one, so the pack's pointerdown starts `name` muted here and stops it again,
+   * unless a real play() unmuted it in the meantime.
+   */
+  prime(name: PackSoundName): void {
+    if (!this.on || this.primed.has(name)) return;
+    this.ambient();
+    const a = this.get(name);
+    this.primed.add(name);
+    const settle = () => {
+      if (!a.muted) return; // a real play took over
+      a.pause();
+      a.currentTime = 0;
+      a.muted = false;
+    };
+    try {
+      a.muted = true;
+      const p = a.play();
+      if (p && typeof p.then === 'function') p.then(settle, () => { a.muted = false; this.primed.delete(name); });
+      else settle();
+    } catch {
+      a.muted = false;
+      this.primed.delete(name);
+    }
+  }
+
+  /** Mix with other audio and follow the iOS silent switch, where the browser lets us say so. */
+  private ambient(): void {
+    if (this.sessionSet) return;
+    this.sessionSet = true;
+    try {
+      const session = this.env.audioSession();
+      if (session && 'type' in session) session.type = 'ambient';
+    } catch { /* not supported: the browser default stays */ }
   }
 
   private get(name: PackSoundName): AudioLike {

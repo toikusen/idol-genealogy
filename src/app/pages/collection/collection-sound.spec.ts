@@ -1,22 +1,30 @@
 import { AudioLike, PackSound, PackSoundEnv, SOUND_KEY } from './collection-sound';
 
 /** A fake page: records plays per file, a Map for localStorage. */
-export const fakeSoundEnv = (opts: { stored?: string; visible?: boolean; refuse?: boolean } = {}) => {
+export const fakeSoundEnv = (opts: { stored?: string; visible?: boolean; refuse?: boolean; session?: { type: string } } = {}) => {
   const plays: string[] = [];
+  /** Muted plays (iOS unlock), kept apart from what the player hears. */
+  const primes: string[] = [];
+  const els: AudioLike[] = [];
   const store = new Map<string, string>(opts.stored ? [[SOUND_KEY, opts.stored]] : []);
   const env: PackSoundEnv = {
     makeAudio: src => {
       const a: AudioLike = {
-        currentTime: 0, preload: '',
-        play: () => { plays.push(src.split('/').pop()!); return opts.refuse ? Promise.reject(new DOMException('x', 'NotAllowedError')) : Promise.resolve(); },
+        currentTime: 0, preload: '', muted: false,
+        play: () => {
+          (a.muted ? primes : plays).push(src.split('/').pop()!);
+          return opts.refuse ? Promise.reject(new DOMException('x', 'NotAllowedError')) : Promise.resolve();
+        },
         pause: () => {},
       };
+      els.push(a);
       return a;
     },
     storage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => void store.set(k, v) },
     visible: () => opts.visible ?? true,
+    audioSession: () => opts.session,
   };
-  return { env, plays, store };
+  return { env, plays, primes, els, store };
 };
 
 describe('PackSound (IDOL-032)', () => {
@@ -58,5 +66,54 @@ describe('PackSound (IDOL-032)', () => {
     expect(() => new PackSound(refused.env).play('tear')).not.toThrow();
     await new Promise(r => setTimeout(r));
     expect(refused.plays).toEqual(['tear.m4a']);
+  });
+
+  it('sets navigator.audioSession to ambient once, before the first sound, where it exists', () => {
+    const session = { type: 'auto' };
+    const { env } = fakeSoundEnv({ session });
+    const sound = new PackSound(env);
+    expect(session.type).toBe('auto');
+    sound.play('flip');
+    expect(session.type).toBe('ambient');
+    session.type = 'playback';
+    sound.play('flip');
+    expect(session.type).toBe('playback');
+  });
+
+  it('works without navigator.audioSession and leaves it alone when off', () => {
+    expect(() => new PackSound(fakeSoundEnv().env).play('flip')).not.toThrow();
+    const session = { type: 'auto' };
+    new PackSound(fakeSoundEnv({ stored: 'off', session }).env).play('flip');
+    expect(session.type).toBe('auto');
+  });
+
+  it('primes a sound muted on a press, once, and a real play after it is heard unmuted', async () => {
+    const { env, plays, primes, els } = fakeSoundEnv();
+    const sound = new PackSound(env);
+    sound.prime('tear');
+    sound.prime('tear');
+    expect(primes).toEqual(['tear.m4a']);
+    expect(plays).toEqual([]);
+    await Promise.resolve();
+    expect(els[0].muted).toBeFalse();
+    sound.play('tear');
+    expect(plays).toEqual(['tear.m4a']);
+  });
+
+  it('a real play before the muted start settles keeps playing, unmuted', async () => {
+    const { env, els } = fakeSoundEnv();
+    const sound = new PackSound(env);
+    sound.prime('tear');
+    sound.play('tear');
+    const pause = spyOn(els[0], 'pause');
+    await Promise.resolve();
+    expect(els[0].muted).toBeFalse();
+    expect(pause).not.toHaveBeenCalled();
+  });
+
+  it('primes nothing while off', () => {
+    const { env, primes } = fakeSoundEnv({ stored: 'off' });
+    new PackSound(env).prime('tear');
+    expect(primes).toEqual([]);
   });
 });

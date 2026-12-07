@@ -239,6 +239,11 @@ export class GachaComponent implements OnDestroy {
     void this.router.navigate([], { queryParams: { group: id }, replaceUrl: true });
   }
 
+  /** A press on the sealed pack unlocks the tear sound for iOS: a drag tear fires outside any gesture. */
+  protected primeTear(): void {
+    if (this.flow().phase === 'sealed') this.sound.prime('tear');
+  }
+
   protected setSound(on: boolean): void {
     this.sound.setEnabled(on);
     this.soundOn.set(on);

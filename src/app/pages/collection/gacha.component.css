@@ -36,7 +36,21 @@
 
 .cx-switch { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px 0 8px; font-size: 14px; white-space: nowrap; cursor: pointer; }
 .cx-switch input { width: 18px; height: 18px; accent-color: var(--ink); }
-.cx-head__sound { margin-left: auto; margin-right: -4px; }
+.cx-head__sound { position: relative; margin-left: auto; margin-right: -4px; }
+.cx-head__icon { display: none; }
+/* Phones: brand + "☐ 音效" + 收藏冊・128 need about 384 px with the side padding; the switch becomes a
+   44 px speaker icon and the gaps shrink (IDOL-032 review). */
+@media (max-width: 419px) {
+  .cx-head { gap: 6px; padding-left: 12px; padding-right: 12px; }
+  .cx-head .cx-book { padding: 0 12px; }
+  .cx-head__sound { justify-content: center; min-width: 44px; padding: 0; margin-right: 0; border-radius: 999px; }
+  .cx-head__sound input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .cx-head__sound:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .cx-head__sound-text {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .cx-head__icon { display: block; }
+}
 
 /* Short screens (375×667, 1024×768): the first-visit cookie banner covers the bottom ~210 px, so the pack
    gives up height until the pack chips, the quick-open switch and both open buttons sit above it. */
@@ -67,6 +81,8 @@
 .cx-contrib { display: grid; gap: 2px; margin-top: 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); }
 .cx-contrib strong { font: 600 16px/1.4 var(--serif-jp); }
 .cx-contrib a { justify-self: center; min-height: 44px; display: inline-flex; align-items: center; color: inherit; font-weight: 600; }
+.cx-credit { margin: 8px 0 0; text-align: center; font-size: 12px; }
+.cx-credit a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink-soft); }
 
 /* ── Group picker ── */
 .cx-picker {

@@ -15,19 +15,31 @@ const seedRandom = (page: Page, seed: number) => page.addInitScript(s => {
 // (http, or https after Chrome's HSTS upgrade) goes to the local Pages server with the production
 // Host header, redirects included.
 const hostMap = process.env['E2E_HOST_MAP'];
+
+/** Read-only RPCs the collection pages call; any other RPC, and every non-GET, is aborted. */
+const READ_RPCS = ['get_collection_cards', 'get_sukigao_candidates'];
+/** Supabase requests seen this test: let through, or aborted. Reset before each test. */
+const supabase = { allowed: [] as string[], blocked: [] as string[] };
+
+// Every run, with or without E2E_HOST_MAP: nothing reaches a production Supabase write, and ads and
+// analytics stay out. AdSense's auto ads can also open a full-page vignette on a link tap
+// (#google_vignette) and hold the navigation.
+test.beforeEach(async ({ context }) => {
+  supabase.allowed = [];
+  supabase.blocked = [];
+  await context.route(/googlesyndication\.com|doubleclick\.net|adtrafficquality\.google|googletagmanager\.com|google-analytics\.com/, route => route.abort());
+  await context.route(/^https:\/\/[a-z0-9]+\.supabase\.co\//, route => {
+    const method = route.request().method();
+    const { pathname } = new URL(route.request().url());
+    const rpc = pathname.match(/^\/rest\/v1\/rpc\/([^/?]+)/)?.[1];
+    const read = rpc ? READ_RPCS.includes(rpc) : ['GET', 'HEAD'].includes(method);
+    (read ? supabase.allowed : supabase.blocked).push(`${method} ${pathname}`);
+    return read ? route.fallback() : route.abort();
+  });
+});
+
 if (hostMap) {
   test.beforeEach(async ({ context }) => {
-    // A production build loads AdSense, whose auto ads can open a full-page vignette on a link tap
-    // (#google_vignette) and hold the navigation. The flow under test is ours, so ads stay out.
-    await context.route(/googlesyndication\.com|doubleclick\.net|adtrafficquality\.google|googletagmanager\.com|google-analytics\.com/, route => route.abort());
-    // Reads may go to production Supabase; no write may.
-    await context.route(/^https:\/\/[a-z0-9]+\.supabase\.co\//, route => {
-      const method = route.request().method();
-      const { pathname } = new URL(route.request().url());
-      if (/^\/rest\/v1\/rpc\/(increment_view|log_related_click)/.test(pathname)) return route.fulfill({ status: 200, contentType: 'application/json', body: 'null' });
-      const write = ['PATCH', 'PUT', 'DELETE'].includes(method) || (method === 'POST' && pathname.startsWith('/rest/v1/') && !pathname.startsWith('/rest/v1/rpc/'));
-      return write ? route.abort() : route.fallback();
-    });
     await context.route(/^https?:\/\/idolmaps\.com\//, async route => {
       const request = route.request();
       const url = new URL(request.url());
@@ -50,9 +62,13 @@ const openButton = (page: Page) => page.getByRole('button', { name: /^開啟 \d 
 const stage = (page: Page) => page.locator('.cx-stage');
 const tearButton = (page: Page) => page.getByRole('button', { name: '幫我撕開' });
 const skipPackButton = (page: Page) => page.getByRole('button', { name: '跳過開包' });
-const resultNames = async (page: Page) =>
-  (await stage(page).locator('.cx-slot').evaluateAll(els => els.map(e => e.getAttribute('aria-label') ?? '')))
+const resultNames = async (page: Page) => {
+  const names = (await stage(page).locator('.cx-slot').evaluateAll(els => els.map(e => e.getAttribute('aria-label') ?? '')))
     .map(label => label.replace(/^第 \d 張：/, '').replace(/，NEW$/, '').replace(/^放大/, '').replace(/，第 \d 張，共 \d 張$/, ''));
+  // A label format the replaces above no longer match would leave position words in every "name".
+  for (const name of names) expect(name).not.toMatch(/第|放大/);
+  return names;
+};
 const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('idolmaps.collection') ?? 'null'));
 const draws = async (page: Page) => (await stored(page))?.draws.length ?? 0;
 const owned = async (page: Page) => Object.keys((await stored(page))?.entries ?? {}).length;
@@ -497,13 +513,13 @@ test.describe('touch', () => {
   });
 });
 
-/** Records every <audio> play the page asks for, by file name, before the page's own scripts run. */
+/** Records every audible <audio> play the page asks for, by file name, before the page's own scripts run. */
 const recordPlays = (page: Page) => page.addInitScript(() => {
   const w = window as unknown as { plays: string[] };
   w.plays = [];
   const play = HTMLMediaElement.prototype.play;
   HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
-    w.plays.push(this.src.split('/').pop() ?? '');
+    if (!this.muted) w.plays.push(this.src.split('/').pop() ?? ''); // muted: the iOS unlock on a press
     return play.call(this);
   };
 });
@@ -539,6 +555,9 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
       expect(res.headers()['content-type'], file).toMatch(/audio\/(mp4|x-m4a|aac)/);
     }
     expect(audio.every(a => a.status === 200 || a.status === 206), JSON.stringify(audio)).toBeTruthy();
+    // The catalog came through the Supabase guard (so the guard is live), and nothing was written.
+    expect(supabase.allowed.some(r => r.includes('/rpc/get_collection_cards') || r.startsWith('GET ')), JSON.stringify(supabase)).toBeTruthy();
+    expect(supabase.blocked, 'blocked Supabase requests').toEqual([]);
 
     await page.getByRole('button', { name: '跳過', exact: true }).click();
     await expect(stage(page)).toHaveAttribute('data-phase', 'results');
@@ -572,3 +591,49 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
     await page.screenshot({ path: `test-results/idol-032-terms-credit-${width}.png` });
   });
 }
+
+/** A guest collection of `n` cards (made-up ids: only the header count reads them). */
+const seedCollection = (page: Page, n: number) => page.addInitScript(count => {
+  const t = '2026-12-01T00:00:00.000Z';
+  const entries: Record<string, unknown> = {};
+  for (let i = 0; i < count; i++) {
+    entries[`00000000-0000-4000-8000-${String(i).padStart(12, '0')}`] = { quantity: 1, firstCollectedAt: t, lastCollectedAt: t };
+  }
+  if (!localStorage.getItem('idolmaps.collection')) {
+    localStorage.setItem('idolmaps.collection', JSON.stringify({ version: 1, entries, draws: [], settings: { fast: false } }));
+  }
+}, n);
+
+for (const width of [360, 375, 390]) {
+  for (const count of [0, 128]) {
+    test(`header fits at ${width} with 收藏冊・${count}: nothing past the right edge (IDOL-032)`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await seedCollection(page, count);
+      await page.goto('/gacha');
+      const book = page.locator('.cx-head .cx-book');
+      await expect(book).toHaveText(`收藏冊・${count}`, { timeout: 30_000 });
+      const right = (await book.boundingBox())!;
+      const sound = (await page.locator('.cx-head__sound').boundingBox())!;
+      const doc = await page.evaluate(() => document.documentElement.scrollWidth);
+      // The button's right border stays on screen with room to spare, and nothing scrolls sideways.
+      expect(right.x + right.width, 'collection button right edge').toBeLessThanOrEqual(width - 8);
+      expect(sound.x + sound.width).toBeLessThanOrEqual(right.x);
+      expect(sound.width).toBeGreaterThanOrEqual(44);
+      expect(doc).toBeLessThanOrEqual(width);
+      await expect(page.getByLabel('音效')).toBeChecked();
+      await page.locator('.cx-head').screenshot({ path: `test-results/idol-032-header-${width}-${count}.png` });
+      test.info().annotations.push({ type: 'book right edge', description: `${width}px, 收藏冊・${count}: ${(right.x + right.width).toFixed(1)}` });
+      console.log(`header ${width} 收藏冊・${count}: book right ${(right.x + right.width).toFixed(1)} / ${width}`);
+    });
+  }
+}
+
+test('the sound credit link on /gacha lands on the copyright section of /terms (IDOL-032)', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/gacha');
+  await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
+  await page.getByRole('link', { name: '音效來源' }).click();
+  await expect(page).toHaveURL(/\/terms#copyright$/);
+  await expect(page.locator('#copyright')).toBeInViewport({ timeout: 10_000 });
+  await expect(page.locator('li', { hasText: 'shimmer_1' })).toBeVisible();
+});

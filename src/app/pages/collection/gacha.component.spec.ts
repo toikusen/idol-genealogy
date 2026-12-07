@@ -88,7 +88,7 @@ describe('GachaComponent sounds (IDOL-032)', () => {
     c.newIds.set(new Set(['b']));
     c.motion.set({ ...MOTION.full, flipStagger: 0 });
     c.flow.set({ phase: 'reveal', cards: ids, revealed: [false, false, false] });
-    return { c, plays: fake.plays };
+    return { c, plays: fake.plays, primes: fake.primes };
   };
 
   it('a card turning flips; only a NEW card adds the shimmer', () => {
@@ -124,6 +124,23 @@ describe('GachaComponent sounds (IDOL-032)', () => {
     c.onTear = () => {};
     c.tearNow('button');
     expect(plays).toEqual([]);
+  });
+
+  it('a press on the sealed pack primes the tear muted; the tear itself is heard', () => {
+    const { c, plays, primes } = setup();
+    c.flow.set({ phase: 'sealed', cards: ['a', 'b', 'c'], revealed: [false, false, false] });
+    c.primeTear();
+    expect(primes).toEqual(['tear.m4a']);
+    expect(plays).toEqual([]);
+    c.onTear = () => {};
+    c.tearNow('drag');
+    expect(plays).toEqual(['tear.m4a']);
+  });
+
+  it('no priming once the pack is open', () => {
+    const { c, primes } = setup();
+    c.primeTear();
+    expect(primes).toEqual([]);
   });
 
   it('tearing the pack plays the tear', () => {

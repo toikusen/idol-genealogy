@@ -17,6 +17,7 @@ export const COPY = {
   openOne: '單抽 1 張',
   fast: '快速開包',
   sound: '音效',
+  soundCredit: '音效來源',
   pool: (n: number) => `${n} 位成員・每位機率相同`,
   fairness: '沒有稀有度，同一卡包裡每位成員被抽到的機率都一樣；同一包不會重複。',
   loading: '正在準備卡片…',
