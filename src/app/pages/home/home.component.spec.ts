@@ -147,7 +147,7 @@ describe('HomeComponent', () => {
       expect(card.textContent).toContain('已玩 12,873 次');
     });
 
-    it('shows 別擋我推 as the first carousel card, 顏控9選 second, the COLLECTION pack third (IDOL-041)', async () => {
+    it('shows the COLLECTION pack as the first carousel card, then 別擋我推 and 顏控9選 (IDOL-041 R1)', async () => {
       await setup();
       const fixture = TestBed.createComponent(HomeComponent);
       fixture.detectChanges();
@@ -155,11 +155,13 @@ describe('HomeComponent', () => {
       fixture.detectChanges();
       const cards = fixture.nativeElement.querySelectorAll('app-swipe-carousel .sc-track > a');
       expect(cards.length).toBe(3);
-      expect(cards[0].getAttribute('href')).toBe('/view');
-      expect(cards[0].textContent).toContain('別擋我推');
-      expect(cards[1].classList).toContain('home-sukigao');
-      expect(cards[2].getAttribute('href')).toBe('/gacha');
-      expect(cards[2].textContent).toContain('偶像卡包');
+      expect(cards[0].getAttribute('href')).toBe('/gacha');
+      expect(cards[0].textContent).toContain('偶像卡包');
+      // On the first screen, so its picture is not lazy-loaded.
+      expect(cards[0].querySelector('img')?.getAttribute('loading')).toBeNull();
+      expect(cards[1].getAttribute('href')).toBe('/view');
+      expect(cards[1].textContent).toContain('別擋我推');
+      expect(cards[2].classList).toContain('home-sukigao');
     });
 
     it('the COLLECTION card sends gacha_entry_click with source home_banner (IDOL-041)', async () => {

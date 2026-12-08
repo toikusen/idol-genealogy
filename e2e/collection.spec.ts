@@ -913,10 +913,17 @@ for (const width of [1440, 390]) {
     });
 
     test('home carousel: the COLLECTION card opens the ALL IDOLS pack and sends source=home_banner', async ({ page }) => {
-      await page.goto('/');
+      const served = await (await page.goto('/'))!.text();
+      // The server-rendered (prerendered) page already lists the COLLECTION card first.
+      const promos = served.slice(served.indexOf('<app-swipe-carousel'));
+      expect(served).toContain('<app-swipe-carousel');
+      expect(promos.indexOf('href="/gacha"')).toBeGreaterThan(-1);
+      expect(promos.indexOf('href="/gacha"')).toBeLessThan(promos.indexOf('href="/view"'));
       const carousel = page.locator('app-swipe-carousel.home-promos');
       await expect(carousel.locator('.sc-dot')).toHaveCount(3, { timeout: 30_000 });
-      await carousel.locator('.sc-dot').nth(2).click();
+      // IDOL-041 R1: the first card, already showing; the prerendered page has it first too.
+      await expect(carousel.locator('.sc-track > a').first()).toHaveAttribute('href', '/gacha');
+      await expect(carousel.locator('.sc-dot').first()).toHaveAttribute('aria-current', 'true');
       const card = carousel.locator('a[href="/gacha"]');
       await expect(card).toBeInViewport();
       await expect(card).toContainText('偶像卡包');
