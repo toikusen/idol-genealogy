@@ -1,5 +1,12 @@
 <div class="cx" lang="zh-TW">
   <header class="cx-head">
+    <!-- Way back to the main site (IDOL-041): an icon, so the phone header still fits brand, sound and book. -->
+    <a class="cx-home" routerLink="/" [attr.aria-label]="t.homeLink" [title]="t.homeLink">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor"
+           stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 11.5 12 5l8 6.5M6.5 10v9h11v-9" /><path d="M10 19v-5h4v5" />
+      </svg>
+    </a>
     <a class="cx-brand" routerLink="/gacha"><span>IDOLMAPS</span><strong>{{ t.brand }}</strong></a>
     <!-- In the header: a third switch under the pack would wrap and push the open buttons under a phone's cookie banner. -->
     <!-- Phones (≤ 419 px): a speaker icon, the word stays for screen readers, the checkbox covers the icon. -->

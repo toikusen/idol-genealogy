@@ -695,12 +695,30 @@ for (const width of [360, 375, 390]) {
       expect(sound.x + sound.width).toBeLessThanOrEqual(right.x);
       expect(sound.width).toBeGreaterThanOrEqual(44);
       expect(doc).toBeLessThanOrEqual(width);
+      // IDOL-041: the way home sits left of the brand, on screen, without touching it.
+      const home = (await page.locator('.cx-head .cx-home').boundingBox())!;
+      const brand = (await page.locator('.cx-head .cx-brand').boundingBox())!;
+      expect(home.x).toBeGreaterThanOrEqual(0);
+      expect(home.width).toBeGreaterThanOrEqual(44);
+      expect(home.x + home.width).toBeLessThanOrEqual(brand.x);
+      expect(brand.x + brand.width).toBeLessThanOrEqual(sound.x);
       await expect(page.getByLabel('音效')).toBeChecked();
       await page.locator('.cx-head').screenshot({ path: `test-results/idol-032-header-${width}-${count}.png` });
       test.info().annotations.push({ type: 'book right edge', description: `${width}px, 收藏冊・${count}: ${(right.x + right.width).toFixed(1)}` });
       console.log(`header ${width} 收藏冊・${count}: book right ${(right.x + right.width).toFixed(1)} / ${width}`);
     });
   }
+}
+
+for (const width of [1440, 390]) {
+  test(`the house in the /gacha header goes back to the Idol Maps home page at ${width} (IDOL-041)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width > 500 ? 900 : 844 });
+    await page.goto('/gacha');
+    await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
+    await page.getByRole('link', { name: '回 Idol Maps 首頁' }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await page.locator('app-home').waitFor();
+  });
 }
 
 test('the sound credit link on /gacha lands on the copyright section of /terms (IDOL-032)', async ({ page }) => {
