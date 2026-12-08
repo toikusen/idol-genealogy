@@ -43,6 +43,19 @@ export const COPY = {
   newCards: (n: number) => `其中 ${n} 張是新收藏`,
   allSeen: '都已經在收藏冊裡了',
   groupProgress: '團體收藏進度',
+  // Collection goals (IDOL-040)
+  goalsTitle: '收集目標',
+  goalName: { members: '收集成員', groups: '集滿團體' },
+  goalTier: (kind: 'members' | 'groups', n: number, all: boolean) =>
+    kind === 'members' ? (all ? `全部 ${n} 位` : `${n} 位`) : (all ? `全部 ${n} 團` : `${n} 團`),
+  goalNext: (value: number, target: number) => `${value} / ${target}`,
+  goalAllDone: '全部達成',
+  goalTierDone: '已達成',
+  goalTierOpen: '未達成',
+  goalReached: (kind: 'members' | 'groups', threshold: number | 'all') => {
+    if (kind === 'members') return threshold === 'all' ? '目標達成：收集到全部現役成員' : `目標達成：收集 ${threshold} 位成員`;
+    return threshold === 'all' ? '目標達成：集滿全部團體' : `目標達成：集滿 ${threshold} 個團體`;
+  },
   complete: '收集完成',
   completeLong: 'COMPLETE COLLECTION',
   share: '分享',

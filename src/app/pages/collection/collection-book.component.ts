@@ -3,6 +3,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AnalyticsService } from '../../core/analytics.service';
 import { byName, Catalog, CollectionCard, isCardId } from '../../core/collection-catalog';
 import { CollectionCatalogService } from '../../core/collection-catalog.service';
+import { collectionGoals } from '../../core/collection-goals';
 import { recentIds } from '../../core/collection-store';
 import { CollectionStorageService } from '../../core/collection-storage.service';
 import { SeoService } from '../../core/seo.service';
@@ -83,6 +84,10 @@ export class CollectionBookComponent {
     id: g.id, name: g.name, total: g.cardIds.length, have: g.cardIds.filter(id => this.entries()[id]).length,
   })));
   protected readonly groupsDone = computed(() => this.groups().filter(g => g.have === g.total).length);
+  protected readonly goals = computed(() => {
+    const catalog = this.catalog();
+    return catalog ? collectionGoals(catalog, this.entries()) : [];
+  });
   protected readonly visibleGroups = computed(() =>
     this.showAllGroups() ? this.groups() : this.groups().filter(g => g.have > 0));
   protected readonly recent = computed(() => {

@@ -740,6 +740,67 @@ for (const theme of ['light', 'dark']) {
   });
 }
 
+/**
+ * IDOL-040: `n` real pool cards (current, with a photo), the smallest group's members first, so the
+ * seeded collection already holds one finished group. Read through the page so the host map applies.
+ */
+async function seedPoolCards(page: Page, n: number) {
+  await page.goto('/gacha');
+  await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
+  const ids = await page.evaluate(async count => {
+    type Row = { id: string; photo_url: string | null; is_current?: boolean | null; group_names: string[] | null };
+    const rows = (await (await fetch('/api/sukigao-candidates')).json()) as Row[];
+    const pool = rows.filter(r => r.is_current !== false && r.photo_url?.trim());
+    const byGroup = new Map<string, string[]>();
+    for (const r of pool) for (const g of r.group_names ?? []) byGroup.set(g, [...(byGroup.get(g) ?? []), r.id]);
+    const smallest = [...byGroup.values()].filter(m => m.length >= 2).sort((a, b) => a.length - b.length)[0] ?? [];
+    return [...new Set([...smallest, ...pool.map(r => r.id)])].slice(0, count);
+  }, n);
+  await page.evaluate(list => {
+    const t = '2026-12-01T00:00:00.000Z';
+    const entries = Object.fromEntries(list.map(id => [id, { quantity: 1, firstCollectedAt: t, lastCollectedAt: t }]));
+    localStorage.setItem('idolmaps.collection', JSON.stringify({ version: 1, entries, draws: [], settings: { fast: false } }));
+  }, ids);
+  return ids;
+}
+
+const shots = process.env['IDOL040_SHOTS'] ?? 'test-results';
+
+for (const [label, viewport] of [['1440', DESKTOP], ['390', { width: 390, height: 844 }]] as const) {
+  test(`collection goals at ${label}: a pack that reaches 25 members says so; the book ticks the reached tiers (IDOL-040)`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.addInitScript(() => localStorage.setItem('cookie_consent', 'accepted'));
+    expect(await seedPoolCards(page, 24)).toHaveLength(24);
+    await page.reload();
+    await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
+    await openButton(page).click();
+    await skipPackButton(page).click();
+    await page.getByRole('button', { name: '跳過', exact: true }).click();
+    await expect(stage(page)).toHaveAttribute('data-phase', 'results');
+    const line = stage(page).locator('.cx-goal');
+    await expect(line).toHaveText(/目標達成：收集 25 位成員/);
+    await expect(line).toHaveCount(1);
+    // Skipping turns the cards one by one: let them all land face up before the picture.
+    await expect(stage(page).locator('app-collection-card .is-up')).toHaveCount(5, { timeout: 10_000 });
+    // The class lands before the CSS turn ends: wait for the running transitions, then centre the line.
+    await page.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity));
+    await line.evaluate(el => el.scrollIntoView({ block: 'center' }));
+    await page.screenshot({ path: `${shots}/idol-040-pack-goal-${label}.png` });
+
+    await page.goto('/collection');
+    const goals = page.locator('section[aria-labelledby="bk-goals"]');
+    await expect(goals.getByRole('heading', { name: '收集目標' })).toBeVisible({ timeout: 30_000 });
+    const memberGoal = goals.locator('.bk__goal').first();
+    await expect(memberGoal.locator('.bk__gnum')).toHaveText(/^(2[5-9]) \/ 50$/);
+    await expect(memberGoal.locator('.bk__tiers li.is-reached')).toHaveText(['✓25 位，已達成']);
+    const groupGoal = goals.locator('.bk__goal').nth(1);
+    await expect(groupGoal.locator('.bk__tiers li').first()).toHaveClass(/is-reached/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
+    await goals.evaluate(el => el.scrollIntoView({ block: 'center' }));
+    await page.screenshot({ path: `${shots}/idol-040-book-goals-${label}.png` });
+  });
+}
+
 /** Where the IDOL-042 screenshots go (set by the person running it); none when unset. */
 const shotDir = process.env['E2E_SHOT_DIR'];
 const PHONE = { width: 390, height: 844 };

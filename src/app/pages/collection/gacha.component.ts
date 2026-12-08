@@ -8,6 +8,7 @@ import { AnalyticsService } from '../../core/analytics.service';
 import { Catalog, CollectionCard, isCardId, packPool } from '../../core/collection-catalog';
 import { CollectionCatalogService } from '../../core/collection-catalog.service';
 import { drawPack, PACK_SIZE } from '../../core/collection-draw';
+import { goalsReached, ReachedGoal } from '../../core/collection-goals';
 import { NextDestination, PackFunnel } from '../../core/collection-funnel';
 import {
   advance, allRevealed, closeFlow, IDLE_FLOW, OpenFlowState, revealAll, revealCard, showResults, skipToReveal, startOpening,
@@ -130,6 +131,8 @@ export class GachaComponent implements OnDestroy {
   protected readonly announcement = signal('');
   /** Groups this pack added a new card to, with the progress after the pack. */
   protected readonly touchedGroups = signal<GroupProgress[]>([]);
+  /** Collection goals this pack has just reached (IDOL-040). */
+  protected readonly reachedGoals = signal<ReachedGoal[]>([]);
   /** Snapshotted with stageTitle when the pack opens, so a later ?group= change cannot split link and image. */
 
   private readonly heroPack = viewChild<ElementRef<HTMLElement>>('heroPack');
@@ -281,6 +284,7 @@ export class GachaComponent implements OnDestroy {
     this.newIds.set(new Set(result.newIds));
     this.saved.set(result.saved);
     this.touchedGroups.set(this.progressFor(ids, before));
+    this.reachedGoals.set(this.goalsFor(before));
 
     const mode = motionMode(this.reducedMotion, this.storage.doc().settings.fast);
     const motion = MOTION[mode];
@@ -576,6 +580,15 @@ export class GachaComponent implements OnDestroy {
     if (!allRevealed(this.flow())) return;
     this.onAllRevealed?.();
     this.onAllRevealed = null;
+  }
+
+  /** Goals this pack has just reached; one collection_goal_reached event each. */
+  private goalsFor(before: Readonly<Record<string, unknown>>): ReachedGoal[] {
+    const catalog = this.catalog();
+    if (!catalog) return [];
+    const reached = goalsReached(catalog, before, this.storage.doc().entries);
+    for (const { goal, threshold } of reached) this.analytics.trackEvent('collection_goal_reached', { goal, threshold });
+    return reached;
   }
 
   /** Progress of each group this pack added a new card to; fires the completion event once. */

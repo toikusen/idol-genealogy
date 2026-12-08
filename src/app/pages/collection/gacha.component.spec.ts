@@ -159,3 +159,32 @@ describe('GachaComponent sounds (IDOL-032)', () => {
     expect(plays).toEqual(['tear.m4a']);
   });
 });
+
+describe('GachaComponent collection goals (IDOL-040)', () => {
+  it('a pack that crosses a goal sends collection_goal_reached once per tier and keeps it for the results', () => {
+    const events: [string, unknown][] = [];
+    const ids = Array.from({ length: 30 }, (_, i) => `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`);
+    const own = (list: string[]) => Object.fromEntries(list.map(id => [id, { quantity: 1 }]));
+    const after = own(ids.slice(0, 25));
+    TestBed.configureTestingModule({
+      imports: [GachaComponent],
+      providers: [
+        provideRouter([]),
+        { provide: SeoService, useValue: { setPage: () => {}, setRobotsNoIndex: () => {} } },
+        { provide: CollectionCatalogService, useValue: {} },
+        { provide: CollectionStorageService, useValue: { doc: () => ({ entries: after }) } },
+        { provide: AnalyticsService, useValue: { trackEvent: (e: string, p: unknown) => events.push([e, p]) } },
+      ],
+    });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const c = TestBed.createComponent(GachaComponent).componentInstance as any;
+    c.catalog.set({ cards: new Map(), pool: ids, groups: [{ id: 'g', name: 'G', cardIds: ids.slice(0, 2) }, { id: 'h', name: 'H', cardIds: ids.slice(28) }], source: 'rpc' });
+    events.length = 0;
+    const reached = c.goalsFor(own(ids.slice(2, 22)));
+    expect(reached).toEqual([{ goal: 'members', threshold: 25 }, { goal: 'groups', threshold: 1 }]);
+    expect(events).toEqual([
+      ['collection_goal_reached', { goal: 'members', threshold: 25 }],
+      ['collection_goal_reached', { goal: 'groups', threshold: 1 }],
+    ]);
+  });
+});
