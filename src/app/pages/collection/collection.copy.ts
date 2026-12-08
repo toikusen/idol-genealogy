@@ -162,7 +162,8 @@ export const COPY = {
   // Entry points on group / member pages
   entryGroupTitle: '收集這個團體的卡片',
   entryGroupSub: '開團體卡包，每位成員機率相同',
-  entryMemberTitle: (group: string) => `開 ${group} 的團體卡包`,
+  // No group name: member pages skip the catalogue, so the group's pack may be empty and /gacha falls back to ALL IDOLS (IDOL-041).
+  entryMemberTitle: '開偶像卡包',
   entryMemberSoloTitle: '開全偶像卡包',
   entryMemberSub: '隨機抽卡，每位成員機率相同，不保證抽到這位',
   entryCta: '開卡包 →',

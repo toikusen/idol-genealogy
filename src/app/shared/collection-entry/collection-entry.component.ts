@@ -78,13 +78,12 @@ export class CollectionEntryComponent {
   readonly page = input.required<'member' | 'group'>();
   /** The group whose pack opens; null opens ALL IDOLS. */
   readonly groupId = input<string | null>(null);
-  readonly groupName = input('');
 
   protected readonly enabled = COLLECTION_ENTRY_ENABLED;
   protected readonly t = COPY;
   protected readonly title = computed(() => {
     if (this.page() === 'group') return COPY.entryGroupTitle;
-    return this.groupId() ? COPY.entryMemberTitle(this.groupName()) : COPY.entryMemberSoloTitle;
+    return this.groupId() ? COPY.entryMemberTitle : COPY.entryMemberSoloTitle;
   });
   /** Group pages: whether that group's pack has anyone to draw; null until the catalogue answers. */
   private readonly groupHasPool = signal<boolean | null>(null);
@@ -102,7 +101,7 @@ export class CollectionEntryComponent {
       if (!this.enabled || !this.isBrowser || this.page() !== 'group' || !id) return;
       this.catalog.load().then(
         c => { if (this.groupId() === id) this.groupHasPool.set(packPool(c, id).length > 0); },
-        () => this.groupHasPool.set(false),
+        () => { if (this.groupId() === id) this.groupHasPool.set(false); },
       );
     });
   }

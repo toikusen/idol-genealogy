@@ -854,9 +854,19 @@ for (const width of [1440, 390]) {
 
     test('group page: the entry opens that group\'s pack and sends source=group', async ({ page }) => {
       const id = await drawableGroupId(page);
+      const catalogReads: string[] = [];
+      page.on('request', r => { if (/collection-cards|sukigao-candidates|get_collection_cards|get_sukigao_candidates/.test(r.url())) catalogReads.push(r.url()); });
       await page.goto(`/group/${id}`);
+      await page.locator('h1').first().waitFor();
+      await page.waitForTimeout(2_000);
+      // @defer (on viewport): nothing reads the catalogue until the reader nears the bottom.
+      expect(catalogReads, 'catalogue read before scrolling').toEqual([]);
       const entry = page.locator('app-collection-entry a');
-      await expect(entry).toHaveAttribute('href', `/gacha?group=${id}`, { timeout: 30_000 });
+      await expect(async () => {
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        await expect(entry).toHaveAttribute('href', `/gacha?group=${id}`, { timeout: 2_000 });
+      }).toPass({ timeout: 30_000 });
+      expect(catalogReads.length).toBeGreaterThan(0);
       await entry.scrollIntoViewIfNeeded();
       await page.screenshot({ path: `test-results/idol-041-group-${width}.png` });
       await entry.click();
@@ -873,6 +883,8 @@ for (const width of [1440, 390]) {
       const entry = page.locator('app-collection-entry a');
       await expect(entry).toHaveAttribute('href', /^\/gacha(\?group=[0-9a-f-]{36})?$/, { timeout: 30_000 });
       const href = (await entry.getAttribute('href'))!;
+      // No group name in the title: the member page does not check that the group's pack has anyone in it.
+      await expect(entry).toContainText(href === '/gacha' ? '開全偶像卡包' : '開偶像卡包');
       // The link is in the server-rendered page; a tap before hydration is a plain page load with no event.
       await page.waitForFunction(() => ((window as unknown as { dataLayer?: unknown[][] }).dataLayer ?? [])
         .some(a => a[0] === 'event' && a[1] === 'view_member'), null, { timeout: 30_000 });

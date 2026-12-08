@@ -33,17 +33,20 @@ describe('CollectionEntryComponent (IDOL-041)', () => {
       ],
     });
     const render = async (page: 'member' | 'group', groupId: string | null, enabled = true) => {
+      const fixture = await mount(page, groupId, enabled);
+      return fixture.nativeElement as HTMLElement;
+    };
+    const mount = async (page: 'member' | 'group', groupId: string | null, enabled = true) => {
       const fixture = TestBed.createComponent(CollectionEntryComponent);
       (fixture.componentInstance as unknown as { enabled: boolean }).enabled = enabled;
       fixture.componentRef.setInput('page', page);
       fixture.componentRef.setInput('groupId', groupId);
-      fixture.componentRef.setInput('groupName', 'Group');
       fixture.detectChanges();
       await fixture.whenStable();
       fixture.detectChanges();
-      return fixture.nativeElement as HTMLElement;
+      return fixture;
     };
-    return { events, render };
+    return { events, render, mount };
   };
 
   it('is switched on: the PR waits for IDOL-042 instead of a switch', () => {
@@ -66,11 +69,27 @@ describe('CollectionEntryComponent (IDOL-041)', () => {
     const { render } = setup(load);
     const inGroup = await render('member', G1);
     expect(inGroup.querySelector('a')?.getAttribute('href')).toBe(`/gacha?group=${G1}`);
-    expect(inGroup.textContent).toContain('開 Group 的團體卡包');
+    expect(inGroup.textContent).toContain('開偶像卡包');
+    expect(inGroup.textContent).not.toContain('Group');
     const solo = await render('member', null);
     expect(solo.querySelector('a')?.getAttribute('href')).toBe('/gacha');
     expect(solo.textContent).toContain('開全偶像卡包');
     expect(load).not.toHaveBeenCalled();
+  });
+
+  it('group page: a late failure for the previous group does not hide the new group\'s entry', async () => {
+    let failOld!: (e: Error) => void;
+    const loads = [new Promise<Catalog>((_, reject) => (failOld = reject)), Promise.resolve(CATALOG)];
+    const { mount } = setup(() => loads.shift()!);
+    const fixture = await mount('group', G2);
+    fixture.componentRef.setInput('groupId', G1);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    failOld(new Error('stale'));
+    await new Promise(r => setTimeout(r));
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('a')?.getAttribute('href')).toBe(`/gacha?group=${G1}`);
   });
 
   it('renders nothing while the switch is off', async () => {
