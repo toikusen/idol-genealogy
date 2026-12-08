@@ -800,3 +800,71 @@ for (const [label, viewport] of [['1440', DESKTOP], ['390', { width: 390, height
     await page.screenshot({ path: `${shots}/idol-040-book-goals-${label}.png` });
   });
 }
+
+// IDOL-041: the ways into COLLECTION from the rest of the site, each counted in GA by kind of entry only.
+const gachaEntryEvents = (page: Page) => page.evaluate(() =>
+  ((window as unknown as { dataLayer?: unknown[][] }).dataLayer ?? [])
+    .filter(a => a[0] === 'event' && a[1] === 'gacha_entry_click')
+    .map(a => a[2]));
+
+/** A group whose pack has members to draw: the first one in the /gacha group picker. */
+async function drawableGroupId(page: Page): Promise<string> {
+  await page.goto('/gacha');
+  await page.getByRole('button', { name: /團體卡包/ }).click();
+  await page.locator('.cx-picker__list button').first().click();
+  await expect(page).toHaveURL(/[?&]group=[0-9a-f-]{36}/);
+  return new URL(page.url()).searchParams.get('group')!;
+}
+
+for (const width of [1440, 390]) {
+  test.describe(`entries into COLLECTION at ${width} (IDOL-041)`, () => {
+    test.use({ viewport: { width, height: width > 500 ? 900 : 844 } });
+    test.beforeEach(async ({ page }) => {
+      await page.addInitScript(() => localStorage.setItem('cookie_consent', 'accepted'));
+    });
+
+    test('group page: the entry opens that group\'s pack and sends source=group', async ({ page }) => {
+      const id = await drawableGroupId(page);
+      await page.goto(`/group/${id}`);
+      const entry = page.locator('app-collection-entry a');
+      await expect(entry).toHaveAttribute('href', `/gacha?group=${id}`, { timeout: 30_000 });
+      await entry.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `test-results/idol-041-group-${width}.png` });
+      await entry.click();
+      await expect(page).toHaveURL(new RegExp(`/gacha\\?group=${id}$`));
+      await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
+      expect(await gachaEntryEvents(page)).toEqual([{ source: 'group' }]);
+    });
+
+    test('member page: the entry opens their current group\'s pack and sends source=member', async ({ page }) => {
+      const id = await drawableGroupId(page);
+      await page.goto(`/group/${id}`);
+      const memberHref = await page.locator('a[href^="/member/"]').first().getAttribute('href', { timeout: 30_000 });
+      await page.goto(memberHref!);
+      const entry = page.locator('app-collection-entry a');
+      await expect(entry).toHaveAttribute('href', /^\/gacha(\?group=[0-9a-f-]{36})?$/, { timeout: 30_000 });
+      const href = (await entry.getAttribute('href'))!;
+      // The link is in the server-rendered page; a tap before hydration is a plain page load with no event.
+      await page.waitForFunction(() => ((window as unknown as { dataLayer?: unknown[][] }).dataLayer ?? [])
+        .some(a => a[0] === 'event' && a[1] === 'view_member'), null, { timeout: 30_000 });
+      await entry.click();
+      await expect(page).toHaveURL(new RegExp(`${href.replace('?', '\\?')}$`));
+      await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
+      expect(await gachaEntryEvents(page)).toEqual([{ source: 'member' }]);
+    });
+
+    test('home carousel: the COLLECTION card opens the ALL IDOLS pack and sends source=home_banner', async ({ page }) => {
+      await page.goto('/');
+      const carousel = page.locator('app-swipe-carousel.home-promos');
+      await expect(carousel.locator('.sc-dot')).toHaveCount(3, { timeout: 30_000 });
+      await carousel.locator('.sc-dot').nth(2).click();
+      const card = carousel.locator('a[href="/gacha"]');
+      await expect(card).toBeInViewport();
+      await expect(card).toContainText('偶像卡包');
+      await card.click();
+      await expect(page).toHaveURL(/\/gacha$/);
+      await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
+      expect(await gachaEntryEvents(page)).toEqual([{ source: 'home_banner' }]);
+    });
+  });
+}

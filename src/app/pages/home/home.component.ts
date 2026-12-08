@@ -10,6 +10,8 @@ import { VenueService } from '../../core/venue.service';
 import { GoogleCalendarService } from '../../core/google-calendar.service';
 import { SeoService } from '../../core/seo.service';
 import { AnalyticsService } from '../../core/analytics.service';
+import { COLLECTION_ENTRY_ENABLED, trackGachaEntry } from '../../shared/collection-entry/collection-entry.component';
+import { COPY as COLLECTION_COPY } from '../collection/collection.copy';
 import { SukigaoService } from '../../core/sukigao.service';
 import { Member, Group, Company, MemberRecentHeatEntry, GroupRecentHeatEntry, Venue, VenueCalendarEvent, VenueRegionFilter } from '../../models';
 import { ProposalPanelComponent } from '../../shared/proposal-panel/proposal-panel.component';
@@ -83,6 +85,8 @@ export class HomeComponent implements OnInit, OnDestroy {
   sukigaoFaces: { id: string; name: string; photo_url: string }[] = [];
   /** 顏控9選 play count; shown on the entry card once there is a meaningful number. */
   sukigaoPlays: number | null = null;
+  readonly gachaEntryEnabled = COLLECTION_ENTRY_ENABLED;
+  readonly gachaCopy = COLLECTION_COPY;
   topGroups: GroupRecentHeatEntry[] = [];
   activeTab: HomeTab = 'members';
   private soloMembersLoaded = false;
@@ -243,6 +247,10 @@ export class HomeComponent implements OnInit, OnDestroy {
         ? (regionParam as VenueRegionFilter)
         : 'all';
     });
+  }
+
+  trackGachaEntry(): void {
+    trackGachaEntry(this.analytics, 'home_banner');
   }
 
   async setTab(tab: HomeTab) {

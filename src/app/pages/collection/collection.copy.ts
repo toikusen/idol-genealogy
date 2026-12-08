@@ -157,6 +157,12 @@ export const COPY = {
   entryMemberSoloTitle: '開全偶像卡包',
   entryMemberSub: '隨機抽卡，每位成員機率相同，不保證抽到這位',
   entryCta: '開卡包 →',
+  // Home carousel card (IDOL-041)
+  homeBannerBadge: '收藏卡',
+  homeBannerTitle: '偶像卡包',
+  homeBannerSub: '開一包，看看今天遇到誰・每位成員機率相同',
+  homeBannerCta: '開卡包',
+  homeBannerLabel: '開偶像卡包：隨機抽卡，每位成員機率相同，收進你的收藏冊',
 
   // SEO
   seoGachaTitle: 'idolmaps COLLECTION｜免費開偶像收藏卡包',
