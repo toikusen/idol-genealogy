@@ -1,7 +1,7 @@
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, inject, signal, viewChild } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AnalyticsService } from '../../core/analytics.service';
-import { byName, Catalog, CollectionCard } from '../../core/collection-catalog';
+import { byName, Catalog, CollectionCard, isCardId } from '../../core/collection-catalog';
 import { CollectionCatalogService } from '../../core/collection-catalog.service';
 import { recentIds } from '../../core/collection-store';
 import { CollectionStorageService } from '../../core/collection-storage.service';
@@ -16,6 +16,11 @@ export type BookShow = 'all' | 'owned' | 'missing';
 export type BookSort = 'name' | 'date';
 
 export interface BookFilter { query: string; groupId: string; show: BookShow; sort: BookSort }
+
+/** The card a shared link (cardPath, ?card=<id>) asks for, if the catalog has it. */
+export function linkedCard(catalog: Catalog, id: string | null): CollectionCard | null {
+  return isCardId(id) ? catalog.cards.get(id) ?? null : null;
+}
 
 /**
  * Which cards the book lists. Current cards are listed whether collected or
@@ -60,6 +65,7 @@ export class CollectionBookComponent {
   private readonly catalogService = inject(CollectionCatalogService);
   protected readonly storage = inject(CollectionStorageService);
   private readonly analytics = inject(AnalyticsService);
+  private readonly linkedId = inject(ActivatedRoute).snapshot.queryParamMap.get('card');
   protected readonly t = COPY;
 
   protected readonly loadState = signal<'loading' | 'ready' | 'failed'>('loading');
@@ -105,8 +111,11 @@ export class CollectionBookComponent {
   protected async load(): Promise<void> {
     this.loadState.set('loading');
     try {
-      this.catalog.set(await this.catalogService.load());
+      const catalog = await this.catalogService.load();
+      this.catalog.set(catalog);
       this.loadState.set('ready');
+      const card = linkedCard(catalog, this.linkedId);
+      if (card) this.open(card);
     } catch {
       this.loadState.set('failed');
     }

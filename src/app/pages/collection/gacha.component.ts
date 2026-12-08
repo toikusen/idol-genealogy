@@ -131,7 +131,6 @@ export class GachaComponent implements OnDestroy {
   /** Groups this pack added a new card to, with the progress after the pack. */
   protected readonly touchedGroups = signal<GroupProgress[]>([]);
   /** Snapshotted with stageTitle when the pack opens, so a later ?group= change cannot split link and image. */
-  protected readonly sharePath = signal('/gacha');
 
   private readonly heroPack = viewChild<ElementRef<HTMLElement>>('heroPack');
   private readonly stagePack = viewChild<CollectionPackComponent>('stagePack');
@@ -307,7 +306,6 @@ export class GachaComponent implements OnDestroy {
     const torn = PACK_ART.open?.[this.stageKind()];
     if (torn) Object.assign(new Image(), { srcset: packSrcset(torn) });
     this.stageTitle.set(this.group()?.name ?? '');
-    this.sharePath.set(sharePathFor(packId));
     this.packLeaving.set(false);
     this.landed.set(false);
     this.current.set(0);
@@ -682,9 +680,3 @@ export class GachaComponent implements OnDestroy {
     }));
   }
 }
-
-/** The link shared with a pack: the pack the reader can open themselves. */
-export function sharePathFor(packId: string): string {
-  return packId === 'all' ? '/gacha' : `/gacha?group=${packId}`;
-}
-

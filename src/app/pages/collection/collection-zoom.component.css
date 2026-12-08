@@ -42,9 +42,6 @@
 
 .zm__name { margin: 14px 0; font: 500 24px/1.3 var(--serif-jp, serif); letter-spacing: 0.04em; }
 .zm__share { width: 100%; min-height: 48px; border-radius: 7px; font-size: 16px; }
-.zm__share[aria-disabled='true'] { opacity: 0.6; cursor: progress; }
-.zm__status { min-height: 1.5em; margin: 10px 0 0; font-size: 13px; line-height: 1.5; opacity: 0.85; overflow-wrap: anywhere; }
-.zm__status:empty { margin: 0; min-height: 0; }
 
 @media (min-width: 700px) {
   .zm { width: 550px; padding: 20px 24px 28px; }

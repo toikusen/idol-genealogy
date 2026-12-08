@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { AnalyticsService } from '../../core/analytics.service';
 import { CollectionCard } from '../../core/collection-catalog';
-import { CollectionZoomComponent, PREPARE_MS, wrapIndex } from './collection-zoom.component';
+import { CollectionZoomComponent, wrapIndex } from './collection-zoom.component';
 
 const card = (i: number) => ({
   id: `m${i}`, memberId: `m${i}`, name: `名${i}`, roman: null, groups: [], color: null, colorName: null,
@@ -32,15 +32,15 @@ describe('CollectionZoomComponent (IDOL-029)', () => {
     const dialog = el.querySelector('dialog')!;
     const text = (sel: string) => el.querySelector(sel)?.textContent?.trim();
     const key = (k: string) => { dialog.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true })); fixture.detectChanges(); };
-    /** Waits out the share image (at most PREPARE_MS) so "share this card" is live. */
-    const untilReady = async () => {
-      const deadline = Date.now() + PREPARE_MS + 500;
-      while (el.querySelector('.zm__share[aria-disabled]') && Date.now() < deadline) {
+    /** Waits (up to 5 s) for the share sheet's image so its buttons are live. */
+    const untilImage = async () => {
+      const deadline = Date.now() + 5000;
+      while (!el.querySelector('.sh__preview img') && Date.now() < deadline) {
         await new Promise(r => setTimeout(r, 50));
         fixture.detectChanges();
       }
     };
-    return { fixture, el, dialog, opener, text, key, events, untilReady };
+    return { fixture, el, dialog, opener, text, key, events, untilImage };
   };
 
   it('opens on the tapped card, cycles with the arrow keys, says where it is once', async () => {
@@ -71,70 +71,64 @@ describe('CollectionZoomComponent (IDOL-029)', () => {
     fixture.destroy();
   });
 
-  it('a cancelled share sheet keeps the same card; no share sheet copies the link', async () => {
-    const { fixture, el, opener, text, events, untilReady } = setup();
-    const nav = navigator as Navigator & { share?: unknown };
-    const original = nav.share;
+  const button = (el: HTMLElement, label: string) =>
+    [...el.querySelectorAll<HTMLButtonElement>('.sh__btn')].find(b => b.textContent?.trim() === label)!;
+
+  it('"share this card" opens the sheet with download and copy; the copied link opens that card (IDOL-042)', async () => {
+    const { fixture, el, opener, text, events, untilImage } = setup();
     let shared = 0;
     fixture.componentInstance.shared.subscribe(() => shared++);
     fixture.componentInstance.show(1, opener);
     fixture.detectChanges();
-    await untilReady();
-    try {
-      Object.defineProperty(navigator, 'share', { configurable: true, value: () => Promise.reject(new DOMException('x', 'AbortError')) });
-      (el.querySelector('.zm__share') as HTMLButtonElement).click();
-      await new Promise(r => setTimeout(r));
-      fixture.detectChanges();
-      expect(text('.zm__name')).toBe('名2');
-      expect(text('.zm__status')).toBe('');
+    (el.querySelector('.zm__share') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(shared).toBe(1);
+    expect((el.querySelector('dialog.sh') as HTMLDialogElement).open).toBeTrue();
+    el.querySelector('.sh textarea')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    fixture.detectChanges();
+    expect(text('.zm__name')).toBe('名2'); // typing in the sheet doesn't flip the card underneath
+    await untilImage();
 
-      Object.defineProperty(navigator, 'share', { configurable: true, value: undefined });
-      const copy = spyOn(navigator.clipboard, 'writeText').and.resolveTo();
-      (el.querySelector('.zm__share') as HTMLButtonElement).click();
-      await new Promise(r => setTimeout(r));
-      fixture.detectChanges();
-      expect(copy).toHaveBeenCalledWith('https://idolmaps.com/gacha');
-      expect(text('.zm__status')).toBe('已複製連結');
-      expect(shared).toBe(2);
-      const methods = events.map(([, p]) => (p as { share_method: string }).share_method);
-      // With the image ready the sheet gets the file; a browser that can't share files gets text and link.
-      expect(['web_share', 'web_share_link']).toContain(methods[0]);
-      expect(methods[1]).toBe('copy_link');
-    } finally {
-      Object.defineProperty(navigator, 'share', { configurable: true, value: original });
-    }
+    const copy = spyOn(navigator.clipboard, 'writeText').and.resolveTo();
+    button(el, '複製連結').click();
+    await new Promise(r => setTimeout(r));
+    fixture.detectChanges();
+    expect(copy).toHaveBeenCalledOnceWith('https://idolmaps.com/collection?card=m2');
+    expect(text('.sh__status')).toBe('已複製連結');
+
+    const click = spyOn(HTMLAnchorElement.prototype, 'click');
+    button(el, '下載圖片').click();
+    const a = click.calls.mostRecent().object as HTMLAnchorElement;
+    expect(a.download).toBe('idolmaps-card-m2-x.png');
+    expect(a.href).toMatch(/^blob:/);
+    const methods = events.map(([, p]) => (p as { share_method?: string }).share_method).filter(Boolean);
+    expect(methods).toEqual(['open_sheet', 'copy_link', 'save_image']);
     fixture.destroy();
   });
-  it('holds "share this card" as preparing, focusable, until the image is ready or PREPARE_MS passes', async () => {
-    const { fixture, el, opener, events, untilReady } = setup();
-    const nav = navigator as Navigator & { share?: unknown };
-    const original = nav.share;
-    let shared = 0;
-    fixture.componentInstance.shared.subscribe(() => shared++);
+
+  it('the share sheet gets the card image alone, so macOS 「拷貝」 pastes one picture (IDOL-042)', async () => {
+    const { fixture, el, opener, untilImage } = setup();
+    const nav = navigator as Navigator & { share?: unknown; canShare?: unknown };
+    const original = { share: nav.share, canShare: nav.canShare };
+    const share = jasmine.createSpy('share').and.resolveTo();
+    Object.defineProperty(navigator, 'share', { configurable: true, value: share });
+    Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true });
     try {
-      Object.defineProperty(navigator, 'share', { configurable: true, value: () => Promise.reject(new DOMException('x', 'AbortError')) });
       fixture.componentInstance.show(0, opener);
       fixture.detectChanges();
-      const button = el.querySelector('.zm__share') as HTMLButtonElement;
-      expect(button.getAttribute('aria-disabled')).toBe('true');
-      expect(button.disabled).toBeFalse();
-      expect(button.textContent?.trim()).toBe('分享圖準備中…');
-      await Promise.resolve(); // show() moves focus to close first
-      button.focus();
-      button.click();
+      (el.querySelector('.zm__share') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      await untilImage();
+      button(el, '分享圖片').click();
       await new Promise(r => setTimeout(r));
-      expect(shared).toBe(0);
-
-      await untilReady();
-      expect(button.hasAttribute('aria-disabled')).toBeFalse();
-      expect(button.textContent?.trim()).toBe('分享這張卡');
-      expect(document.activeElement).toBe(button);
-      button.click();
-      await new Promise(r => setTimeout(r));
-      expect(shared).toBe(1);
-      expect(events.length).toBe(1);
+      expect(share).toHaveBeenCalledTimes(1);
+      const data = share.calls.mostRecent().args[0] as ShareData;
+      expect(Object.keys(data)).toEqual(['files']);
+      expect(data.files!.length).toBe(1);
+      expect(data.files![0].type).toBe('image/png');
     } finally {
-      Object.defineProperty(navigator, 'share', { configurable: true, value: original });
+      Object.defineProperty(navigator, 'share', { configurable: true, value: original.share });
+      Object.defineProperty(navigator, 'canShare', { configurable: true, value: original.canShare });
     }
     fixture.destroy();
   });

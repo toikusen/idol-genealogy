@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { SupabaseImgPipe } from '../../shared/supabase-img.pipe';
 import { SukigaoCandidate } from '../../models';
 import { SITE_URL } from '../../core/public-url.utils';
+import { canShareFile, copyText, downloadBlob, shareImageFile } from '../../shared/share-utils';
 import { renderShareImage } from './sukigao-share-image';
 import { SukigaoResultStats, SukigaoTaste } from './sukigao-stats';
 
@@ -189,56 +190,28 @@ export class SukigaoResultComponent implements OnDestroy {
 
   private checkCanShareImage(): boolean {
     const file = this.imageFile;
-    if (!file || typeof navigator === 'undefined' || typeof navigator.canShare !== 'function') return false;
-    try {
-      return navigator.canShare({ files: [file] });
-    } catch {
-      return false;
-    }
+    return !!file && canShareFile(file);
   }
 
-  /** Phones: share sheet with the PNG (「儲存影像」, Instagram, Threads…). */
+  /** Phones: share sheet with the PNG alone (「儲存影像」, Instagram, Threads…). */
   async shareImage(): Promise<void> {
     const file = this.imageFile;
     if (!file) return;
-    try {
-      await navigator.share({
-        files: [file],
-        title: '我的台灣地偶顏控9選',
-        text: `${buildShareText(this.names)}\n${SUKIGAO_SHARE_URL}`,
-      });
-      this.shared.emit('image_share');
-    } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') return;
-      this.downloadImage();
-    }
+    const result = await shareImageFile(file);
+    if (result === 'shared') this.shared.emit('image_share');
+    if (result === 'failed') this.downloadImage();
   }
 
   downloadImage(): void {
-    if (!this.imageUrl || typeof document === 'undefined') return;
-    const a = document.createElement('a');
-    a.href = this.imageUrl;
-    a.download = IMAGE_FILE_NAME;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
+    if (!this.imageUrl) return;
+    downloadBlob(this.imageUrl, IMAGE_FILE_NAME);
     this.shared.emit('image_download');
   }
 
   // ── helpers ──
 
   private async copyText(announce = true): Promise<boolean> {
-    const text = `${buildShareText(this.names)}\n${SUKIGAO_SHARE_URL}`;
-    let ok = false;
-    try {
-      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(text);
-        ok = true;
-      }
-    } catch {
-      ok = false;
-    }
-    if (!ok) ok = legacyCopy(text);
+    const ok = await copyText(`${buildShareText(this.names)}\n${SUKIGAO_SHARE_URL}`);
     if (announce) this.showToast(ok ? '已複製結果文字' : '無法自動複製，請手動截圖');
     return ok;
   }
@@ -252,23 +225,4 @@ export class SukigaoResultComponent implements OnDestroy {
       this.cdr.markForCheck();
     }, 3500);
   }
-}
-
-function legacyCopy(text: string): boolean {
-  if (typeof document === 'undefined') return false;
-  const el = document.createElement('textarea');
-  el.value = text;
-  el.setAttribute('readonly', '');
-  el.style.position = 'fixed';
-  el.style.opacity = '0';
-  document.body.appendChild(el);
-  el.select();
-  let ok = false;
-  try {
-    ok = document.execCommand('copy');
-  } catch {
-    ok = false;
-  }
-  document.body.removeChild(el);
-  return ok;
 }

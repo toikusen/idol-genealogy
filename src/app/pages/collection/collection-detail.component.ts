@@ -1,9 +1,9 @@
 import {
-  ChangeDetectionStrategy, Component, computed, ElementRef, inject, input, signal, viewChild,
+  ChangeDetectionStrategy, Component, computed, ElementRef, inject, signal, viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AnalyticsService } from '../../core/analytics.service';
-import { CollectionCard } from '../../core/collection-catalog';
+import { cardPath, CollectionCard } from '../../core/collection-catalog';
 import { CollectionEntry } from '../../core/collection-store';
 import { CollectionCardComponent } from './collection-card.component';
 import { CollectionShareComponent } from './collection-share.component';
@@ -46,16 +46,14 @@ import { COPY } from './collection.copy';
           }
           <button type="button" class="dt__btn dt__btn--ghost" (click)="close()">{{ t.close }}</button>
         </div>
-        <app-collection-share #share [cards]="[c]" kind="card" [path]="sharePath()" />
+        <app-collection-share #share [cards]="[c]" kind="card" [path]="cardPath(c.id)" />
       }
     </dialog>
   `,
 })
 export class CollectionDetailComponent {
-  /** Where a shared single card links to. */
-  readonly sharePath = input('/gacha');
-
   protected readonly t = COPY;
+  protected readonly cardPath = cardPath;
   protected readonly card = signal<CollectionCard | null>(null);
   protected readonly entry = signal<CollectionEntry | null>(null);
   protected readonly groupNames = computed(() => this.card()?.groups.map(g => g.name).join(' / ') || COPY.solo);

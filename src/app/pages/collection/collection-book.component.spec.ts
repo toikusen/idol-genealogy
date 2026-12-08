@@ -1,5 +1,6 @@
 import { buildCatalog, cardsFromRpc, CardRow } from '../../core/collection-catalog';
-import { bookCards, BookFilter } from './collection-book.component';
+import { bookCards, BookFilter, linkedCard } from './collection-book.component';
+import { shareFileName } from './collection-share.component';
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const G1 = uuid(901);
@@ -38,5 +39,22 @@ describe('bookCards', () => {
     expect(names(filter({ groupId: G1 }))).toEqual(['Ann', 'Bea', 'Eve']);
     expect(names(filter({ query: 'alp' }))).toEqual(['Ann', 'Bea', 'Eve']);
     expect(names(filter({ query: 'cid' }))).toEqual(['Cid']);
+  });
+});
+
+describe('linkedCard (IDOL-042)', () => {
+  it('opens the card a shared link names, and nothing for an unknown or malformed id', () => {
+    expect(linkedCard(catalog, uuid(2))?.name).toBe('Ann');
+    expect(linkedCard(catalog, uuid(99))).toBeNull();
+    expect(linkedCard(catalog, 'not-a-card')).toBeNull();
+    expect(linkedCard(catalog, null)).toBeNull();
+  });
+});
+
+describe('shareFileName (IDOL-042)', () => {
+  it('names a card image after the card; packs and groups after the kind', () => {
+    const [ann] = bookCards(catalog, {}, filter());
+    expect(shareFileName('card', 'story', [ann])).toBe(`idolmaps-card-${uuid(2)}-story.png`);
+    expect(shareFileName('pack', 'x', [ann])).toBe('idolmaps-pack-x.png');
   });
 });

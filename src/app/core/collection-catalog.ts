@@ -74,6 +74,9 @@ export interface CandidateRow {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isCardId = (value: unknown): value is string => typeof value === 'string' && UUID.test(value);
 
+/** Site path that opens one card in the collection book (IDOL-042). */
+export const cardPath = (id: string) => `/collection?card=${encodeURIComponent(id)}`;
+
 const cleanPhoto = (url: string | null | undefined) => url?.trim() || null;
 
 /** A member with two current history rows in one group must still count once toward its progress. */
