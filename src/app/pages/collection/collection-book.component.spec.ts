@@ -1,5 +1,5 @@
 import { buildCatalog, cardsFromRpc, CardRow } from '../../core/collection-catalog';
-import { bookCards, BookFilter, linkedCard } from './collection-book.component';
+import { bookCards, BookFilter, isMissing, linkedCard } from './collection-book.component';
 import { shareFileName } from './collection-share.component';
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -56,5 +56,13 @@ describe('shareFileName (IDOL-042)', () => {
     const [ann] = bookCards(catalog, {}, filter());
     expect(shareFileName('card', 'story', [ann])).toBe(`idolmaps-card-${uuid(2)}-story.png`);
     expect(shareFileName('pack', 'x', [ann])).toBe('idolmaps-pack-x.png');
+  });
+});
+
+describe('isMissing (IDOL-042)', () => {
+  it('only a pool card not collected yet is missing, as in bookCards', () => {
+    expect(isMissing(catalog, entries, uuid(2))).toBeTrue();   // Ann: pool, not collected
+    expect(isMissing(catalog, entries, uuid(1))).toBeFalse();  // Bea: collected
+    expect(isMissing(catalog, {}, uuid(4))).toBeFalse();       // Dee: graduated, not collected
   });
 });

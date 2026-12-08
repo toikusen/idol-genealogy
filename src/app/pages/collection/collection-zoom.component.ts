@@ -54,7 +54,7 @@ const CLOSE_MS = 140;
         <p class="zm__name">{{ c.name }}</p>
         <button type="button" class="cx-btn cx-btn--light zm__share" (click)="share()">{{ t.shareCard }}</button>
         <!-- The same sheet as the book's card detail: share the image (phones), download it, copy the card's link. -->
-        <app-collection-share #sheet [cards]="[c]" kind="card" [path]="cardPath(c.id)" />
+        <app-collection-share #sheet [cards]="[c]" kind="card" from="pack_zoom" [path]="cardPath(c.id)" />
       }
       <p class="cx-sr" aria-live="polite">{{ announcement() }}</p>
     </dialog>
@@ -123,7 +123,7 @@ export class CollectionZoomComponent implements OnDestroy {
   protected share(): void {
     if (!this.card()) return;
     this.shared.emit();
-    this.analytics.trackEvent('share_click', { share_kind: 'card', share_format: 'story', share_method: 'open_sheet', from: 'pack_zoom' });
+    this.analytics.trackEvent('share_sheet_open', { share_kind: 'card', from: 'pack_zoom' });
     this.sheet()?.open();
   }
 

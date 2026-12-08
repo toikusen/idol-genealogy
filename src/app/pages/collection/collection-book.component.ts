@@ -1,5 +1,5 @@
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, inject, signal, viewChild } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AnalyticsService } from '../../core/analytics.service';
 import { byName, Catalog, CollectionCard, isCardId } from '../../core/collection-catalog';
 import { CollectionCatalogService } from '../../core/collection-catalog.service';
@@ -21,6 +21,11 @@ export interface BookFilter { query: string; groupId: string; show: BookShow; so
 /** The card a shared link (cardPath, ?card=<id>) asks for, if the catalog has it. */
 export function linkedCard(catalog: Catalog, id: string | null): CollectionCard | null {
   return isCardId(id) ? catalog.cards.get(id) ?? null : null;
+}
+
+/** Shown as "missing": not collected and still in the pool. A card that left the pool never is. */
+export function isMissing(catalog: Catalog, entries: Readonly<Record<string, unknown>>, id: string): boolean {
+  return !entries[id] && catalog.pool.includes(id);
 }
 
 /**
@@ -66,7 +71,9 @@ export class CollectionBookComponent {
   private readonly catalogService = inject(CollectionCatalogService);
   protected readonly storage = inject(CollectionStorageService);
   private readonly analytics = inject(AnalyticsService);
-  private readonly linkedId = inject(ActivatedRoute).snapshot.queryParamMap.get('card');
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly linkedId = this.route.snapshot.queryParamMap.get('card');
   protected readonly t = COPY;
 
   protected readonly loadState = signal<'loading' | 'ready' | 'failed'>('loading');
@@ -132,7 +139,14 @@ export class CollectionBookComponent {
   }
 
   protected open(card: CollectionCard): void {
-    this.detail().show(card, this.entries()[card.id] ?? null);
+    const catalog = this.catalog();
+    this.detail().show(card, this.entries()[card.id] ?? null, !!catalog && isMissing(catalog, this.entries(), card.id));
+  }
+
+  /** A shared card link opens its card once: closing it drops ?card= (replaceState), so a reload doesn't reopen it. */
+  protected onDetailClosed(): void {
+    if (!this.route.snapshot.queryParamMap.has('card')) return;
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { card: null }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
   protected isOwned(card: CollectionCard): boolean {

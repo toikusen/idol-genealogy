@@ -101,8 +101,15 @@ describe('CollectionZoomComponent (IDOL-029)', () => {
     const a = click.calls.mostRecent().object as HTMLAnchorElement;
     expect(a.download).toBe('idolmaps-card-m2-x.png');
     expect(a.href).toMatch(/^blob:/);
-    const methods = events.map(([, p]) => (p as { share_method?: string }).share_method).filter(Boolean);
-    expect(methods).toEqual(['open_sheet', 'copy_link', 'save_image']);
+    // Opening the sheet is not a share; each share action inside it is, attributed to the pack zoom.
+    const seen = events.filter(([e]) => e !== 'share_image_generate')
+      .map(([e, p]) => [e, (p as { share_method?: string }).share_method, (p as { from?: string }).from]);
+    expect(seen).toEqual([
+      ['share_sheet_open', undefined, 'pack_zoom'],
+      ['share_click', 'copy_link', 'pack_zoom'],
+      ['share_click', 'save_image', 'pack_zoom'],
+    ]);
+    expect(events.find(([e]) => e === 'share_image_generate')?.[1]).toEqual(jasmine.objectContaining({ from: 'pack_zoom' }));
     fixture.destroy();
   });
 

@@ -10,12 +10,12 @@ const CARD = {
 const ENTRY = { quantity: 1, firstCollectedAt: '2026-12-06T00:00:00Z', lastCollectedAt: '2026-12-06T00:00:00Z' };
 
 describe('CollectionDetailComponent close-up foil (IDOL-026)', () => {
-  const open = (entry: typeof ENTRY | null) => {
+  const open = (entry: typeof ENTRY | null, missing?: boolean) => {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
     const fixture = TestBed.createComponent(CollectionDetailComponent);
     document.body.appendChild(fixture.nativeElement);
     fixture.detectChanges();
-    fixture.componentInstance.show(CARD, entry);
+    fixture.componentInstance.show(CARD, entry, missing);
     fixture.detectChanges();
     return { fixture, card: (fixture.nativeElement as HTMLElement).querySelector('.dt__card .card') as HTMLElement };
   };
@@ -33,6 +33,32 @@ describe('CollectionDetailComponent close-up foil (IDOL-026)', () => {
     const { fixture, card } = open(null);
     expect(card.hasAttribute('data-foil')).toBeFalse();
     fixture.componentInstance.close();
+    fixture.destroy();
+  });
+
+  it('a card that left the pool, not collected, opened from a link, is not shown as missing (IDOL-042)', () => {
+    const { fixture, card } = open(null, false);
+    expect(card.classList).not.toContain('is-missing');
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('還沒遇到');
+    fixture.componentInstance.close();
+    fixture.destroy();
+  });
+
+  it('a pool card not collected yet is missing', () => {
+    const { fixture, card } = open(null);
+    expect(card.classList).toContain('is-missing');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('還沒遇到');
+    fixture.componentInstance.close();
+    fixture.destroy();
+  });
+
+  it('tells the page when it closes', async () => {
+    const { fixture } = open(ENTRY);
+    let closed = 0;
+    fixture.componentInstance.closed.subscribe(() => closed++);
+    fixture.componentInstance.close();
+    await new Promise(r => setTimeout(r)); // the dialog's close event is queued
+    expect(closed).toBe(1);
     fixture.destroy();
   });
 });

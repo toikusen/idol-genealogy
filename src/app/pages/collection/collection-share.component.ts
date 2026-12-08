@@ -70,6 +70,8 @@ export class CollectionShareComponent implements OnDestroy {
   readonly title = input<string | undefined>(undefined);
   /** Site path the shared link opens, e.g. /gacha?group=… */
   readonly path = input('/gacha');
+  /** Where the sheet was opened (e.g. pack_zoom), carried on its share events. */
+  readonly from = input<string | undefined>(undefined);
 
   protected readonly t = COPY;
   protected readonly format = signal<ShareFormat>('x');
@@ -120,11 +122,11 @@ export class CollectionShareComponent implements OnDestroy {
       if (id !== this.renderId) return;
       this.blob.set(blob);
       this.imageUrl.set(URL.createObjectURL(blob));
-      this.analytics.trackEvent('share_image_generate', { share_kind: this.kind(), share_format: this.format(), ok: true });
+      this.analytics.trackEvent('share_image_generate', this.params({ ok: true }));
     } catch {
       if (id !== this.renderId) return;
       this.failed.set(true);
-      this.analytics.trackEvent('share_image_generate', { share_kind: this.kind(), share_format: this.format(), ok: false });
+      this.analytics.trackEvent('share_image_generate', this.params({ ok: false }));
     }
   }
 
@@ -152,7 +154,12 @@ export class CollectionShareComponent implements OnDestroy {
   }
 
   protected track(method: string): void {
-    this.analytics.trackEvent('share_click', { share_kind: this.kind(), share_format: this.format(), share_method: method });
+    this.analytics.trackEvent('share_click', this.params({ share_method: method }));
+  }
+
+  private params(extra: Record<string, string | boolean>): Record<string, string | boolean> {
+    const from = this.from();
+    return { share_kind: this.kind(), share_format: this.format(), ...extra, ...(from ? { from } : {}) };
   }
 
   protected onClosed(): void {

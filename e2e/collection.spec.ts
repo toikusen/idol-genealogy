@@ -863,7 +863,14 @@ for (const [device, viewport] of [['desktop', DESKTOP], ['phone', PHONE]] as con
     const detail = page.locator('dialog.dt');
     await expect(detail).toBeVisible({ timeout: 30_000 });
     await expect(detail.locator('.dt__name')).toHaveText(name);
+    await expect(detail.locator('.dt__card img')).toBeVisible({ timeout: 15_000 });
     if (shotDir) await page.screenshot({ path: `${shotDir}/${device}-${viewport.width}-card-link.png` });
+    // Closing the card drops ?card= in place: a reload shows the book, not the card again.
+    await detail.getByRole('button', { name: '關閉' }).click();
+    await expect(page).toHaveURL(/\/collection$/);
+    await page.reload();
+    await expect(page.locator('.bk__stats strong').first()).toBeVisible({ timeout: 30_000 });
+    await expect(detail).toBeHidden();
     expect(supabase.blocked).toEqual([]);
     expect(errors).toEqual([]);
   });
