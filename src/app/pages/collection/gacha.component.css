@@ -69,7 +69,7 @@
 /* Phones on a first visit (390×844): the cookie banner covers the bottom ~225 px, so until it is
    accepted the pack keeps its old size and the open buttons stay above the banner (IDOL-033). */
 @media (width < 960px) and (height > 800px) {
-  :host-context(body:has(.cookie-banner)) .cx-hero__pack { width: min(52vw, 280px, 25dvh); }
+  :host-context(body:has(.cookie-banner)) .cx { --hero-pw: min(52vw, 280px, 25dvh); }
 }
 
 /* Wide screens: the pack takes about 70 % of the height, so the controls move beside it. From 600 px tall,

@@ -497,13 +497,15 @@ for (const { width, height, min, max, beside } of [
 
 // IDOL-035: opening keeps the pack's size. 375×667 is the other way round: the page pack shrinks for the
 // cookie banner, the stage keeps its own larger pack so the tear area does not shrink.
-for (const { width, height, min } of [
+// The 390×844 first visit (cookie banner up) shrinks the page pack via --hero-pw, so the stage must follow it, not grow.
+for (const { width, height, min, max = Infinity, banner = false } of [
   { width: 1280, height: 720, min: 0.95 },
   { width: 390, height: 844, min: 0.95 },
+  { width: 390, height: 844, min: 0.95, max: 1.05, banner: true },
   { width: 375, height: 667, min: 1 },
 ]) {
-  test(`stage at ${width}×${height}: the sealed pack is at least ${min * 100} % of the page pack and fits between bar and buttons (IDOL-035)`, async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('cookie_consent', 'accepted'));
+  test(`stage at ${width}×${height}${banner ? ' (cookie banner)' : ''}: the sealed pack is at least ${min * 100} % of the page pack and fits between bar and buttons (IDOL-035)`, async ({ page }) => {
+    if (!banner) await page.addInitScript(() => localStorage.setItem('cookie_consent', 'accepted'));
     await page.setViewportSize({ width, height });
     await page.goto('/gacha');
     await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
@@ -514,6 +516,7 @@ for (const { width, height, min } of [
     const onStage = await size('.cx-stage .pack');
     expect(onStage.w / hero.w).toBeGreaterThanOrEqual(min);
     expect(onStage.h / hero.h).toBeGreaterThanOrEqual(min);
+    expect(onStage.w / hero.w).toBeLessThanOrEqual(max);
     await expect.poll(() => page.evaluate(() => document.querySelector('.cx-stage__pack')!.getAnimations().length)).toBe(0);
     const pack = (await stage(page).locator('.pack').boundingBox())!;
     const bar = (await stage(page).locator('.cx-stage__bar').boundingBox())!;
