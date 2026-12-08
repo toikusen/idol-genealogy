@@ -347,7 +347,7 @@ describe('GachaComponent 現役／包含畢業 scope (IDOL-046)', () => {
     expect(c.scope()).toBe('all');
     expect(c.activePool()).toEqual(all);
     expect(opts(el).map(b => b.getAttribute('aria-checked'))).toEqual(['false', 'true']);
-    expect(el.querySelector('.cx-scope__note')?.textContent).toBe('畢業、海外成員不算徽章進度，徽章會集得較慢。');
+    expect(el.querySelector('.cx-scope__note')?.textContent).toBe('畢業、海外活動中成員不算徽章進度，徽章會集得較慢。');
     expect(el.querySelector('.cx-pool')?.textContent).toContain('5 位成員');
     fixture.destroy();
   });
