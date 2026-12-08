@@ -900,12 +900,8 @@ async function drawableGroupId(page: Page): Promise<string> {
   return new URL(page.url()).searchParams.get('group')!;
 }
 
-// IDOL-047: the owner switched every entry off (COLLECTION_ENTRY_ENABLED = false). Flip this with the switch.
-const ENTRIES_ENABLED = false;
-
 for (const width of [1440, 390]) {
   test.describe(`entries into COLLECTION at ${width} (IDOL-041)`, () => {
-    test.skip(!ENTRIES_ENABLED, 'COLLECTION_ENTRY_ENABLED is off (IDOL-047)');
     test.use({ viewport: { width, height: width > 500 ? 900 : 844 } });
     test.beforeEach(async ({ page }) => {
       await page.addInitScript(() => localStorage.setItem('cookie_consent', 'accepted'));
@@ -975,30 +971,6 @@ for (const width of [1440, 390]) {
     });
   });
 }
-
-test('no entry into COLLECTION on the group, member or home page while the switch is off (IDOL-047)', async ({ page }) => {
-  test.skip(ENTRIES_ENABLED, 'entries are on');
-  const id = await drawableGroupId(page);
-  await page.goto(`/group/${id}`);
-  await page.locator('h1').first().waitFor();
-  const memberHref = await page.locator('a[href^="/member/"]').first().getAttribute('href', { timeout: 30_000 });
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  await page.waitForTimeout(2_000);
-  await expect(page.locator('a[href^="/gacha"]')).toHaveCount(0);
-  await page.goto(memberHref!);
-  await page.locator('h1').first().waitFor();
-  await page.waitForTimeout(2_000);
-  await expect(page.locator('a[href^="/gacha"]')).toHaveCount(0);
-  // The prerendered home page and the hydrated one: no /gacha link, two carousel cards.
-  const served = await (await page.goto('/'))!.text();
-  expect(served).not.toContain('href="/gacha');
-  const carousel = page.locator('app-swipe-carousel.home-promos');
-  await expect(carousel.locator('.sc-dot')).toHaveCount(2, { timeout: 30_000 });
-  await expect(page.locator('a[href^="/gacha"]')).toHaveCount(0);
-  // /gacha itself stays reachable by URL.
-  await page.goto('/gacha');
-  await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
-});
 
 test('a badge never opens over the zoomed card: it waits until the zoom closes (IDOL-043)', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('cookie_consent', 'accepted'));
@@ -1151,7 +1123,7 @@ for (const [device, viewport] of [['desktop', DESKTOP], ['phone', PHONE]] as con
   });
 }
 
-for (const [label, viewport] of [['1440', DESKTOP], ['390', { width: 390, height: 844 }]] as const) {
+for (const [label, viewport] of [['1440', DESKTOP], ['390', { width: 390, height: 844 }], ['360', { width: 360, height: 740 }]] as const) {
   test(`scope at ${label}: 現役 by default, 包含畢業 draws graduated members, goals stay current, a new visit is 現役 again (IDOL-046)`, async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', e => errors.push(e.message));
@@ -1188,7 +1160,19 @@ for (const [label, viewport] of [['1440', DESKTOP], ['390', { width: 390, height
     await expect(page.locator('.cx-pool')).toContainText(`${await count(all)} 位成員`);
     // Progress stays on current members, as the book and the badges count them.
     await expect(page.locator('.cx-pool')).toContainText(`已收藏 0 / ${await count(now)}`);
-    await expect(page.locator('.cx-scope__note')).toContainText('收集目標與徽章只算現役成員');
+    // IDOL-048: a one-line hint that graduated members don't move the badges, gone again on 現役.
+    const hint = page.locator('.cx-scope__note');
+    await expect(hint).toHaveText('抽到畢業成員不算徽章進度，徽章會集得比較慢。');
+    const lines = await hint.evaluate(el => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return new Set([...range.getClientRects()].map(r => Math.round(r.top))).size;
+    });
+    expect(lines).toBe(1);
+    await now.click();
+    await expect(hint).toHaveCount(0);
+    await all.click();
+    await expect(hint).toBeVisible();
     // Nothing on the switch row runs off a phone screen.
     for (const box of await page.locator('.cx-scope').evaluateAll(els => els.map(e => e.getBoundingClientRect())))
       expect(box.right).toBeLessThanOrEqual(viewport.width);
