@@ -63,4 +63,9 @@ describe('groupLabel (IDOL-046)', () => {
     expect(groupLabel(card({ isCurrent: false, formerGroup: null }))).toBe('已畢業');
     expect(groupLabel(card({ isCurrent: false }))).toBe('已畢業');
   });
+
+  it('a member still active overseas reads 海外活動中, never 已畢業 (IDOL-049 R1)', () => {
+    expect(groupLabel(card({ isCurrent: false, formerGroup: 'Ext', overseasGroup: 'Ext' }))).toBe('Ext・海外活動中');
+    expect(groupLabel(card({ groups: [{ id: 'a', name: 'A' }], overseasGroup: 'Ext' }))).toBe('A');
+  });
 });

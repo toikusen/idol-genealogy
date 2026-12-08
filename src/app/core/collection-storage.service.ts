@@ -19,6 +19,12 @@ export interface CommitResult {
   saved: boolean;
   /** Cards that were not in the collection before this pack. */
   newIds: string[];
+  /**
+   * The collection this pack was applied to: what storage held, not what the screen showed. After a
+   * failed save the screen still has that pack; goals must be measured from storage or a later pack
+   * that crosses a goal only together with it would never unlock the badge (IDOL-049 R1).
+   */
+  before: CollectionDoc['entries'];
 }
 
 /**
@@ -60,8 +66,8 @@ export class CollectionStorageService {
   commit(draw: DrawResult): CommitResult {
     const latest = this.read();
     const { doc, applied, newIds } = applyDraw(latest, draw);
-    if (!applied) return { saved: this.persistent(), newIds };
-    return { saved: this.write(doc), newIds };
+    if (!applied) return { saved: this.persistent(), newIds, before: latest.entries };
+    return { saved: this.write(doc), newIds, before: latest.entries };
   }
 
   setFast(fast: boolean): void {

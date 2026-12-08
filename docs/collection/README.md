@@ -1,6 +1,6 @@
 # idolmaps COLLECTION
 
-**Phase 1（MVP）已完成**：見 [phase1-report.md](phase1-report.md)，上線與回復見 [launch.md](launch.md)。以下為 Phase 0 紀錄；其中 `/dev/collection` prototype 已在 Phase 1 移除。
+**Phase 1（MVP）已完成**：見 [phase1-report.md](phase1-report.md)，上線與回復見 [launch.md](launch.md)，GA 事件的重發與去重見 [analytics-events.md](analytics-events.md)。以下為 Phase 0 紀錄；其中 `/dev/collection` prototype 已在 Phase 1 移除。
 
 ## Phase 0
 

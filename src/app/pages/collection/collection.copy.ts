@@ -28,7 +28,7 @@ export const COPY = {
   scopeAll: '包含畢業',
   scopeCount: (n: number) => `${n} 位`,
   // One line at 360 px: badges count current members only (owner, IDOL-048).
-  scopeNote: '抽到畢業成員不算徽章進度，徽章會集得比較慢。',
+  scopeNote: '畢業、海外活動中成員不算徽章進度，徽章會集得較慢。',
   fairness: '沒有稀有度，同一卡包裡每位成員被抽到的機率都一樣；同一包不會重複。',
   loading: '正在準備卡片…',
   empty: '這個卡包目前沒有可以抽的成員',
@@ -101,11 +101,13 @@ export const COPY = {
   solo: 'SOLO',
   graduated: '已畢業',
   formerOf: (group: string) => `${group}・已畢業`,
+  overseasOf: (group: string) => `${group}・海外活動中`,
   noColor: '未設定',
   white: '白',
   quantity: (n: number) => `收藏 ${n} 次`,
   collectedOn: (d: string) => `${d} 首次收藏`,
-  formerMember: '已不在現役名單',
+  formerMember: '已畢業：不算徽章進度，只在「包含畢業」卡包抽得到',
+  overseasMember: '海外活動中：不在台灣現役名單，不算徽章進度，只在「包含畢業」卡包抽得到',
   photoWithdrawn: '照片已下架',
 
   // Storage
@@ -195,11 +197,13 @@ export const COPY = {
 } as const;
 
 /**
- * The group line of a card: its current groups; for a member no longer current, the last group and
- * 已畢業 (never SOLO, IDOL-046); SOLO only for a current solo member.
+ * The group line of a card: its current groups; for a member no longer current, the overseas group
+ * they are still active in and 海外活動中 (IDOL-049 R1), else the last group and 已畢業 (never SOLO,
+ * IDOL-046); SOLO only for a current solo member.
  */
 export function groupLabel(card: CollectionCard, separator = ' / '): string {
   if (card.groups.length) return card.groups.map(g => g.name).join(separator);
   if (card.isCurrent) return COPY.solo;
+  if (card.overseasGroup) return COPY.overseasOf(card.overseasGroup);
   return card.formerGroup ? COPY.formerOf(card.formerGroup) : COPY.graduated;
 }

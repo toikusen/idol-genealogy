@@ -1162,7 +1162,7 @@ for (const [label, viewport] of [['1440', DESKTOP], ['390', { width: 390, height
     await expect(page.locator('.cx-pool')).toContainText(`已收藏 0 / ${await count(now)}`);
     // IDOL-048: a one-line hint that graduated members don't move the badges, gone again on 現役.
     const hint = page.locator('.cx-scope__note');
-    await expect(hint).toHaveText('抽到畢業成員不算徽章進度，徽章會集得比較慢。');
+    await expect(hint).toHaveText('畢業、海外活動中成員不算徽章進度，徽章會集得較慢。');
     const lines = await hint.evaluate(el => {
       const range = document.createRange();
       range.selectNodeContents(el);

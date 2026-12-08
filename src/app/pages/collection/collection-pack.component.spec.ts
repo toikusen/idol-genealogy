@@ -288,27 +288,71 @@ describe('CollectionPackComponent', () => {
     fixture.destroy();
   });
 
+  /** The CSS transition running on `el`, paused so the test, not the wall clock, decides how far it got. */
+  const transition = (el: Element) => {
+    const [fade] = el.getAnimations();
+    expect(fade).withContext('a transition on ' + el.className).toBeDefined();
+    fade.pause();
+    return fade;
+  };
+
+  // Steps the fade by hand: sampling it with real sleeps raced the 100 ms transition on a busy runner.
   it('fades the scored line out over about 100 ms once a drag starts', async () => {
     const { fixture, el, send } = await ready();
     const score = el.querySelector('.score')!;
     send('click', 120, 300);
-    await sleep(500);
     expect(opacity(score)).toBe(1);
     drag(send, 20, 30, 40);
     expect(el.querySelector('.pack')!.classList).toContain('is-touched');
-    await sleep(40);
+    const fade = transition(score);
+    expect(fade.effect!.getComputedTiming().duration).toBe(100);
+    fade.currentTime = 40;
     // Mid-fade: neither still full nor already gone.
     const mid = opacity(score);
     expect(mid).toBeGreaterThan(0);
     expect(mid).toBeLessThan(1);
-    await sleep(150);
+    fade.finish();
     expect(opacity(score)).toBe(0);
     // Let go short: once shut, the line waits out its 2 s again (the tap's shortcut is spent).
     send('pointerup', 60, 31);
     expect(el.querySelector('.pack')!.classList).not.toContain('is-nudged');
-    await sleep(800);
+    await until(() => !el.querySelector('.pack')!.classList.contains('is-touched'));
+    const back = transition(score);
+    expect(back.effect!.getTiming().delay).toBe(2000);
+    back.currentTime = 1999;
     expect(opacity(score)).toBe(0);
     fixture.destroy();
+  });
+
+  describe('leaves no curled corner behind', () => {
+    const foldShown = (el: HTMLElement) => {
+      const fold = el.querySelector('.fold')!;
+      fold.getAnimations().forEach(a => a.finish());
+      const style = getComputedStyle(fold);
+      return style.display !== 'none' && Number(style.opacity) > 0;
+    };
+
+    it('once the tear is done', async () => {
+      const { fixture, el, send, tears } = await ready();
+      drag(send, 20, 30, 150);
+      expect(foldShown(el)).toBeTrue();
+      send('pointerup', 170, 31);
+      expect(tears()).toBe(1);
+      await fixture.componentInstance.finishTear(new AbortController().signal);
+      expect(foldShown(el)).toBeFalse();
+      fixture.destroy();
+    });
+
+    it('after a pull that springs back', async () => {
+      const { fixture, el, send } = await ready();
+      drag(send, 20, 30, 80);
+      expect(foldShown(el)).toBeTrue();
+      send('pointerup', 100, 31);
+      await until(() => progress(el) === 0 && !el.querySelector('.pack')!.classList.contains('is-touched'));
+      expect(progress(el)).toBe(0);
+      expect(foldShown(el)).toBeFalse();
+      fixture.destroy();
+    });
   });
 
   it('reduced motion shows the still scored line from the start, no 2 s wait', async () => {

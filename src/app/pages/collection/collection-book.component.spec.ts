@@ -13,7 +13,7 @@ const catalog = buildCatalog(cardsFromRpc([
   row(1, 'Bea'),
   row(2, 'Ann'),
   row(3, 'Cid', { group_ids: [], group_names: [] }),
-  row(4, 'Dee', { is_current: false, group_ids: [], group_names: [] }), // graduated
+  row(4, 'Dee', { is_current: false, group_ids: [], group_names: [], former_group: 'Delta' }), // graduated (or Delta disbanded)
   row(5, 'Eve', { card_status: 'disabled' }),                            // taken down
 ]), 'rpc');
 const at = (d: string) => ({ firstCollectedAt: d });
@@ -39,6 +39,8 @@ describe('bookCards', () => {
     expect(names(filter({ groupId: G1 }))).toEqual(['Ann', 'Bea', 'Eve']);
     expect(names(filter({ query: 'alp' }))).toEqual(['Ann', 'Bea', 'Eve']);
     expect(names(filter({ query: 'cid' }))).toEqual(['Cid']);
+    // A graduated card is found by its last group too, as its face prints it (IDOL-049).
+    expect(names(filter({ query: 'delt' }))).toEqual(['Dee']);
   });
 });
 
