@@ -1,3 +1,5 @@
+import type { CollectionCard } from '../../core/collection-catalog';
+
 /**
  * Every visible COLLECTION string, in one place (繁體中文 only for now).
  * When the site gains Japanese, this object is what gets a sibling.
@@ -20,6 +22,12 @@ export const COPY = {
   sound: '音效',
   soundCredit: '音效來源',
   pool: (n: number) => `${n} 位成員・每位機率相同`,
+  // Scope of ALL IDOLS, as 顏控9選 (IDOL-046)
+  scope: '範圍',
+  scopeCurrent: '現役成員',
+  scopeAll: '包含畢業',
+  scopeCount: (n: number) => `${n} 位`,
+  scopeNote: '收集目標與徽章只算現役成員；抽到的畢業成員一樣收進收藏冊。',
   fairness: '沒有稀有度，同一卡包裡每位成員被抽到的機率都一樣；同一包不會重複。',
   loading: '正在準備卡片…',
   empty: '這個卡包目前沒有可以抽的成員',
@@ -90,6 +98,8 @@ export const COPY = {
   groupPage: '看團體資料',
   close: '關閉',
   solo: 'SOLO',
+  graduated: '已畢業',
+  formerOf: (group: string) => `${group}・已畢業`,
   noColor: '未設定',
   white: '白',
   quantity: (n: number) => `收藏 ${n} 次`,
@@ -182,3 +192,13 @@ export const COPY = {
   seoBookTitle: '我的收藏冊｜idolmaps COLLECTION',
   seoBookDescription: '你在 idolmaps COLLECTION 收藏的偶像卡片。收藏只存在你的瀏覽器裡。',
 } as const;
+
+/**
+ * The group line of a card: its current groups; for a member no longer current, the last group and
+ * 已畢業 (never SOLO, IDOL-046); SOLO only for a current solo member.
+ */
+export function groupLabel(card: CollectionCard, separator = ' / '): string {
+  if (card.groups.length) return card.groups.map(g => g.name).join(separator);
+  if (card.isCurrent) return COPY.solo;
+  return card.formerGroup ? COPY.formerOf(card.formerGroup) : COPY.graduated;
+}

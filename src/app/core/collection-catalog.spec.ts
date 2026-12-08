@@ -29,6 +29,31 @@ describe('collection catalogue', () => {
     expect(catalog.cards.size).toBe(4);
   });
 
+  it('包含畢業 (IDOL-046): allPool adds non-current cards with a photo; group packs stay current', () => {
+    const catalog = buildCatalog(cardsFromRpc([
+      row(1),
+      row(2, { is_current: false, group_ids: [], group_names: [] }),
+      row(3, { is_current: false, group_ids: [], group_names: [], photo_url: null }),
+      row(4, { is_current: false, group_ids: [], group_names: [], card_status: 'disabled' }),
+    ]), 'rpc');
+    expect(catalog.pool).toEqual([uuid(1)]);
+    expect(catalog.allPool).toEqual([uuid(1), uuid(2)]);
+    expect(packPool(catalog, null)).toEqual([uuid(1)]);
+    expect(packPool(catalog, null, 'current')).toEqual([uuid(1)]);
+    expect(packPool(catalog, null, 'all')).toEqual([uuid(1), uuid(2)]);
+    expect(packPool(catalog, G1, 'all')).toEqual([uuid(1)]);
+  });
+
+  it('fallback keeps a former member\'s last group as formerGroup, never as a current group', () => {
+    const [current, former] = cardsFromFallback([
+      { id: uuid(1), name: 'A', name_roman: null, photo_url: 'p', color: null, group_names: ['Alpha'], is_current: true },
+      { id: uuid(2), name: 'B', name_roman: null, photo_url: 'p', color: null, group_names: [' Beta '], is_current: false },
+    ], new Map([['Alpha', G1], ['Beta', G2]]), new Map());
+    expect(current.formerGroup).toBeNull();
+    expect(former.groups).toEqual([]);
+    expect(former.formerGroup).toBe('Beta');
+  });
+
   it('counts a member once per group even if the RPC repeats the group', () => {
     const catalog = buildCatalog(cardsFromRpc([row(1, { group_ids: [G1, G1], group_names: ['Alpha', 'Alpha'] }), row(2)]), 'rpc');
     expect(catalog.cards.get(uuid(1))!.groups.length).toBe(1);

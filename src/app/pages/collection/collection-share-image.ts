@@ -1,6 +1,7 @@
 import { CollectionCard } from '../../core/collection-catalog';
 import { SupabaseImgPipe } from '../../shared/supabase-img.pipe';
 import { isDiscPhoto, printedWidth } from './collection-card.component';
+import { groupLabel } from './collection.copy';
 
 /**
  * Share images for idolmaps COLLECTION, drawn with the Canvas API (no
@@ -245,7 +246,7 @@ function drawCard(ctx: CanvasRenderingContext2D, card: CollectionCard, photo: HT
   ctx.stroke();
   ctx.fillStyle = '#fff';
   ctx.font = `500 ${5.2 * u}px ${SANS}`;
-  const group = card.groups.map(g => g.name).join(' / ') || 'SOLO';
+  const group = groupLabel(card);
   ctx.fillText(ellipsize(ctx, group, dotX - dotR - 3.2 * u - left), left, y);
 
   const roman = card.roman?.trim();

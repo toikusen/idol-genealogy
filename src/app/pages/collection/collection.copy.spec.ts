@@ -1,4 +1,5 @@
-import { COPY } from './collection.copy';
+import { CollectionCard } from '../../core/collection-catalog';
+import { COPY, groupLabel } from './collection.copy';
 
 /** Every string COPY can produce, functions called with sample arguments. */
 const strings = (value: unknown): string[] => {
@@ -42,5 +43,24 @@ describe('COLLECTION copy', () => {
     expect(COPY.goalRemaining('groups', 1, '五團集滿', 4)).toBe('目前 1 團，距「五團集滿」還差 4 團');
     expect(COPY.goalTier('members', 295, true)).toBe('全部 295 位');
     expect(COPY.goalTier('groups', 5, false)).toBe('5 團');
+  });
+});
+
+describe('groupLabel (IDOL-046)', () => {
+  const card = (over: Partial<CollectionCard>): CollectionCard => ({
+    id: 'x', memberId: 'x', name: 'X', roman: null, groups: [], color: null, colorName: null,
+    photo: null, isCurrent: true, active: true, shareEligible: true, ...over,
+  });
+
+  it('current groups, joined; SOLO only for a current solo member', () => {
+    expect(groupLabel(card({ groups: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }] }))).toBe('A / B');
+    expect(groupLabel(card({ groups: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }] }), '、')).toBe('A、B');
+    expect(groupLabel(card({}))).toBe('SOLO');
+  });
+
+  it('a member no longer current is never SOLO: last group and 已畢業, or 已畢業 alone', () => {
+    expect(groupLabel(card({ isCurrent: false, formerGroup: 'Beta' }))).toBe('Beta・已畢業');
+    expect(groupLabel(card({ isCurrent: false, formerGroup: null }))).toBe('已畢業');
+    expect(groupLabel(card({ isCurrent: false }))).toBe('已畢業');
   });
 });

@@ -33,6 +33,18 @@
 .cx-packs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 100%; }
 .cx-packs .cx-chip { max-width: min(78vw, 320px); }
 
+/* Scope of ALL IDOLS (IDOL-046): the 顏控9選 segmented switch, in COLLECTION's colours. */
+.cx-scope { display: flex; align-items: center; justify-content: center; gap: 10px; max-width: 100%; margin-top: 12px; }
+.cx-scope__label { font-size: 13px; color: var(--ink-soft); white-space: nowrap; }
+.cx-seg { display: inline-flex; padding: 3px; border: 1px solid var(--line); border-radius: 999px; }
+.cx-seg__opt {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 38px; padding: 0 14px;
+  border: 0; border-radius: 999px; background: transparent; color: inherit; font-size: 14px; white-space: nowrap; cursor: pointer;
+}
+.cx-seg__opt small { font-size: 12px; opacity: 0.75; }
+.cx-seg__opt[aria-checked='true'] { background: var(--ink); color: var(--blush); }
+.cx-seg__opt:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
 .cx-cta { display: flex; justify-content: center; gap: 10px; width: 100%; max-width: 420px; margin-top: 14px; }
 .cx-cta .cx-btn--primary { flex: 1 1 auto; min-width: 0; }
 .cx-cta .cx-btn { padding: 0 16px; white-space: nowrap; }
@@ -99,7 +111,7 @@
   .cx-hero {
     display: grid;
     grid-template-columns: auto minmax(0, 400px);
-    grid-template-rows: 1fr repeat(5, auto) 1fr;
+    grid-template-rows: 1fr repeat(7, auto) 1fr;
     column-gap: 72px;
     justify-content: center;
     justify-items: start;
@@ -110,17 +122,19 @@
   .cx-hero > .cx-hero__pack { grid-column: 1; grid-row: 1 / -1; align-self: center; margin: 12px 0; }
   .cx-headline { grid-row: 2; }
   .cx-packs { grid-row: 3; margin-top: 20px; }
-  .cx-hero > .cx-note { grid-row: 4; }
+  .cx-hero > .cx-note:not(.cx-scope__note) { grid-row: 4; }
   .cx-cta { grid-row: 5; }
-  .cx-pool { grid-row: 6; align-self: start; }
-  .cx-packs, .cx-cta { justify-content: flex-start; }
+  .cx-scope { grid-row: 6; }
+  .cx-hero > .cx-scope__note { grid-row: 7; }
+  .cx-pool { grid-row: 8; align-self: start; }
+  .cx-packs, .cx-cta, .cx-scope { justify-content: flex-start; }
 }
 
 /* First visit on a short wide screen: the cookie banner covers the bottom ~215 px, and the centred column puts the
    open buttons under it below about 682 px tall (1366×657). Until it is accepted the column sits at the top; the
    pack may run under the banner (IDOL-034 review). */
 @media (width >= 960px) and (600px <= height < 720px) {
-  :host-context(body:has(.cookie-banner)) .cx-hero { grid-template-rows: 0 repeat(5, auto) 1fr; }
+  :host-context(body:has(.cookie-banner)) .cx-hero { grid-template-rows: 0 repeat(7, auto) 1fr; }
 }
 
 .cx-pool { margin: 8px 0 0; min-height: 20px; font-size: 13px; color: var(--ink-soft); }

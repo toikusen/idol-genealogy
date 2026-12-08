@@ -183,7 +183,7 @@ describe('GachaComponent collection goals and badges (IDOL-040, IDOL-043)', () =
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const c = fixture.componentInstance as any;
     c.catalog.set({
-      cards: new Map(), pool: ids, source: 'rpc',
+      cards: new Map(), pool: ids, allPool: ids, source: 'rpc',
       groups: [{ id: 'g', name: 'G', cardIds: ids.slice(0, 2) }, { id: 'h', name: 'H', cardIds: ids.slice(28) }],
     });
     events.length = 0;
@@ -300,4 +300,103 @@ describe('GachaComponent way home (IDOL-041, IDOL-044)', () => {
       fixture.destroy();
     });
   }
+});
+
+describe('GachaComponent 現役／包含畢業 scope (IDOL-046)', () => {
+  const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  const current = [uuid(1), uuid(2)];
+  const all = [...current, uuid(3), uuid(4), uuid(5)];
+  const catalog = { cards: new Map(), pool: current, allPool: all, groups: [{ id: uuid(900), name: 'G', cardIds: [uuid(1)] }], source: 'rpc' };
+  const setup = async (entries: Record<string, unknown> = {}) => {
+    const events: [string, Record<string, unknown>][] = [];
+    const commits: { packId: string; cardIds: string[] }[] = [];
+    TestBed.configureTestingModule({
+      imports: [GachaComponent],
+      providers: [
+        provideRouter([]),
+        { provide: SeoService, useValue: { setPage: () => {}, setRobotsNoIndex: () => {} } },
+        { provide: CollectionCatalogService, useValue: { load: () => Promise.resolve(catalog) } },
+        {
+          provide: CollectionStorageService,
+          useValue: {
+            doc: () => ({ entries, settings: { fast: true } }), issue: () => null, count: () => 0, persistent: () => true,
+            commit: (r: { packId: string; cardIds: string[] }) => { commits.push(r); return { saved: true, newIds: r.cardIds }; },
+          },
+        },
+        { provide: AnalyticsService, useValue: { trackEvent: (e: string, p: Record<string, unknown>) => events.push([e, p]) } },
+      ],
+    });
+    const fixture = TestBed.createComponent(GachaComponent);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const c = fixture.componentInstance as any;
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return { fixture, c, events, commits, el: fixture.nativeElement as HTMLElement };
+  };
+  const opts = (el: HTMLElement) => [...el.querySelectorAll<HTMLButtonElement>('.cx-seg [role=radio]')];
+
+  it('starts at 現役成員 with both counts; 包含畢業 widens ALL IDOLS and shows the goals note', async () => {
+    const { fixture, c, el } = await setup();
+    expect(opts(el).map(b => b.textContent!.replace(/\s+/g, ''))).toEqual(['現役成員2位', '包含畢業5位']);
+    expect(opts(el).map(b => b.getAttribute('aria-checked'))).toEqual(['true', 'false']);
+    expect(c.activePool()).toEqual(current);
+    expect(el.querySelector('.cx-scope__note')).toBeNull();
+    opts(el)[1].click();
+    fixture.detectChanges();
+    expect(c.scope()).toBe('all');
+    expect(c.activePool()).toEqual(all);
+    expect(opts(el).map(b => b.getAttribute('aria-checked'))).toEqual(['false', 'true']);
+    expect(el.querySelector('.cx-scope__note')?.textContent).toContain('只算現役');
+    expect(el.querySelector('.cx-pool')?.textContent).toContain('5 位成員');
+    fixture.destroy();
+  });
+
+  it('the progress line counts current members in both scopes, graduated cards collected or not', async () => {
+    // Owns one current card and two graduated ones.
+    const { fixture, c, el } = await setup({ [uuid(1)]: { quantity: 1 }, [uuid(3)]: { quantity: 1 }, [uuid(4)]: { quantity: 2 } });
+    const line = () => el.querySelector('.cx-pool')!.textContent!.replace(/\s+/g, ' ');
+    expect(c.packProgress()).toEqual({ have: 1, total: 2 });
+    expect(line()).toContain('1 / 2');
+    opts(el)[1].click();
+    fixture.detectChanges();
+    expect(c.activePool()).toEqual(all);
+    expect(c.packProgress()).toEqual({ have: 1, total: 2 });
+    expect(line()).toContain('5 位成員');
+    expect(line()).toContain('1 / 2');
+    opts(el)[0].click();
+    fixture.detectChanges();
+    expect(c.packProgress()).toEqual({ have: 1, total: 2 });
+    fixture.destroy();
+  });
+
+  it('a group pack ignores the scope and hides the switch', async () => {
+    const { fixture, c, el } = await setup();
+    c.scope.set('all');
+    c.groupId.set(uuid(900));
+    c.packKind.set('group');
+    fixture.detectChanges();
+    expect(c.activePool()).toEqual([uuid(1)]);
+    expect(el.querySelector('.cx-seg')).toBeNull();
+    fixture.destroy();
+  });
+
+  it('pack_open and pack_open_success carry the scope; a group pack reports current', async () => {
+    const { fixture, c, events, commits } = await setup();
+    c.scope.set('all');
+    void c.open(5);
+    expect(commits[0].packId).toBe('all');
+    expect(commits[0].cardIds.every((id: string) => all.includes(id))).toBeTrue();
+    const opened = events.filter(([e]) => e === 'pack_open' || e === 'pack_open_success').map(([e, p]) => [e, p['scope'], p['pack_type']]);
+    expect(opened).toEqual([['pack_open', 'all', 'all'], ['pack_open_success', 'all', 'all']]);
+    c.run?.abort();
+    c.flow.set({ phase: 'idle', cards: [], revealed: [] });
+    events.length = 0;
+    c.groupId.set(uuid(900));
+    c.packKind.set('group');
+    void c.open(1);
+    expect(events.filter(([e]) => e === 'pack_open').map(([, p]) => p['scope'])).toEqual(['current']);
+    c.run?.abort();
+    fixture.destroy();
+  });
 });

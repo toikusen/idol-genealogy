@@ -5,7 +5,7 @@ import {
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AnalyticsService } from '../../core/analytics.service';
-import { Catalog, CollectionCard, isCardId, packPool } from '../../core/collection-catalog';
+import { Catalog, CollectionCard, isCardId, packPool, PoolScope } from '../../core/collection-catalog';
 import { CollectionCatalogService } from '../../core/collection-catalog.service';
 import { drawPack, PACK_SIZE } from '../../core/collection-draw';
 import { goalsReached, ReachedGoal, thresholdParam } from '../../core/collection-goals';
@@ -21,7 +21,7 @@ import { CollectionCardComponent } from './collection-card.component';
 import { BACK_GLASS_MS, backIdles, flipFx, MOTION, Motion, motionMode, newDrawId, nextFrame, turnTime, wait } from './collection-motion';
 import { CollectionPackComponent, PACK_ART, packSrcset } from './collection-pack.component';
 import { CollectionZoomComponent } from './collection-zoom.component';
-import { COPY } from './collection.copy';
+import { COPY, groupLabel } from './collection.copy';
 
 const CARD_PHOTO_WIDTH = 720;
 /** Same breakpoint as gacha.component.css: below it the reveal shows one card at a time. */
@@ -77,14 +77,18 @@ export class GachaComponent implements OnDestroy {
   /** null: ALL IDOLS. Otherwise the group id of a group pack. */
   protected readonly groupId = signal<string | null>(null);
   protected readonly packKind = signal<'all' | 'group'>('all');
+  /** ALL IDOLS only: current members, or 包含畢業. Starts at current on every visit, never stored (IDOL-046). */
+  protected readonly scope = signal<PoolScope>('current');
   protected readonly unknownGroup = signal(false);
   protected readonly groupQuery = signal('');
   protected readonly group = computed(() => this.catalog()?.groups.find(g => g.id === this.groupId()) ?? null);
   protected readonly activePool = computed(() => {
     const catalog = this.catalog();
     if (!catalog) return [];
-    return packPool(catalog, this.packKind() === 'group' ? this.groupId() : null);
+    return packPool(catalog, this.packKind() === 'group' ? this.groupId() : null, this.scope());
   });
+  /** The scope this pack is drawn in: a group pack is always its current members. */
+  private readonly packScope = computed<PoolScope>(() => (this.packKind() === 'group' ? 'current' : this.scope()));
   protected readonly packCount = computed(() => Math.min(PACK_SIZE, this.activePool().length));
   protected readonly ready = computed(() => this.loadState() === 'ready' && this.packCount() > 0);
   protected readonly filteredGroups = computed(() => {
@@ -92,10 +96,14 @@ export class GachaComponent implements OnDestroy {
     const groups = this.catalog()?.groups ?? [];
     return q ? groups.filter(g => g.name.toLowerCase().includes(q)) : groups;
   });
-  /** Collected / total for the chosen pack: a personal count, never anyone else's. */
+  /**
+   * Collected / total for the chosen pack: a personal count, never anyone else's. Always current members,
+   * as the book and the badges count them, so 包含畢業 never changes it (IDOL-046).
+   */
   protected readonly packProgress = computed(() => {
     const entries = this.storage.doc().entries;
-    const pool = this.activePool();
+    const catalog = this.catalog();
+    const pool = catalog ? packPool(catalog, this.packKind() === 'group' ? this.groupId() : null, 'current') : [];
     return { have: pool.filter(id => entries[id]).length, total: pool.length };
   });
 
@@ -304,9 +312,10 @@ export class GachaComponent implements OnDestroy {
 
     const mode = motionMode(this.reducedMotion, this.storage.doc().settings.fast);
     const motion = MOTION[mode];
-    this.analytics.trackEvent('pack_open', { pack_type: packId === 'all' ? 'all' : 'group', size: ids.length, motion: mode });
+    const scope = this.packScope();
+    this.analytics.trackEvent('pack_open', { pack_type: packId === 'all' ? 'all' : 'group', scope, size: ids.length, motion: mode });
     if (!result.saved) this.analytics.trackEvent('pack_open_failure', { reason: this.storage.issue() ?? 'unknown' });
-    else this.analytics.trackEvent('pack_open_success', { pack_type: packId === 'all' ? 'all' : 'group', size: ids.length, new_cards: result.newIds.length });
+    else this.analytics.trackEvent('pack_open_success', { pack_type: packId === 'all' ? 'all' : 'group', scope, size: ids.length, new_cards: result.newIds.length });
 
     const hero = this.flow().phase === 'idle' ? this.heroPack()?.nativeElement : undefined;
     const from = hero && untilted(hero);
@@ -570,7 +579,7 @@ export class GachaComponent implements OnDestroy {
 
   protected cardLabel(card: CollectionCard, index: number, up: boolean): string {
     const position = COPY.card(index + 1);
-    const groups = card.groups.map(g => g.name).join('、') || COPY.solo;
+    const groups = groupLabel(card, '、');
     return up ? `${position}：${card.name}（${groups}）${this.newIds().has(card.id) ? '，NEW' : ''}` : `${position}：${COPY.unrevealed}`;
   }
 
