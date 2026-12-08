@@ -757,3 +757,139 @@ for (const theme of ['light', 'dark']) {
     expect(await ambient(page), 'about → home').toEqual({ body: false, overlay: false });
   });
 }
+
+/**
+ * IDOL-040: `n` real pool cards (current, with a photo), the smallest group's members first, so the
+ * seeded collection already holds one finished group. Read through the page so the host map applies.
+ */
+async function seedPoolCards(page: Page, n: number) {
+  await page.goto('/gacha');
+  await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
+  const ids = await page.evaluate(async count => {
+    type Row = { id: string; photo_url: string | null; is_current?: boolean | null; group_names: string[] | null };
+    const rows = (await (await fetch('/api/sukigao-candidates')).json()) as Row[];
+    const pool = rows.filter(r => r.is_current !== false && r.photo_url?.trim());
+    const byGroup = new Map<string, string[]>();
+    for (const r of pool) for (const g of r.group_names ?? []) byGroup.set(g, [...(byGroup.get(g) ?? []), r.id]);
+    const smallest = [...byGroup.values()].filter(m => m.length >= 2).sort((a, b) => a.length - b.length)[0] ?? [];
+    return [...new Set([...smallest, ...pool.map(r => r.id)])].slice(0, count);
+  }, n);
+  await page.evaluate(list => {
+    const t = '2026-12-01T00:00:00.000Z';
+    const entries = Object.fromEntries(list.map(id => [id, { quantity: 1, firstCollectedAt: t, lastCollectedAt: t }]));
+    localStorage.setItem('idolmaps.collection', JSON.stringify({ version: 1, entries, draws: [], settings: { fast: false } }));
+  }, ids);
+  return ids;
+}
+
+const shots = process.env['IDOL040_SHOTS'] ?? 'test-results';
+
+for (const [label, viewport] of [['1440', DESKTOP], ['390', { width: 390, height: 844 }]] as const) {
+  test(`collection goals at ${label}: a pack that reaches 25 members says so; the book ticks the reached tiers (IDOL-040)`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.addInitScript(() => localStorage.setItem('cookie_consent', 'accepted'));
+    expect(await seedPoolCards(page, 24)).toHaveLength(24);
+    await page.reload();
+    await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
+    await openButton(page).click();
+    await skipPackButton(page).click();
+    await page.getByRole('button', { name: '跳過', exact: true }).click();
+    await expect(stage(page)).toHaveAttribute('data-phase', 'results');
+    const line = stage(page).locator('.cx-goal');
+    await expect(line).toHaveText(/目標達成：收集 25 位成員/);
+    await expect(line).toHaveCount(1);
+    // Skipping turns the cards one by one: let them all land face up before the picture.
+    await expect(stage(page).locator('app-collection-card .is-up')).toHaveCount(5, { timeout: 10_000 });
+    // The class lands before the CSS turn ends: wait for the running transitions, then centre the line.
+    await page.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity));
+    await line.evaluate(el => el.scrollIntoView({ block: 'center' }));
+    await page.screenshot({ path: `${shots}/idol-040-pack-goal-${label}.png` });
+
+    await page.goto('/collection');
+    const goals = page.locator('section[aria-labelledby="bk-goals"]');
+    await expect(goals.getByRole('heading', { name: '收集目標' })).toBeVisible({ timeout: 30_000 });
+    const memberGoal = goals.locator('.bk__goal').first();
+    await expect(memberGoal.locator('.bk__gnum')).toHaveText(/^(2[5-9]) \/ 50$/);
+    await expect(memberGoal.locator('.bk__tiers li.is-reached')).toHaveText(['✓25 位，已達成']);
+    const groupGoal = goals.locator('.bk__goal').nth(1);
+    await expect(groupGoal.locator('.bk__tiers li').first()).toHaveClass(/is-reached/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
+    await goals.evaluate(el => el.scrollIntoView({ block: 'center' }));
+    await page.screenshot({ path: `${shots}/idol-040-book-goals-${label}.png` });
+  });
+}
+
+/** Where the IDOL-042 screenshots go (set by the person running it); none when unset. */
+const shotDir = process.env['E2E_SHOT_DIR'];
+const PHONE = { width: 390, height: 844 };
+
+for (const [device, viewport] of [['desktop', DESKTOP], ['phone', PHONE]] as const) {
+  test(`${device}: "share this card" shares the image alone, downloads it, copies a link that opens the card (IDOL-042)`, async ({ page, context }) => {
+    const errors: string[] = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.setViewportSize(viewport);
+    // The phone has a share sheet that takes files; the desktop path is the one without (the fallback).
+    await page.addInitScript(phone => {
+      localStorage.setItem('cookie_consent', 'accepted');
+      const calls: unknown[] = [];
+      Object.assign(window, { __shares: calls });
+      Object.defineProperty(navigator, 'share', {
+        configurable: true,
+        value: phone ? (data: ShareData) => { calls.push({ keys: Object.keys(data), files: data.files?.map(f => [f.name, f.type]) }); return Promise.resolve(); } : undefined,
+      });
+      Object.defineProperty(navigator, 'canShare', { configurable: true, value: phone ? () => true : undefined });
+    }, device === 'phone');
+    await page.goto('/gacha');
+    await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
+    await page.getByLabel('快速開包').check();
+    await openButton(page).click();
+    await page.getByRole('button', { name: '跳過', exact: true }).click();
+    await expect(stage(page)).toHaveAttribute('data-phase', 'results', { timeout: 10_000 });
+    const slot = stage(page).locator('.cx-slot:visible').first();
+    const cardId = await slot.getAttribute('data-card-id');
+    await slot.click();
+    const zoom = page.locator('dialog.zm');
+    await expect(zoom).toBeVisible();
+    const name = (await zoom.locator('.zm__name').textContent())!.trim();
+    await zoom.getByRole('button', { name: '分享這張卡' }).click();
+    const sheet = page.locator('dialog.sh');
+    await expect(sheet.locator('.sh__preview img')).toBeVisible({ timeout: 15_000 });
+    if (shotDir) await page.screenshot({ path: `${shotDir}/${device}-${viewport.width}-share-sheet.png` });
+
+    if (device === 'phone') {
+      await sheet.getByRole('button', { name: '分享圖片' }).click();
+      await expect.poll(() => page.evaluate(() => (window as unknown as { __shares: unknown[] }).__shares.length)).toBe(1);
+      const [call] = await page.evaluate(() => (window as unknown as { __shares: unknown[] }).__shares);
+      expect(call).toEqual({ keys: ['files'], files: [[`idolmaps-card-${cardId}-x.png`, 'image/png']] });
+    } else {
+      await expect(sheet.getByRole('button', { name: '分享圖片' })).toHaveCount(0);
+    }
+
+    const download = page.waitForEvent('download');
+    await sheet.getByRole('button', { name: '下載圖片' }).click();
+    expect((await download).suggestedFilename()).toBe(`idolmaps-card-${cardId}-x.png`);
+
+    await sheet.getByRole('button', { name: '複製連結' }).click();
+    await expect(sheet.locator('.sh__status')).toHaveText('已複製連結');
+    const link = await page.evaluate(() => navigator.clipboard.readText());
+    expect(link).toBe(`https://idolmaps.com/collection?card=${cardId}`);
+
+    // The copied link, opened as is (through the local server when E2E_HOST_MAP is set), shows that card.
+    const url = new URL(link);
+    await page.goto(hostMap ? `http://idolmaps.com${url.pathname}${url.search}` : `${url.pathname}${url.search}`);
+    const detail = page.locator('dialog.dt');
+    await expect(detail).toBeVisible({ timeout: 30_000 });
+    await expect(detail.locator('.dt__name')).toHaveText(name);
+    await expect(detail.locator('.dt__card img')).toBeVisible({ timeout: 15_000 });
+    if (shotDir) await page.screenshot({ path: `${shotDir}/${device}-${viewport.width}-card-link.png` });
+    // Closing the card drops ?card= in place: a reload shows the book, not the card again.
+    await detail.getByRole('button', { name: '關閉' }).click();
+    await expect(page).toHaveURL(/\/collection$/);
+    await page.reload();
+    await expect(page.locator('.bk__stats strong').first()).toBeVisible({ timeout: 30_000 });
+    await expect(detail).toBeHidden();
+    expect(supabase.blocked).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+}

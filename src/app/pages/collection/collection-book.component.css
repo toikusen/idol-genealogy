@@ -49,6 +49,14 @@
 .bk__gname { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .bk__gnum { font: 600 16px/1 var(--serif-latin); }
 .bk__done { padding: 2px 8px; background: var(--ink); color: var(--blush); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; }
+/* Collection goals (IDOL-040): current value against the next tier, reached tiers ticked. */
+.bk__goals { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 16px 32px; margin: 0; padding: 0; list-style: none; }
+.bk__goal { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; align-items: center; gap: 6px 10px; }
+.bk__goal .cx-bar, .bk__tiers { grid-column: 1 / -1; }
+.bk__tiers { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 0; padding: 0; list-style: none; }
+.bk__tiers li { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 0 10px; border: 1px solid var(--line); border-radius: 14px; color: var(--ink-soft); font-size: 12px; }
+.bk__tiers li.is-reached { border-color: var(--ink); background: var(--ink); color: var(--blush); }
+.bk__tick:empty { display: none; }
 .bk__more { min-height: 44px; margin-top: 4px; font-size: 13px; }
 
 .bk__filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

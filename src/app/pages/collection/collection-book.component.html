@@ -36,6 +36,33 @@
           </section>
         }
 
+        @if (goals().length) {
+          <section class="bk__section" aria-labelledby="bk-goals">
+            <h2 id="bk-goals">{{ t.goalsTitle }}</h2>
+            <ul class="bk__goals">
+              @for (g of goals(); track g.kind) {
+                <li class="bk__goal">
+                  <span class="bk__gname">{{ t.goalName[g.kind] }}</span>
+                  @if (g.next; as next) {
+                    <span class="bk__gnum">{{ t.goalNext(g.value, next.threshold) }}</span>
+                    <span class="cx-bar"><i [style.width.%]="(g.value / next.threshold) * 100"></i></span>
+                  } @else {
+                    <span class="bk__done">{{ t.goalAllDone }}</span>
+                    <span class="cx-bar"><i style="width: 100%"></i></span>
+                  }
+                  <ol class="bk__tiers">
+                    @for (tier of g.tiers; track tier.threshold) {
+                      <li [class.is-reached]="tier.reached">
+                        <span class="bk__tick" aria-hidden="true">{{ tier.reached ? '✓' : '' }}</span>{{ t.goalTier(g.kind, tier.threshold, tier.all) }}<span class="cx-sr">，{{ tier.reached ? t.goalTierDone : t.goalTierOpen }}</span>
+                      </li>
+                    }
+                  </ol>
+                </li>
+              }
+            </ul>
+          </section>
+        }
+
         <section class="bk__section" aria-labelledby="bk-groups">
           <h2 id="bk-groups">{{ t.groupProgress }}</h2>
           <ul class="bk__groups">
@@ -100,5 +127,5 @@
     </div>
   </main>
 
-  <app-collection-detail />
+  <app-collection-detail (closed)="onDetailClosed()" />
 </div>

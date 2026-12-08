@@ -319,6 +319,10 @@
 .cx-stage__exit .cx-btn { min-width: 176px; border-radius: 7px; font-size: 16px; gap: 20px; }
 
 /* Group progress after a pack: personal numbers only. */
+/* A goal this pack reached (IDOL-040): one quiet line above the group progress. */
+.cx-goal { display: flex; align-items: center; justify-content: center; gap: 8px; flex-basis: 100%; margin: 12px 0 0; font: 500 14px/1.5 var(--serif-jp); letter-spacing: 0.04em; }
+.cx-goal + .cx-goal { margin-top: 4px; }
+.cx-goal__mark { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--blush); color: var(--ink); font: 700 12px/1 var(--sans); }
 .cx-progress { display: grid; gap: 4px 24px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); flex-basis: 100%; max-width: 760px; margin: 12px 0 0; padding: 0; list-style: none; }
 .cx-progress a {
   display: grid;

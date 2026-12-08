@@ -44,6 +44,19 @@ export const COPY = {
   newCards: (n: number) => `其中 ${n} 張是新收藏`,
   allSeen: '都已經在收藏冊裡了',
   groupProgress: '團體收藏進度',
+  // Collection goals (IDOL-040)
+  goalsTitle: '收集目標',
+  goalName: { members: '收集成員', groups: '集滿團體' },
+  goalTier: (kind: 'members' | 'groups', n: number, all: boolean) =>
+    kind === 'members' ? (all ? `全部 ${n} 位` : `${n} 位`) : (all ? `全部 ${n} 團` : `${n} 團`),
+  goalNext: (value: number, target: number) => `${value} / ${target}`,
+  goalAllDone: '全部達成',
+  goalTierDone: '已達成',
+  goalTierOpen: '未達成',
+  goalReached: (kind: 'members' | 'groups', threshold: number | 'all') => {
+    if (kind === 'members') return threshold === 'all' ? '目標達成：收集到全部現役成員' : `目標達成：收集 ${threshold} 位成員`;
+    return threshold === 'all' ? '目標達成：集滿全部團體' : `目標達成：集滿 ${threshold} 個團體`;
+  },
   complete: '收集完成',
   completeLong: 'COMPLETE COLLECTION',
   share: '分享',
@@ -59,7 +72,6 @@ export const COPY = {
   nextCard: '下一張卡',
   zoomAnnounce: (i: number, n: number, name: string) => `第 ${i} 張，共 ${n} 張，${name}`,
   shareCard: '分享這張卡',
-  sharePreparing: '分享圖準備中…',
   card: (i: number) => `第 ${i} 張`,
   unrevealed: '尚未翻開',
   resultsAnnounce: (names: string, fresh: number) => `結果：${names}。${fresh > 0 ? `${fresh} 張新收藏。` : ''}`,
@@ -128,12 +140,12 @@ export const COPY = {
   shareGenerating: '正在產生圖片…',
   shareFailed: '圖片產生失敗，請再試一次。',
   shareNative: '分享圖片',
-  shareSave: '儲存圖片',
+  shareSave: '下載圖片',
   shareX: '開啟 X 發文頁',
   shareCopy: '複製連結',
   shareCopied: '已複製連結',
   shareCopyFailed: '無法自動複製，請手動複製上面的連結',
-  shareXHint: 'X 的發文頁不會自動附上圖片：先儲存圖片，再在發文頁手動加入。',
+  shareXHint: 'X 的發文頁不會自動附上圖片：先下載圖片，再在發文頁手動加入。',
   shareNativeDone: '已開啟分享選單；是否發布由你在該 App 裡決定。',
   shareSaved: '圖片已下載。',
   shareImageAlt: (pack: boolean) => (pack ? '這包卡片的分享圖' : '這張卡片的分享圖'),

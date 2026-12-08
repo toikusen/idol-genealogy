@@ -183,6 +183,9 @@
               <a class="cx-btn cx-btn--light" routerLink="/collection" (click)="trackNext('collection')">{{ t.viewBook }}</a>
               <button type="button" class="cx-btn cx-btn--ghost" (click)="openAgain()">{{ t.again }}</button>
             </div>
+            @for (g of reachedGoals(); track g.goal + g.threshold) {
+              <p class="cx-goal" role="status"><span class="cx-goal__mark" aria-hidden="true">✓</span>{{ t.goalReached(g.goal, g.threshold) }}</p>
+            }
             @if (touchedGroups().length) {
               <ul class="cx-progress" [attr.aria-label]="t.groupProgress">
                 @for (g of touchedGroups(); track g.id) {
@@ -204,5 +207,5 @@
     </div>
   }
 
-  <app-collection-zoom [cards]="cards()" [isNew]="isNewCard" [path]="sharePath()" (shared)="trackNext('share')" />
+  <app-collection-zoom [cards]="cards()" [isNew]="isNewCard" (shared)="trackNext('share')" />
 </div>

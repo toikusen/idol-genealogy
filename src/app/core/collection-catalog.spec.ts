@@ -1,7 +1,9 @@
 import {
+  cardPath,
   buildCatalog, CandidateRow, CardRow, cardsFromFallback, cardsFromRpc, isCardId, packPool,
 } from './collection-catalog';
 import { drawPack } from './collection-draw';
+import { siteUrl } from './public-url.utils';
 import { createRng } from './sukigao-engine';
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -95,5 +97,12 @@ describe('collection catalogue', () => {
     expect(isCardId(uuid(1))).toBeTrue();
     expect(isCardId('../etc')).toBeFalse();
     expect(isCardId(42)).toBeFalse();
+  });
+});
+
+describe('cardPath (IDOL-042)', () => {
+  it('builds the link that opens one card in the book', () => {
+    const id = '00000000-0000-4000-8000-000000000007';
+    expect(siteUrl(cardPath(id))).toBe(`https://idolmaps.com/collection?card=${id}`);
   });
 });
