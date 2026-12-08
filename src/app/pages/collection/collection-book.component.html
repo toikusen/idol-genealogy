@@ -39,27 +39,38 @@
         @if (goals().length) {
           <section class="bk__section" aria-labelledby="bk-goals">
             <h2 id="bk-goals">{{ t.goalsTitle }}</h2>
-            <ul class="bk__goals">
-              @for (g of goals(); track g.kind) {
-                <li class="bk__goal">
+            @for (g of goals(); track g.kind) {
+              <div class="bk__goal">
+                <div class="bk__goalhead">
                   <span class="bk__gname">{{ t.goalName[g.kind] }}</span>
                   @if (g.next; as next) {
                     <span class="bk__gnum">{{ t.goalNext(g.value, next.threshold) }}</span>
-                    <span class="cx-bar"><i [style.width.%]="(g.value / next.threshold) * 100"></i></span>
                   } @else {
                     <span class="bk__done">{{ t.goalAllDone }}</span>
-                    <span class="cx-bar"><i style="width: 100%"></i></span>
                   }
-                  <ol class="bk__tiers">
-                    @for (tier of g.tiers; track tier.threshold) {
-                      <li [class.is-reached]="tier.reached">
-                        <span class="bk__tick" aria-hidden="true">{{ tier.reached ? '✓' : '' }}</span>{{ t.goalTier(g.kind, tier.threshold, tier.all) }}<span class="cx-sr">，{{ tier.reached ? t.goalTierDone : t.goalTierOpen }}</span>
-                      </li>
-                    }
-                  </ol>
-                </li>
-              }
-            </ul>
+                </div>
+                <!-- The badge wall of /my-contributions: locked badges faded and grey, the current one ringed. -->
+                <ul class="bk__badges">
+                  @for (tier of g.tiers; track tier.threshold) {
+                    <li class="bk__badge" [class.is-locked]="!tier.reached" [class.is-current]="tier === g.current">
+                      <span class="bk__badgepic">
+                        <picture>
+                          <source type="image/webp" [attr.srcset]="tier.badge.image + '.webp'">
+                          <img [src]="tier.badge.image + '.png'" alt="" width="80" height="80" loading="lazy">
+                        </picture>
+                      </span>
+                      <span class="bk__badgename">{{ tier.badge.name }}</span>
+                      <span class="bk__badgetier">{{ t.goalTier(g.kind, tier.threshold, tier.all) }}</span>
+                      <span class="cx-sr">，{{ tier.reached ? (tier === g.current ? t.badgeCurrent : t.goalTierDone) : t.badgeLocked }}</span>
+                    </li>
+                  }
+                </ul>
+                @if (g.next; as next) {
+                  <span class="cx-bar"><i [style.width.%]="(g.value / next.threshold) * 100"></i></span>
+                  <p class="bk__goalnext">{{ t.goalRemaining(g.kind, g.value, next.badge.name, next.threshold - g.value) }}</p>
+                }
+              </div>
+            }
           </section>
         }
 

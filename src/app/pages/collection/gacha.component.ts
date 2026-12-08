@@ -8,7 +8,7 @@ import { AnalyticsService } from '../../core/analytics.service';
 import { Catalog, CollectionCard, isCardId, packPool } from '../../core/collection-catalog';
 import { CollectionCatalogService } from '../../core/collection-catalog.service';
 import { drawPack, PACK_SIZE } from '../../core/collection-draw';
-import { goalsReached, ReachedGoal } from '../../core/collection-goals';
+import { goalsReached, ReachedGoal, thresholdParam } from '../../core/collection-goals';
 import { NextDestination, PackFunnel } from '../../core/collection-funnel';
 import {
   advance, allRevealed, closeFlow, IDLE_FLOW, OpenFlowState, revealAll, revealCard, showResults, skipToReveal, startOpening,
@@ -27,6 +27,8 @@ const CARD_PHOTO_WIDTH = 720;
 /** Same breakpoint as gacha.component.css: below it the reveal shows one card at a time. */
 const NARROW = '(max-width: 699px)';
 const SWIPE_PX = 40;
+/** The unlock dialog waits for the results FLIP (420 ms + stagger). */
+const BADGE_DELAY_MS = 600;
 
 export interface GroupProgress { id: string; name: string; have: number; total: number }
 
@@ -133,6 +135,9 @@ export class GachaComponent implements OnDestroy {
   protected readonly touchedGroups = signal<GroupProgress[]>([]);
   /** Collection goals this pack has just reached (IDOL-040). */
   protected readonly reachedGoals = signal<ReachedGoal[]>([]);
+  /** The badge on show in the unlock dialog (IDOL-043), -1 when none. */
+  protected readonly badgeIndex = signal(-1);
+  protected readonly badgeShown = computed(() => this.reachedGoals()[this.badgeIndex()] ?? null);
   /** Snapshotted with stageTitle when the pack opens, so a later ?group= change cannot split link and image. */
   protected readonly sharePath = signal('/gacha');
 
@@ -145,6 +150,7 @@ export class GachaComponent implements OnDestroy {
   private readonly soloBtn = viewChild<ElementRef<HTMLElement>>('soloBtn');
   private readonly summaryEl = viewChild<ElementRef<HTMLElement>>('summaryEl');
   private readonly groupDialog = viewChild<ElementRef<HTMLDialogElement>>('groupDialog');
+  private readonly badgeDialog = viewChild<ElementRef<HTMLDialogElement>>('badgeDialog');
   protected readonly zoom = viewChild.required(CollectionZoomComponent);
   protected readonly isNewCard = (id: string) => this.newIds().has(id);
 
@@ -286,6 +292,8 @@ export class GachaComponent implements OnDestroy {
     this.saved.set(result.saved);
     this.touchedGroups.set(this.progressFor(ids, before));
     this.reachedGoals.set(this.goalsFor(before));
+    this.badgeIndex.set(-1);
+    this.badgeDialog()?.nativeElement.close();
 
     const mode = motionMode(this.reducedMotion, this.storage.doc().settings.fast);
     const motion = MOTION[mode];
@@ -584,12 +592,46 @@ export class GachaComponent implements OnDestroy {
     this.onAllRevealed = null;
   }
 
+  /** Opens the unlock dialog on badge `i`, if the results are still up. */
+  private async showBadge(i: number): Promise<void> {
+    const dialog = this.badgeDialog()?.nativeElement;
+    if (!dialog || this.flow().phase !== 'results' || !this.reachedGoals()[i]) return;
+    this.badgeIndex.set(i);
+    // Open once the badge is rendered, so the dialog has its button to focus.
+    await nextFrame();
+    if (this.badgeIndex() !== i || this.flow().phase !== 'results') return;
+    if (!dialog.open) dialog.showModal();
+    this.focusBadgeButton();
+  }
+
+  private focusBadgeButton(): void {
+    this.badgeDialog()?.nativeElement.querySelector<HTMLElement>('.cx-badge__ok')?.focus();
+  }
+
+  /** "Next badge", or "got it" on the last one. Several badges from one pack come one after another. */
+  protected nextBadge(): void {
+    const next = this.badgeIndex() + 1;
+    if (next < this.reachedGoals().length) {
+      this.badgeIndex.set(next);
+      // The badge's markup is new (its animation replays): put focus back on its button.
+      void nextFrame().then(() => this.focusBadgeButton());
+    } else this.badgeDialog()?.nativeElement.close();
+  }
+
+  /** The dialog closed (button, Esc, a tap outside): back to the results. */
+  protected badgeClosed(): void {
+    this.badgeIndex.set(-1);
+    if (this.flow().phase === 'results') this.summaryEl()?.nativeElement.focus({ preventScroll: true });
+  }
+
   /** Goals this pack has just reached; one collection_goal_reached event each. */
   private goalsFor(before: Readonly<Record<string, unknown>>): ReachedGoal[] {
     const catalog = this.catalog();
     if (!catalog) return [];
     const reached = goalsReached(catalog, before, this.storage.doc().entries);
-    for (const { goal, threshold } of reached) this.analytics.trackEvent('collection_goal_reached', { goal, threshold });
+    for (const { goal, threshold } of reached) {
+      this.analytics.trackEvent('collection_goal_reached', { goal, threshold: thresholdParam(threshold) });
+    }
     return reached;
   }
 
@@ -618,8 +660,12 @@ export class GachaComponent implements OnDestroy {
     const before = this.cardRects();
     this.packLeaving.set(false);
     this.flow.update(showResults);
-    this.announcement.set(COPY.resultsAnnounce(this.cards().map(c => c.name).join('、'), this.newCount()));
+    const badges = this.reachedGoals();
+    this.announcement.set(COPY.resultsAnnounce(this.cards().map(c => c.name).join('、'), this.newCount())
+      + (badges.length ? COPY.badgesAnnounce(badges.map(b => b.badge.name).join('、')) : ''));
     void nextFrame().then(() => this.summaryEl()?.nativeElement.focus({ preventScroll: true }));
+    // A badge comes up once the cards have landed (the FLIP below takes about half a second).
+    if (badges.length) setTimeout(() => void this.showBadge(0), this.motion().reduced ? 0 : BADGE_DELAY_MS);
     if (this.motion().reduced || before.length === 0) return;
     void nextFrame().then(() => {
       this.cardRects().forEach((after, i) => {

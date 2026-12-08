@@ -39,6 +39,15 @@ test.beforeEach(async ({ context }) => {
   });
 });
 
+// IDOL-043: any pack can unlock a badge (a one-member group is a finished group), and its dialog sits over
+// the results. Tests about something else put it away the way a player would; the badge tests watch it.
+test.beforeEach(async ({ page }) => {
+  if (test.info().title.includes('IDOL-043')) return;
+  await page.addLocatorHandler(page.locator('dialog.cx-badge[open]'), async dialog => {
+    await dialog.locator('.cx-badge__ok').click();
+  }, { noWaitAfter: true });
+});
+
 if (hostMap) {
   test.beforeEach(async ({ context }) => {
     await context.route(/^https?:\/\/idolmaps\.com\//, async route => {
@@ -764,10 +773,16 @@ async function seedPoolCards(page: Page, n: number) {
   return ids;
 }
 
-const shots = process.env['IDOL040_SHOTS'] ?? 'test-results';
+const shots = process.env['COLLECTION_SHOTS'] ?? 'test-results';
+
+/** Every gtag('event', …) call. GA's script is blocked above; the page's own gtag still fills dataLayer. */
+const gaEvents = (page: Page, name: string) => page.evaluate(n => ((window as unknown as { dataLayer?: IArguments[] }).dataLayer ?? [])
+  .map(args => Array.from(args)).filter(a => a[0] === 'event' && a[1] === n).map(a => a[2]), name);
+const settled = (page: Page) => page.waitForFunction(() =>
+  document.getAnimations().every(a => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity));
 
 for (const [label, viewport] of [['1440', DESKTOP], ['390', { width: 390, height: 844 }]] as const) {
-  test(`collection goals at ${label}: a pack that reaches 25 members says so; the book ticks the reached tiers (IDOL-040)`, async ({ page }) => {
+  test(`badges at ${label}: a pack that reaches 25 members unlocks a badge in a dialog; the book shows the badge wall (IDOL-043)`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.addInitScript(() => localStorage.setItem('cookie_consent', 'accepted'));
     expect(await seedPoolCards(page, 24)).toHaveLength(24);
@@ -777,26 +792,57 @@ for (const [label, viewport] of [['1440', DESKTOP], ['390', { width: 390, height
     await skipPackButton(page).click();
     await page.getByRole('button', { name: '跳過', exact: true }).click();
     await expect(stage(page)).toHaveAttribute('data-phase', 'results');
-    const line = stage(page).locator('.cx-goal');
-    await expect(line).toHaveText(/目標達成：收集 25 位成員/);
-    await expect(line).toHaveCount(1);
-    // Skipping turns the cards one by one: let them all land face up before the picture.
-    await expect(stage(page).locator('app-collection-card .is-up')).toHaveCount(5, { timeout: 10_000 });
-    // The class lands before the CSS turn ends: wait for the running transitions, then centre the line.
-    await page.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity));
-    await line.evaluate(el => el.scrollIntoView({ block: 'center' }));
-    await page.screenshot({ path: `${shots}/idol-040-pack-goal-${label}.png` });
+
+    const dialog = page.getByRole('dialog', { name: '初次相遇' });
+    await expect(dialog).toBeVisible({ timeout: 5_000 });
+    await expect(dialog).toContainText('解鎖新徽章');
+    await expect(dialog).toContainText('收集 25 位成員');
+    await expect(dialog.locator('img')).toHaveJSProperty('complete', true);
+    expect(await dialog.locator('img').evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    // Read out with the results, through the stage's one live region.
+    await expect(stage(page).locator('.cx-sr')).toContainText('解鎖徽章：初次相遇');
+    expect(await gaEvents(page, 'collection_goal_reached')).toEqual([{ goal: 'members', threshold: '25' }]);
+    await expect(dialog.getByRole('button', { name: '收下' })).toBeFocused();
+    await settled(page);
+    await page.screenshot({ path: `${shots}/idol-043-pack-badge-${label}.png` });
+
+    await dialog.getByRole('button', { name: '收下' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(stage(page)).toHaveAttribute('data-phase', 'results');
+    await expect(stage(page).locator('.cx-stage__summary')).toBeFocused();
 
     await page.goto('/collection');
     const goals = page.locator('section[aria-labelledby="bk-goals"]');
     await expect(goals.getByRole('heading', { name: '收集目標' })).toBeVisible({ timeout: 30_000 });
     const memberGoal = goals.locator('.bk__goal').first();
     await expect(memberGoal.locator('.bk__gnum')).toHaveText(/^(2[5-9]) \/ 50$/);
-    await expect(memberGoal.locator('.bk__tiers li.is-reached')).toHaveText(['✓25 位，已達成']);
+    await expect(memberGoal.locator('.bk__badge')).toHaveCount(5);
+    await expect(memberGoal.locator('.bk__badge:not(.is-locked) .bk__badgename')).toHaveText(['初次相遇']);
+    await expect(memberGoal.locator('.bk__badge.is-current .bk__badgename')).toHaveText('初次相遇');
+    expect(await memberGoal.locator('.bk__badge.is-locked').first().evaluate(el => getComputedStyle(el).filter)).toBe('grayscale(1)');
+    await expect(memberGoal.locator('.bk__goalnext')).toHaveText(/^目前 2[5-9] 位，距「漸入佳境」還差 2[1-5] 位$/);
     const groupGoal = goals.locator('.bk__goal').nth(1);
-    await expect(groupGoal.locator('.bk__tiers li').first()).toHaveClass(/is-reached/);
+    await expect(groupGoal.locator('.bk__badge').first()).not.toHaveClass(/is-locked/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
-    await goals.evaluate(el => el.scrollIntoView({ block: 'center' }));
-    await page.screenshot({ path: `${shots}/idol-040-book-goals-${label}.png` });
+    for (const img of await goals.locator('img').all()) await img.scrollIntoViewIfNeeded();
+    await goals.evaluate(el => el.scrollIntoView({ block: 'start' }));
+    await page.screenshot({ path: `${shots}/idol-043-book-badges-${label}.png` });
   });
 }
+
+test('reduced motion: the badge dialog comes up still, at once (IDOL-043)', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.addInitScript(() => localStorage.setItem('cookie_consent', 'accepted'));
+  await seedPoolCards(page, 24);
+  await page.reload();
+  await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
+  await openButton(page).click();
+  await tearButton(page).click();
+  await page.getByRole('button', { name: '全部翻開' }).click();
+  const dialog = page.getByRole('dialog', { name: '初次相遇' });
+  await expect(dialog).toBeVisible({ timeout: 10_000 });
+  expect(await dialog.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(stage(page)).toHaveAttribute('data-phase', 'results');
+});
