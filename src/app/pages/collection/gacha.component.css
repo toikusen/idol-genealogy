@@ -37,6 +37,13 @@
 .cx-cta .cx-btn--primary { flex: 1 1 auto; min-width: 0; }
 .cx-cta .cx-btn { padding: 0 16px; white-space: nowrap; }
 
+/* Back to the main site (IDOL-041); the negative margin lines the house up with the page edge. */
+.cx-home {
+  display: inline-flex; flex: none; align-items: center; justify-content: center;
+  width: 44px; height: 44px; margin-left: -10px; border-radius: 999px; color: inherit;
+}
+.cx-home:hover { background: rgba(33, 27, 56, 0.06); }
+.cx-home:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .cx-switch { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px 0 8px; font-size: 14px; white-space: nowrap; cursor: pointer; }
 .cx-switch input { width: 18px; height: 18px; accent-color: var(--ink); }
 .cx-head__sound { position: relative; margin-left: auto; margin-right: -4px; }
@@ -46,6 +53,9 @@
 @media (max-width: 419px) {
   .cx-head { gap: 6px; padding-left: 12px; padding-right: 12px; }
   .cx-head .cx-book { padding: 0 12px; }
+  /* IDOL-041: the house needs about 40 px; the brand gives it back so 收藏冊・128 still fits at 360. */
+  .cx-head .cx-home { margin-left: -12px; }
+  .cx-head .cx-brand strong { font-size: 18px; letter-spacing: 0.06em; }
   .cx-head__sound { justify-content: center; min-width: 44px; padding: 0; margin-right: 0; border-radius: 999px; }
   .cx-head__sound input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
   .cx-head__sound:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }

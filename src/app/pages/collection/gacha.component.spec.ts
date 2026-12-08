@@ -259,3 +259,25 @@ describe('GachaComponent collection goals and badges (IDOL-040, IDOL-043)', () =
     expect(c.badgeIndex()).toBe(-1);
   });
 });
+
+describe('GachaComponent way home (IDOL-041)', () => {
+  it('links back to the Idol Maps home page from the header, ahead of the brand', () => {
+    TestBed.configureTestingModule({
+      imports: [GachaComponent],
+      providers: [
+        provideRouter([]),
+        { provide: SeoService, useValue: { setPage: () => {}, setRobotsNoIndex: () => {} } },
+        { provide: CollectionCatalogService, useValue: { load: () => new Promise(() => {}) } },
+        { provide: AnalyticsService, useValue: { trackEvent: () => {} } },
+      ],
+    });
+    const fixture = TestBed.createComponent(GachaComponent);
+    fixture.detectChanges();
+    const head = (fixture.nativeElement as HTMLElement).querySelector('.cx-head')!;
+    const home = head.querySelector<HTMLAnchorElement>('a.cx-home')!;
+    expect(home.getAttribute('href')).toBe('/');
+    expect(home.getAttribute('aria-label')).toBe('回 Idol Maps 首頁');
+    expect(head.firstElementChild).toBe(home);
+    fixture.destroy();
+  });
+});
