@@ -56,8 +56,10 @@ describe('CollectionDetailComponent close-up foil (IDOL-026)', () => {
     const { fixture } = open(ENTRY);
     let closed = 0;
     fixture.componentInstance.closed.subscribe(() => closed++);
+    const dialog = (fixture.nativeElement as HTMLElement).querySelector('dialog')!;
+    const fired = new Promise(r => dialog.addEventListener('close', r, { once: true })); // queued, not synchronous
     fixture.componentInstance.close();
-    await new Promise(r => setTimeout(r)); // the dialog's close event is queued
+    await fired;
     expect(closed).toBe(1);
     fixture.destroy();
   });
