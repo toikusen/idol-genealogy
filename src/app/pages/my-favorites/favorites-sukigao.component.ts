@@ -6,6 +6,7 @@ import { SukigaoCandidate, SukigaoUserResult } from '../../models';
 import { SupabaseImgPipe } from '../../shared/supabase-img.pipe';
 import { FavoriteToggleComponent } from '../../shared/favorite-toggle/favorite-toggle.component';
 import { renderShareImage } from '../sukigao/sukigao-share-image';
+import { canShareFile, downloadBlob, shareImageFile } from '../../shared/share-utils';
 
 const MEDALS = ['🥇', '🥈', '🥉'];
 const MOST_PICKED_LIMIT = 6;
@@ -255,22 +256,8 @@ export class FavoritesSukigaoComponent implements OnInit {
     try {
       const blob = await renderShareImage(r.member_ids.map(id => this.face(id)), 'idolmaps.com/sukigao');
       const file = new File([blob], 'idolmaps-顏控9選.png', { type: 'image/png' });
-      if (typeof navigator !== 'undefined' && navigator.canShare?.({ files: [file] })) {
-        try {
-          await navigator.share({ files: [file], title: '我的台灣地偶顏控9選' });
-          return;
-        } catch (err) {
-          if (err instanceof DOMException && err.name === 'AbortError') return;
-        }
-      }
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = file.name;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      if (canShareFile(file) && (await shareImageFile(file)) !== 'failed') return;
+      downloadBlob(blob, file.name);
     } catch {
       this.showToast('圖片產生失敗，請稍後再試');
     } finally {
