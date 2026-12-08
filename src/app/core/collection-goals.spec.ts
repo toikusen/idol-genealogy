@@ -8,6 +8,7 @@ const ids = (from: number, to: number) => Array.from({ length: to - from + 1 }, 
 const catalog = (pool: string[], groups: string[][] = []): Catalog => ({
   cards: new Map(),
   pool,
+  allPool: pool,
   groups: groups.map((cardIds, i) => ({ id: id(9000 + i), name: `G${i}`, cardIds })),
   source: 'rpc',
 });
@@ -147,5 +148,16 @@ describe('collection goals', () => {
       expect(thresholdParam(25)).toBe('25');
       expect(thresholdParam('all')).toBe('all');
     });
+  });
+});
+
+describe('collection goals with the 包含畢業 scope (IDOL-046)', () => {
+  it('a graduated card in allPool, collected or not, never moves a goal: the denominators stay current', () => {
+    const c: Catalog = { ...catalog(ids(1, 25), [ids(1, 2)]), allPool: [...ids(1, 25), id(99)] };
+    const without = collectionGoals(c, own(ids(1, 24)));
+    const withGraduated = collectionGoals(c, own([...ids(1, 24), id(99)]));
+    expect(withGraduated).toEqual(without);
+    expect(withGraduated[0].total).toBe(25);
+    expect(reached(c, own(ids(1, 24)), own([...ids(1, 24), id(99)]))).toEqual([]);
   });
 });

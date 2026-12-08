@@ -51,6 +51,21 @@
       <button type="button" class="cx-btn" [disabled]="!ready()" (click)="open(1)">{{ t.openOne }}</button>
     </div>
 
+    <!-- Under the open buttons, so a first visit's cookie banner still leaves them clear (IDOL-046). -->
+    @if (packKind() === 'all' && catalog(); as c) {
+      <div class="cx-scope">
+        <span class="cx-scope__label" id="cx-scope-label">{{ t.scope }}</span>
+        <div class="cx-seg" role="radiogroup" aria-labelledby="cx-scope-label">
+          <button type="button" role="radio" class="cx-seg__opt" [attr.aria-checked]="scope() === 'current'" (click)="scope.set('current')">
+            {{ t.scopeCurrent }}<small>{{ t.scopeCount(c.pool.length) }}</small>
+          </button>
+          <button type="button" role="radio" class="cx-seg__opt" [attr.aria-checked]="scope() === 'all'" (click)="scope.set('all')">
+            {{ t.scopeAll }}<small>{{ t.scopeCount(c.allPool.length) }}</small>
+          </button>
+        </div>
+      </div>
+      @if (scope() === 'all') { <p class="cx-note cx-scope__note">{{ t.scopeNote }}</p> }
+    }
     <p class="cx-pool" aria-live="polite">
       @switch (loadState()) {
         @case ('loading') { {{ t.loading }} }

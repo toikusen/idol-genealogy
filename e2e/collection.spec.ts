@@ -1085,3 +1085,76 @@ for (const [device, viewport] of [['desktop', DESKTOP], ['phone', PHONE]] as con
     expect(errors).toEqual([]);
   });
 }
+
+for (const [label, viewport] of [['1440', DESKTOP], ['390', { width: 390, height: 844 }]] as const) {
+  test(`scope at ${label}: 現役 by default, 包含畢業 draws graduated members, goals stay current, a new visit is 現役 again (IDOL-046)`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.setViewportSize(viewport);
+    await seedRandom(page, 46);
+    await page.goto('/gacha');
+    await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
+    const rows = await page.evaluate(async () =>
+      (await (await fetch('/api/sukigao-candidates')).json()) as { id: string; photo_url: string | null; is_current?: boolean | null }[]);
+    const withPhoto = rows.filter(r => r.photo_url?.trim());
+    const current = new Set(withPhoto.filter(r => r.is_current !== false).map(r => r.id));
+    const former = new Set(withPhoto.filter(r => r.is_current === false).map(r => r.id));
+    expect(former.size).toBeGreaterThan(0);
+
+    const scope = page.getByRole('radiogroup', { name: '範圍' });
+    const now = scope.getByRole('radio', { name: /現役成員/ });
+    const all = scope.getByRole('radio', { name: /包含畢業/ });
+    await expect(now).toHaveAttribute('aria-checked', 'true');
+    // The page's counts can differ from the raw rows by test records only (isPublicMemberRecord).
+    const count = async (radio: typeof now) => Number((await radio.textContent())!.match(/(\d+)\s*位/)![1]);
+    expect(await count(now)).toBeLessThanOrEqual(current.size);
+    expect(await count(all)).toBeGreaterThan(await count(now));
+    expect(await count(all) - await count(now)).toBeLessThanOrEqual(former.size);
+    await expect(page.locator('.cx-pool')).toContainText(`${await count(now)} 位成員`);
+    await page.screenshot({ path: `${shots}/idol-046-gacha-current-${label}.png` });
+
+    await all.click();
+    await expect(all).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('.cx-pool')).toContainText(`${await count(all)} 位成員`);
+    await expect(page.locator('.cx-scope__note')).toContainText('收集目標與徽章只算現役成員');
+    // Nothing on the switch row runs off a phone screen.
+    for (const box of await page.locator('.cx-scope').evaluateAll(els => els.map(e => e.getBoundingClientRect())))
+      expect(box.right).toBeLessThanOrEqual(viewport.width);
+    await page.screenshot({ path: `${shots}/idol-046-gacha-all-${label}.png` });
+
+    // About 38 % of the 包含畢業 pool is graduated: a few packs of 5 find one (0.62^25 < 1e-5 to miss).
+    let drawn: string[] = [];
+    for (let i = 0; i < 5 && !drawn.some(id => former.has(id)); i++) {
+      await (i === 0 ? openButton(page) : page.getByRole('button', { name: '再開一包' })).click();
+      await expect(stage(page)).toHaveAttribute('data-phase', 'sealed', { timeout: 10_000 });
+      await skipPackButton(page).click();
+      await page.getByRole('button', { name: '跳過', exact: true }).click();
+      await expect(stage(page)).toHaveAttribute('data-phase', 'results');
+      drawn = Object.keys((await stored(page)).entries);
+    }
+    const graduated = drawn.filter(id => former.has(id));
+    expect(graduated.length).toBeGreaterThan(0);
+    // A graduated card is labelled as one, never SOLO.
+    const labels = await stage(page).locator('.cx-slot').evaluateAll(els => els.map(e => e.getAttribute('aria-label') ?? ''));
+    expect(labels.join()).not.toContain('SOLO）');
+    const opens = await gaEvents(page, 'pack_open') as { scope?: string; pack_type?: string }[];
+    expect(opens.length).toBeGreaterThan(0);
+    expect(opens.every(e => e.scope === 'all' && e.pack_type === 'all')).toBe(true);
+    expect((await gaEvents(page, 'pack_open_success') as { scope?: string }[]).every(e => e.scope === 'all')).toBe(true);
+    await page.screenshot({ path: `${shots}/idol-046-results-all-${label}.png` });
+
+    // The book: the members goal and the header still count current cards only.
+    const ownedCurrent = drawn.filter(id => current.has(id)).length;
+    await page.goto('/collection');
+    await expect(page.locator('.bk__stats strong').first()).toHaveText(String(ownedCurrent), { timeout: 30_000 });
+    await expect(page.locator('.bk__gnum').first()).toContainText(`${ownedCurrent}`);
+    await page.screenshot({ path: `${shots}/idol-046-book-${label}.png` });
+
+    // A new visit starts at 現役 again.
+    await page.goto('/gacha');
+    await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
+    await expect(page.getByRole('radiogroup', { name: '範圍' }).getByRole('radio', { name: /現役成員/ })).toHaveAttribute('aria-checked', 'true');
+    expect(supabase.blocked).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+}

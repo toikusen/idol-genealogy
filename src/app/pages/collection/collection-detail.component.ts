@@ -7,7 +7,7 @@ import { cardPath, CollectionCard } from '../../core/collection-catalog';
 import { CollectionEntry } from '../../core/collection-store';
 import { CollectionCardComponent } from './collection-card.component';
 import { CollectionShareComponent } from './collection-share.component';
-import { COPY } from './collection.copy';
+import { COPY, groupLabel } from './collection.copy';
 
 /**
  * One card, large, with the way out to the idol's own pages. The card is
@@ -60,7 +60,7 @@ export class CollectionDetailComponent {
   protected readonly missing = signal(false);
   /** The dialog closed, however it was closed. */
   readonly closed = output<void>();
-  protected readonly groupNames = computed(() => this.card()?.groups.map(g => g.name).join(' / ') || COPY.solo);
+  protected readonly groupNames = computed(() => (this.card() ? groupLabel(this.card()!) : ''));
 
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private readonly analytics = inject(AnalyticsService);

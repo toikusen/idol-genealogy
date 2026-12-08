@@ -15,12 +15,14 @@ export interface CollectionCard {
   roman: string | null;
   /** Current groups, name order. Empty for solo members and for members who are no longer current. */
   groups: readonly { id: string; name: string }[];
+  /** Last group of a member who is no longer current, when the source knows it (fallback only). */
+  formerGroup?: string | null;
   /** Normalised `#rrggbb`, or null when the member has no (usable) colour. */
   color: string | null;
   colorName: string | null;
   /** Null when there is no photo or the card is disabled (taken down). */
   photo: string | null;
-  /** Current member (same rule as 顏控9選): only current cards are drawn. */
+  /** Current member (same rule as 顏控9選). Non-current cards are drawn only in the 包含畢業 scope. */
   isCurrent: boolean;
   /** Disabled cards are never drawn and never show their photo. */
   active: boolean;
@@ -36,8 +38,10 @@ export interface CatalogGroup {
 
 export interface Catalog {
   cards: ReadonlyMap<string, CollectionCard>;
-  /** Every drawable card id: current, active, with a photo. */
+  /** Every drawable card id: current, active, with a photo. Goals and the book count this pool. */
   pool: readonly string[];
+  /** The 包含畢業 scope: every active card with a photo, current or not (顏控9選's 包含畢業 set). */
+  allPool: readonly string[];
   /** Groups with at least one drawable card, in a neutral (name) order. */
   groups: readonly CatalogGroup[];
   /** 'rpc' once migration 122 is live; 'fallback' reads the 顏控9選 candidates. */
@@ -94,6 +98,7 @@ export function cardsFromRpc(rows: readonly CardRow[]): CollectionCard[] {
       name: r.name.trim(),
       roman: r.name_roman,
       groups: uniqueGroups(ids.map((id, i) => ({ id, name: names[i] ?? '' })).filter(g => isCardId(g.id) && g.name)),
+      formerGroup: null,
       color: normalizeMemberColor(r.color),
       colorName: r.color_name?.trim() || null,
       photo: active ? cleanPhoto(r.photo_url) : null,
@@ -129,6 +134,7 @@ export function cardsFromFallback(
       name: r.name.trim(),
       roman: r.name_roman,
       groups,
+      formerGroup: isCurrent ? null : r.group_names?.[0]?.trim() || null,
       color: normalizeMemberColor(r.color),
       colorName: colorNames.get(r.id)?.trim() || null,
       photo: cleanPhoto(r.photo_url),
@@ -139,7 +145,10 @@ export function cardsFromFallback(
   });
 }
 
-export const isDrawable = (card: CollectionCard) => card.isCurrent && card.active && !!card.photo;
+export type PoolScope = 'current' | 'all';
+
+const hasCard = (card: CollectionCard) => card.active && !!card.photo;
+export const isDrawable = (card: CollectionCard) => card.isCurrent && hasCard(card);
 
 export function buildCatalog(cards: readonly CollectionCard[], source: Catalog['source']): Catalog {
   const byId = new Map(cards.map(c => [c.id, c]));
@@ -155,14 +164,18 @@ export function buildCatalog(cards: readonly CollectionCard[], source: Catalog['
   return {
     cards: byId,
     pool,
+    allPool: [...byId.values()].filter(hasCard).map(c => c.id),
     groups: [...groups].map(([id, g]) => ({ id, ...g })).sort((a, b) => a.name.localeCompare(b.name, 'ja')),
     source,
   };
 }
 
-/** The pool a pack draws from: everyone, or one group. Unknown group → empty. */
-export function packPool(catalog: Catalog, groupId: string | null): readonly string[] {
-  if (!groupId) return catalog.pool;
+/**
+ * The pool a pack draws from: everyone in the scope, or one group. A group pack is always its current
+ * members, whatever the scope. Unknown group → empty.
+ */
+export function packPool(catalog: Catalog, groupId: string | null, scope: PoolScope = 'current'): readonly string[] {
+  if (!groupId) return scope === 'all' ? catalog.allPool : catalog.pool;
   return catalog.groups.find(g => g.id === groupId)?.cardIds ?? [];
 }
 

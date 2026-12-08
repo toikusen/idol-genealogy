@@ -7,7 +7,7 @@ import { CollectionCard } from '../../core/collection-catalog';
 import { isSquarePhoto } from '../../core/storage.service';
 import { SupabaseImgPipe } from '../../shared/supabase-img.pipe';
 import { FlipFx } from './collection-motion';
-import { COPY } from './collection.copy';
+import { COPY, groupLabel } from './collection.copy';
 
 /** Waits before each retry of a photo that failed to load. */
 export const RETRY_MS = [1500, 4000] as const;
@@ -121,7 +121,7 @@ export class CollectionCardComponent implements OnDestroy {
   protected readonly disc = computed(() => isDiscPhoto(this.card().photo));
   /** Past ~10 full-width glyphs the name drops from 21 px to 18 px (at the 250 px reference width). */
   protected readonly longName = computed(() => printedWidth(this.card().name) > 10);
-  protected readonly groupLabel = computed(() => this.card().groups.map(g => g.name).join(' / ') || COPY.solo);
+  protected readonly groupLabel = computed(() => groupLabel(this.card()));
   /** A two-line name over a long group name: the reading moves to the detail view. */
   protected readonly hideRoman = computed(() =>
     printedWidth(this.card().name) > 12 && printedWidth(this.groupLabel()) > 11);
