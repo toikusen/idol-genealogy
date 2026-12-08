@@ -7,13 +7,29 @@ import { SeoService } from '../../core/seo.service';
 import { fakeSoundEnv } from './collection-sound.spec';
 import { MOTION } from './collection-motion';
 import { PackSound } from './collection-sound';
-import { GachaComponent, sharePathFor } from './gacha.component';
+import { GachaComponent, sharePathFor, untilted } from './gacha.component';
 
 describe('sharePathFor', () => {
   it('links the pack that was opened, not whatever the address bar says later', () => {
     const id = '00000000-0000-4000-8000-000000000001';
     expect(sharePathFor('all')).toBe('/gacha');
     expect(sharePathFor(id)).toBe(`/gacha?group=${id}`);
+  });
+});
+
+describe('untilted (IDOL-035)', () => {
+  it('keeps the centre of a tilted box and takes its layout size', () => {
+    const el = document.createElement('div');
+    el.style.cssText = 'position: fixed; left: 100px; top: 50px; width: 200px; height: 328px; transform: rotate(-3deg)';
+    document.body.append(el);
+    const tilted = el.getBoundingClientRect();
+    const r = untilted(el);
+    el.remove();
+    expect(tilted.width).toBeGreaterThan(210);
+    expect(r.width).toBe(200);
+    expect(r.height).toBe(328);
+    expect(r.x + r.width / 2).toBeCloseTo(200, 1);
+    expect(r.y + r.height / 2).toBeCloseTo(214, 1);
   });
 });
 
