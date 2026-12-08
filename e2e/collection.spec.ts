@@ -1179,7 +1179,8 @@ for (const [label, viewport] of [['1440', DESKTOP], ['390', { width: 390, height
     await expect(page.locator('.cx-pool')).toContainText(`已收藏 0 / ${await count(now)}`);
     // The shots show the switch and the progress line, so the first-visit cookie banner goes first.
     await page.getByRole('button', { name: '我了解，繼續瀏覽' }).click();
-    await page.locator('.cx-pool').scrollIntoViewIfNeeded();
+    // Centred, so the progress line clears the corner buttons on a phone.
+    await page.locator('.cx-pool').evaluate(el => el.scrollIntoView({ block: 'center' }));
     await page.screenshot({ path: `${shots}/idol-046-gacha-current-${label}.png` });
 
     await all.click();
@@ -1191,6 +1192,7 @@ for (const [label, viewport] of [['1440', DESKTOP], ['390', { width: 390, height
     // Nothing on the switch row runs off a phone screen.
     for (const box of await page.locator('.cx-scope').evaluateAll(els => els.map(e => e.getBoundingClientRect())))
       expect(box.right).toBeLessThanOrEqual(viewport.width);
+    await page.locator('.cx-pool').evaluate(el => el.scrollIntoView({ block: 'center' }));
     await page.screenshot({ path: `${shots}/idol-046-gacha-all-${label}.png` });
 
     // About 38 % of the 包含畢業 pool is graduated: a few packs of 5 find one (0.62^25 < 1e-5 to miss).
