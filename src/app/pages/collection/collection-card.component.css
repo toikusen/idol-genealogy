@@ -351,6 +351,57 @@
 .is-up[data-fx='debut'][data-foil] .new { animation-delay: 0.8s, var(--foil-delay); }
 @keyframes label-pass { 0%, 66% { background-position: 100% 0; } 92%, 100% { background-position: 0% 0; } }
 
+/* ── Sheen on the back (IDOL-037, owner's pick: A sweep + C landing flash) ──
+   Laid over the art, never into it: the back's own colours, pattern and finish stay as painted. Only transform
+   and opacity animate (the gradients are fixed), so both layers stay on the compositor.
+   Landing: the flash first (520 ms in, gone by 1.22 s), then one sweep (1.24 s in, 0.9 s), so the two lights
+   never sit on the card together. Waiting face down: a sweep every 4.2 s, the next card 0.26 s later.
+   Turning the card drops both. Plain white over the art: soft-light vanished on the pale pearl. */
+.back::before,
+.flash {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+}
+
+/* Sweep: a narrow band, three times the card tall so its slant never shows an end. */
+.back::before {
+  top: -100%;
+  bottom: -100%;
+  left: 0;
+  width: 46%;
+  background: linear-gradient(90deg, #fff0 10%, #fff3 30%, #fffaf38c 46%, #ffffffd9 50%, #fffaf38c 54%, #fff3 70%, #fff0 90%);
+  transform: translateX(-120%) rotate(16deg);
+}
+/* Landing: one pass, after the flash. :not([data-idle]) keeps it off the idle rule's way; :not(.is-up) keeps a
+   turning card (idle dropped, still in the reveal phase) from replaying it, as the glass once did (PR #10). */
+:host-context(.cx-stage[data-phase='reveal']) .card:not([data-idle]):not(.is-up) .back::before {
+  animation: sweep-once 900ms 1240ms cubic-bezier(0.45, 0, 0.3, 1) both;
+}
+.card[data-idle] .back::before { animation: sweep 4.2s calc(var(--i, 0) * 260ms + 1.4s) infinite; }
+@keyframes sweep-once {
+  from { opacity: 1; transform: translateX(-120%) rotate(16deg); }
+  to { opacity: 1; transform: translateX(240%) rotate(16deg); }
+}
+@keyframes sweep {
+  0% { opacity: 1; transform: translateX(-120%) rotate(16deg); animation-timing-function: cubic-bezier(0.45, 0, 0.3, 1); }
+  /* The pass takes the first 0.9 s of the 4.2 s round. */
+  21.4%, 100% { opacity: 1; transform: translateX(240%) rotate(16deg); }
+}
+
+/* Flash: a white bloom from the centre as the card lands. */
+.flash {
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 50%, #ffffffe6 0%, #fffaf299 24%, #fff0 64%);
+}
+:host-context(.cx-stage[data-phase='reveal']) .card:not([data-idle]):not(.is-up) .flash { animation: flash 700ms 520ms ease-out both; }
+@keyframes flash {
+  0% { opacity: 0; transform: scale(0.6); }
+  18% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.25); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   /* No rotation: the faces swap with a short fade instead. */
   .inner, .is-up .inner, .is-tilt .tilt { transform: none; transition: none; }
@@ -358,6 +409,8 @@
   .back { transition: opacity 120ms linear; }
   .card, .back::after, .front::before, .front::after { animation: none !important; }
   .omen, .burst, .mote { display: none; }
+  /* IDOL-037: no sheen, no flash; the back is the still art. */
+  .back::before, .flash { display: none; }
   .photo.is-loading .photo__empty svg { animation: none; }
   .is-up .front { opacity: 1; }
   .is-up .back { opacity: 0; }

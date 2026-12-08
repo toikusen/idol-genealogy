@@ -196,3 +196,76 @@ describe('CollectionCardComponent back (IDOL-036)', () => {
     fixture.destroy();
   });
 });
+
+describe('CollectionCardComponent sheen (IDOL-037: A sweep + C landing flash)', () => {
+  /** A card on the opening stage in the reveal phase, as the gacha page lays it out. */
+  const onStage = (inputs: Record<string, unknown>) => {
+    const fixture = TestBed.createComponent(CollectionCardComponent);
+    fixture.componentRef.setInput('card', CARD);
+    for (const [k, v] of Object.entries(inputs)) fixture.componentRef.setInput(k, v);
+    fixture.detectChanges();
+    const stage = document.createElement('div');
+    stage.className = 'cx-stage';
+    stage.dataset['phase'] = 'reveal';
+    stage.appendChild(fixture.nativeElement);
+    document.body.appendChild(stage);
+    const back = (fixture.nativeElement as HTMLElement).querySelector('.back')!;
+    return {
+      sweep: getComputedStyle(back, '::before'),
+      flash: getComputedStyle(back.querySelector('.flash')!),
+      done: () => { fixture.destroy(); stage.remove(); },
+    };
+  };
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const secs = (t: string) => parseFloat(t);
+
+  it('lands with the flash first, then one sweep, never both at once', () => {
+    if (reduced) return pending('reduced motion here');
+    const { sweep, flash, done } = onStage({ faceUp: false });
+    expect(flash.animationName).toMatch(/flash$/);
+    expect(sweep.animationName).toMatch(/sweep-once$/);
+    expect(secs(flash.animationDelay) + secs(flash.animationDuration)).toBeLessThanOrEqual(secs(sweep.animationDelay));
+    done();
+  });
+
+  it('sweeps again and again while waiting face down, with no flash', () => {
+    if (reduced) return pending('reduced motion here');
+    const { sweep, flash, done } = onStage({ faceUp: false, idle: true });
+    expect(sweep.animationName).toMatch(/sweep$/);
+    expect(sweep.animationIterationCount).toBe('infinite');
+    expect(sweep.animationDuration).toBe('4.2s');
+    expect(flash.animationName).toBe('none');
+    done();
+  });
+
+  it('puts both lights out on a turning card', () => {
+    const { sweep, flash, done } = onStage({ faceUp: true });
+    expect(sweep.animationName).toBe('none');
+    expect(flash.animationName).toBe('none');
+    done();
+  });
+
+  // Angular drops a component's styles once no instance is left: keep one on the page while reading them.
+  it('animates only transform and opacity', () => {
+    const { done } = onStage({});
+    const rules = [...document.styleSheets].flatMap(s => [...s.cssRules])
+      .filter((r): r is CSSKeyframesRule => r instanceof CSSKeyframesRule && /(^|_)(sweep|sweep-once|flash)$/.test(r.name));
+    expect(rules.length).toBe(3);
+    for (const rule of rules) for (const frame of [...rule.cssRules] as CSSKeyframeRule[]) {
+      const props = [...frame.style].filter(p => !p.startsWith('animation-timing-function'));
+      expect(props.every(p => p === 'opacity' || p === 'transform')).withContext(`${rule.name} ${frame.keyText}: ${props}`).toBeTrue();
+    }
+    done();
+  });
+
+  it('switches both off under reduced motion', () => {
+    const { done } = onStage({});
+    const media = [...document.styleSheets].flatMap(s => [...s.cssRules])
+      .filter((r): r is CSSMediaRule => r instanceof CSSMediaRule && r.conditionText.includes('prefers-reduced-motion: reduce'));
+    const off = media.flatMap(m => [...m.cssRules] as CSSStyleRule[])
+      .filter(r => r.style?.display === 'none' && /\.back\[[^\]]+\]::before/.test(r.selectorText) && /\.flash/.test(r.selectorText));
+    expect(off.length).toBe(1);
+    done();
+  });
+});
+
