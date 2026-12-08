@@ -161,6 +161,9 @@ test.describe('desktop', () => {
     await expect(page.getByText('已翻開 1 / 5')).toBeVisible();
     // One shared back for every card: the stained-glass art (IDOL-021).
     expect(await stage(page).locator('.back').nth(1).evaluate(el => getComputedStyle(el).backgroundImage)).toContain('card-back-r2.webp');
+    // IDOL-037: a face-down back carries the light sweep (landing pass or the idle loop); the turned one does not.
+    expect(await stage(page).locator('.back').nth(1).evaluate(el => getComputedStyle(el, '::before').animationName)).toMatch(/sweep/);
+    expect(await stage(page).locator('.back').first().evaluate(el => getComputedStyle(el, '::before').animationName)).toBe('none');
     await page.getByRole('button', { name: '全部翻開' }).click();
     // While the cards turn one by one, the button waits.
     await expect(page.getByRole('button', { name: '全部翻開' })).toBeDisabled();
@@ -354,6 +357,9 @@ test.describe('desktop', () => {
     await tearButton(page).click();
     await expect(stage(page)).toHaveAttribute('data-phase', 'reveal', { timeout: 10_000 });
     await expect(stage(page).locator('.cx-slot').first()).toBeFocused({ timeout: 5_000 });
+    // IDOL-037: no sweep and no landing flash on the backs.
+    expect(await stage(page).locator('.back').first().evaluate(el => [getComputedStyle(el, '::before').display, getComputedStyle(el.querySelector('.flash')!).display]))
+      .toEqual(['none', 'none']);
     await page.keyboard.press('Enter');
     const transform = await stage(page).locator('.inner').first().evaluate(el => getComputedStyle(el).transform);
     expect(transform).toBe('none');

@@ -50,7 +50,7 @@ export const isDiscPhoto = (url: string | null) =>
       }
       <div class="tilt">
         <div class="inner">
-          <div class="face back" aria-hidden="true"></div>
+          <div class="face back" aria-hidden="true"><span class="flash"></span></div>
           <div class="face front">
             <div class="photo" [class.is-disc]="disc()" [class.is-loading]="loading()">
               @if (!missing() && card().photo && !failed()) {
