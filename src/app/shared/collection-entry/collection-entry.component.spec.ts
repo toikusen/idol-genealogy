@@ -49,8 +49,8 @@ describe('CollectionEntryComponent (IDOL-041)', () => {
     return { events, render, mount };
   };
 
-  it('is switched on: the PR waits for IDOL-042 instead of a switch', () => {
-    expect(COLLECTION_ENTRY_ENABLED).toBeTrue();
+  it('is switched off: the owner closed every entry into COLLECTION (IDOL-047)', () => {
+    expect(COLLECTION_ENTRY_ENABLED).toBeFalse();
   });
 
   it('group page: links that group\'s pack once the catalogue says it has someone to draw', async () => {
