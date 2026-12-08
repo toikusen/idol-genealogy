@@ -1,6 +1,7 @@
 import {
   cardPath,
-  buildCatalog, CandidateRow, CardRow, cardsFromFallback, cardsFromRpc, isCardId, OverseasRow, overseasGroups, packPool, taipeiToday,
+  buildCatalog, CandidateRow, CardRow, cardsFromFallback, cardsFromRpc, DisbandedRow, findPackGroup, isCardId, MIN_DISBANDED_PACK,
+  OverseasRow, overseasGroups, packPool, taipeiToday,
 } from './collection-catalog';
 import { drawPack } from './collection-draw';
 import { siteUrl } from './public-url.utils';
@@ -173,6 +174,55 @@ describe('collection catalogue', () => {
     expect(isCardId(uuid(1))).toBeTrue();
     expect(isCardId('../etc')).toBeFalse();
     expect(isCardId(42)).toBeFalse();
+  });
+});
+
+describe('disbanded group packs (IDOL-050)', () => {
+  const D1 = uuid(951);
+  const D2 = uuid(952);
+  const TODAY = '2026-12-09';
+  const gone = (n: number, group: string, name: string, disbanded_at: string | null = '2024-01-01', over: Partial<DisbandedRow> = {}): DisbandedRow =>
+    ({ member_id: uuid(n), group_id: group, is_approved: true, groups: { name, disbanded_at }, ...over });
+  const former = (n: number, over: Partial<CardRow> = {}) =>
+    row(n, { is_current: false, group_ids: [], group_names: [], former_group: 'Omega', ...over });
+  const five = [1, 2, 3, 4, 5];
+
+  it('is a whole pack: the threshold is the pack size', () => {
+    expect(MIN_DISBANDED_PACK).toBe(5);
+  });
+
+  it('pools everyone who was ever in the group, current elsewhere or graduated, in name order', () => {
+    const cards = cardsFromRpc([row(1), ...[2, 3, 4, 5, 6].map(n => former(n))]);
+    const rows = [
+      ...[1, 2, 3, 4, 5].map(n => gone(n, D2, 'Omega')),
+      gone(5, D2, 'Omega'),
+      ...[2, 3, 4, 5, 6].map(n => gone(n, D1, 'Delta')),
+    ];
+    const catalog = buildCatalog(cards, 'rpc', rows, TODAY);
+    expect(catalog.disbanded.map(g => g.name)).toEqual(['Delta', 'Omega']);
+    expect(packPool(catalog, D2)).toEqual(five.map(uuid));
+    expect(findPackGroup(catalog, D2)?.disbanded).toBeTrue();
+    expect(findPackGroup(catalog, G1)?.disbanded).toBeFalse();
+    // Not a current group: the goals never see it.
+    expect(catalog.groups.map(g => g.id)).toEqual([G1]);
+  });
+
+  it('leaves out groups that cannot fill a pack, cards without a photo or taken down, and unapproved rows', () => {
+    const cards = cardsFromRpc([
+      ...[1, 2, 3, 4].map(n => former(n)),
+      former(5, { photo_url: null }),
+      former(6, { card_status: 'disabled' }),
+      former(7),
+    ]);
+    const rows = [...[1, 2, 3, 4, 5, 6].map(n => gone(n, D1, 'Delta')), gone(7, D1, 'Delta', '2024-01-01', { is_approved: false })];
+    expect(buildCatalog(cards, 'rpc', rows, TODAY).disbanded).toEqual([]);
+  });
+
+  it('a group is not disbanded until its disbanded_at day in Taipei', () => {
+    const cards = cardsFromRpc(five.map(n => former(n)));
+    expect(buildCatalog(cards, 'rpc', five.map(n => gone(n, D1, 'Delta', '2026-12-10')), TODAY).disbanded).toEqual([]);
+    expect(buildCatalog(cards, 'rpc', five.map(n => gone(n, D1, 'Delta', '2026-12-09T00:00:00+08:00')), TODAY).disbanded.length).toBe(1);
+    expect(buildCatalog(cards, 'rpc', five.map(n => gone(n, D1, 'Delta', null)), TODAY).disbanded).toEqual([]);
   });
 });
 

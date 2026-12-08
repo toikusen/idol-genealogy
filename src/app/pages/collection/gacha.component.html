@@ -46,6 +46,7 @@
       </label>
     </div>
     @if (unknownGroup()) { <p class="cx-note" role="status">{{ t.unknownGroup }}</p> }
+    @if (disbandedPack()) { <p class="cx-note cx-disbanded__note">{{ t.disbandedPackNote }}</p> }
 
     <div class="cx-cta">
       <button type="button" class="cx-btn cx-btn--primary" [disabled]="!ready()" (click)="open(5)">{{ t.open(packCount() || 5) }}</button>
@@ -105,7 +106,22 @@
             <span>{{ g.name }}</span><small>{{ t.groupCount(g.cardIds.length) }}</small>
           </button>
         </li>
-      } @empty {
+      }
+      @if (filteredDisbanded().length) {
+        <li class="cx-picker__section" role="presentation">
+          <h3 id="cx-picker-disbanded">{{ t.disbandedSection }}</h3>
+          <p>{{ t.disbandedNote }}</p>
+        </li>
+        @for (g of filteredDisbanded(); track g.id) {
+          <li>
+            <button type="button" [attr.aria-current]="g.id === groupId() && packKind() === 'group' ? 'true' : null"
+                    [attr.aria-describedby]="'cx-picker-disbanded'" (click)="pickGroup(g.id)">
+              <span>{{ g.name }}</span><small>{{ t.groupCount(g.cardIds.length) }}</small>
+            </button>
+          </li>
+        }
+      }
+      @if (!filteredGroups().length && !filteredDisbanded().length) {
         <li class="cx-picker__empty">{{ t.noGroupMatch }}</li>
       }
     </ul>

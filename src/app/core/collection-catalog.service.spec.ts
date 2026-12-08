@@ -20,7 +20,8 @@ describe('CollectionCatalogService', () => {
     await expectAsync(service.load()).toBeRejected();
     expect(rpc).toHaveBeenCalledOnceWith('get_collection_cards');
     expect(rpc).not.toHaveBeenCalledWith('get_sukigao_candidates');
-    expect(from).not.toHaveBeenCalled();
+    // Only the disbanded-group history read (IDOL-050), never the fallback's tables.
+    expect(from.calls.allArgs()).toEqual([['history']]);
   });
 });
 

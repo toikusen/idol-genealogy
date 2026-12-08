@@ -16,6 +16,10 @@ export const COPY = {
   searchGroup: '搜尋團體',
   noGroupMatch: '找不到符合的團體',
   groupCount: (n: number) => `${n} 位`,
+  // Disbanded group packs (IDOL-050)
+  disbandedSection: '已解散',
+  disbandedNote: '收錄曾在團內的成員',
+  disbandedPackNote: '已解散團體卡包：收錄曾在這個團體的成員。徽章只算現役成員，已畢業的卡不算進度。',
   open: (n: number) => `開啟 ${n} 張卡包`,
   openOne: '單抽 1 張',
   fast: '快速開包',

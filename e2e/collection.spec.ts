@@ -1,4 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
+import { environment } from '../src/environments/environment';
 
 /** Fixed Math.random sequence (other scripts also draw from it, so packs are not reproducible across runs). */
 const seedRandom = (page: Page, seed: number) => page.addInitScript(s => {
@@ -1211,6 +1212,73 @@ for (const [label, viewport] of [['1440', DESKTOP], ['390', { width: 390, height
     await page.goto('/gacha');
     await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
     await expect(page.getByRole('radiogroup', { name: '範圍' }).getByRole('radio', { name: /現役成員/ })).toHaveAttribute('aria-checked', 'true');
+    expect(supabase.blocked).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+}
+
+for (const [label, viewport] of [['1440', DESKTOP], ['390', { width: 390, height: 844 }]] as const) {
+  test(`disbanded groups at ${label}: their own picker section, a pack of everyone who was in the group, badge note (IDOL-050)`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.setViewportSize(viewport);
+    await page.goto('/gacha');
+    await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
+    await page.getByRole('button', { name: '我了解，繼續瀏覽' }).click();
+
+    await page.locator('.cx-packs .cx-chip').nth(1).click();
+    const section = page.locator('.cx-picker__section');
+    await expect(section.locator('h3')).toHaveText('已解散');
+    // Under every current group, and each disbanded group fills a pack (MIN_DISBANDED_PACK).
+    const items = page.locator('.cx-picker__list > li');
+    const at = await section.evaluate(el => [...el.parentElement!.children].indexOf(el));
+    expect(at).toBeGreaterThan(0);
+    const after = page.locator('.cx-picker__section ~ li button');
+    const names = await after.locator('span').allTextContents();
+    expect(names.length).toBeGreaterThan(0);
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, 'ja')));
+    for (const n of await after.locator('small').allTextContents()) expect(Number(n.match(/\d+/)![0])).toBeGreaterThanOrEqual(5);
+    expect(await items.count()).toBe(at + 1 + names.length);
+    await section.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${shots}/idol-050-picker-${label}.png` });
+
+    const pick = after.first();
+    const name = (await pick.locator('span').textContent())!;
+    await pick.click();
+    await expect(page).toHaveURL(/[?&]group=[0-9a-f-]{36}/);
+    const groupId = new URL(page.url()).searchParams.get('group')!;
+    await expect(page.locator('.cx-packs .cx-chip').nth(1)).toContainText(name);
+    await expect(page.locator('.cx-disbanded__note')).toContainText('徽章只算現役成員');
+    await expect(page.locator('.cx-hero__pack .pack-count')).toHaveText('5 CARDS');
+    await expect(page.getByRole('radiogroup', { name: '範圍' })).toHaveCount(0);
+    await page.locator('.cx-pool').evaluate(el => el.scrollIntoView({ block: 'center' }));
+    await page.screenshot({ path: `${shots}/idol-050-pack-${label}.png` });
+
+    // Everyone drawn was in the group (an approved history row), read straight from the public table.
+    const members = new Set(await page.evaluate(async ({ url, key, id }) => {
+      const res = await fetch(`${url}/rest/v1/history?select=member_id,is_approved&group_id=eq.${id}`, { headers: { apikey: key } });
+      return ((await res.json()) as { member_id: string; is_approved: boolean | null }[]).filter(r => r.is_approved !== false).map(r => r.member_id);
+    }, { url: environment.supabaseUrl, key: environment.supabaseAnonKey, id: groupId }));
+    await openButton(page).click();
+    await expect(stage(page)).toHaveAttribute('data-phase', 'sealed', { timeout: 10_000 });
+    await skipPackButton(page).click();
+    await page.getByRole('button', { name: '跳過', exact: true }).click();
+    await expect(stage(page)).toHaveAttribute('data-phase', 'results');
+    // A fresh book: everything in it came from this pack.
+    const drawn = Object.keys((await stored(page)).entries);
+    expect(drawn.length).toBe(5);
+    for (const id of drawn) expect(members.has(id)).toBe(true);
+    const opens = await gaEvents(page, 'pack_open') as { scope?: string; pack_type?: string }[];
+    expect(opens.at(-1)).toEqual(expect.objectContaining({ pack_type: 'group', scope: 'all' }));
+    // The results FLIP and the card turns settle before the shot.
+    await stage(page).locator('.cx-slot').first().evaluate(el => Promise.all(el.getAnimations({ subtree: true })
+      .filter(a => a.effect?.getTiming().iterations !== Infinity).map(a => a.finished)));
+    await page.waitForTimeout(800);
+    // A card of someone now current elsewhere can still finish a current group (badges as before). Once the
+    // badge delay is over, the assertion lets the locator handler put that dialog away.
+    await page.waitForTimeout(600);
+    await expect(page.locator('dialog.cx-badge[open]')).toHaveCount(0);
+    await page.screenshot({ path: `${shots}/idol-050-results-${label}.png` });
     expect(supabase.blocked).toEqual([]);
     expect(errors).toEqual([]);
   });

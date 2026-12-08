@@ -10,6 +10,7 @@ const catalog = (pool: string[], groups: string[][] = []): Catalog => ({
   pool,
   allPool: pool,
   groups: groups.map((cardIds, i) => ({ id: id(9000 + i), name: `G${i}`, cardIds })),
+  disbanded: [],
   source: 'rpc',
 });
 const own = (list: string[]): Record<string, unknown> => Object.fromEntries(list.map(x => [x, { quantity: 1 }]));

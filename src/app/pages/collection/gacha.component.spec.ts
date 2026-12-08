@@ -92,7 +92,7 @@ describe('GachaComponent sounds (IDOL-032)', () => {
     const fake = fakeSoundEnv({ stored });
     c.sound = new PackSound(fake.env);
     const ids = ['a', 'b', 'c'];
-    c.catalog.set({ cards: new Map(ids.map(id => [id, card(id)])), pool: ids, groups: [], source: 'rpc' });
+    c.catalog.set({ cards: new Map(ids.map(id => [id, card(id)])), pool: ids, groups: [], disbanded: [], source: 'rpc' });
     c.newIds.set(new Set(['b']));
     c.motion.set({ ...MOTION.full, flipStagger: 0 });
     c.flow.set({ phase: 'reveal', cards: ids, revealed: [false, false, false] });
@@ -184,7 +184,7 @@ describe('GachaComponent collection goals and badges (IDOL-040, IDOL-043)', () =
     const c = fixture.componentInstance as any;
     c.catalog.set({
       cards: new Map(), pool: ids, allPool: ids, source: 'rpc',
-      groups: [{ id: 'g', name: 'G', cardIds: ids.slice(0, 2) }, { id: 'h', name: 'H', cardIds: ids.slice(28) }],
+      groups: [{ id: 'g', name: 'G', cardIds: ids.slice(0, 2) }, { id: 'h', name: 'H', cardIds: ids.slice(28) }], disbanded: [],
     });
     events.length = 0;
     return { fixture, c, events };
@@ -306,7 +306,10 @@ describe('GachaComponent 現役／包含畢業 scope (IDOL-046)', () => {
   const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
   const current = [uuid(1), uuid(2)];
   const all = [...current, uuid(3), uuid(4), uuid(5)];
-  const catalog = { cards: new Map(), pool: current, allPool: all, groups: [{ id: uuid(900), name: 'G', cardIds: [uuid(1)] }], source: 'rpc' };
+  const catalog = {
+    cards: new Map(), pool: current, allPool: all, groups: [{ id: uuid(900), name: 'G', cardIds: [uuid(1)] }],
+    disbanded: [{ id: uuid(950), name: 'Gone', cardIds: [uuid(1), uuid(3), uuid(4), uuid(5), uuid(6)] }], source: 'rpc',
+  };
   const setup = async (entries: Record<string, unknown> = {}) => {
     const events: [string, Record<string, unknown>][] = [];
     const commits: { packId: string; cardIds: string[] }[] = [];
@@ -412,6 +415,36 @@ describe('GachaComponent 現役／包含畢業 scope (IDOL-046)', () => {
     c.run?.abort();
     fixture.destroy();
   });
+  it('a disbanded group (IDOL-050): its own picker section, everyone who was in it, the badge note, scope all', async () => {
+    const { fixture, c, el, events, commits } = await setup({ [uuid(3)]: { quantity: 1 } });
+    c.openGroupPicker = () => {};
+    const items = [...el.querySelectorAll('.cx-picker__list li')].map(li => li.textContent!.replace(/\s+/g, ''));
+    expect(items).toEqual(['G1位', '已解散收錄曾在團內的成員', 'Gone5位']);
+    c.pickGroup(uuid(950));
+    fixture.detectChanges();
+    expect(c.disbandedPack()).toBeTrue();
+    expect(c.activePool()).toEqual([uuid(1), uuid(3), uuid(4), uuid(5), uuid(6)]);
+    expect(c.packProgress()).toEqual({ have: 1, total: 5 });
+    expect(el.querySelector('.cx-seg')).toBeNull();
+    expect(el.querySelector('.cx-disbanded__note')?.textContent).toContain('徽章只算現役成員');
+    void c.open(5);
+    expect(commits[0].packId).toBe(uuid(950));
+    expect(events.filter(([e]) => e === 'pack_open').map(([, p]) => [p['pack_type'], p['scope']])).toEqual([['group', 'all']]);
+    c.run?.abort();
+    fixture.destroy();
+  });
+
+  it('searching the picker filters both sections; no match in either shows the empty line', async () => {
+    const { fixture, c, el } = await setup();
+    c.groupQuery.set('gone');
+    fixture.detectChanges();
+    expect([...el.querySelectorAll('.cx-picker__list button span')].map(s => s.textContent)).toEqual(['Gone']);
+    c.groupQuery.set('zzz');
+    fixture.detectChanges();
+    expect(el.querySelector('.cx-picker__section')).toBeNull();
+    expect(el.querySelector('.cx-picker__empty')).not.toBeNull();
+    fixture.destroy();
+  });
 });
 
 describe('GachaComponent badges only for a saved pack (IDOL-049)', () => {
@@ -422,7 +455,7 @@ describe('GachaComponent badges only for a saved pack (IDOL-049)', () => {
     id: ids[24], memberId: ids[24], name: 'Y', roman: null, groups: [{ id: 'g', name: 'G' }], color: null, colorName: null,
     photo: null, isCurrent: true, active: true, shareEligible: true,
   };
-  const catalog = { cards: new Map([[ids[24], card]]), pool: [ids[24]], allPool: [ids[24]], groups: [{ id: 'g', name: 'G', cardIds: [ids[24]] }], source: 'rpc' };
+  const catalog = { cards: new Map([[ids[24], card]]), pool: [ids[24]], allPool: [ids[24]], groups: [{ id: 'g', name: 'G', cardIds: [ids[24]] }], disbanded: [], source: 'rpc' };
   const setup = async (store: () => boolean) => {
     const events: string[] = [];
     let entries = own(ids.slice(0, 24));
@@ -504,7 +537,7 @@ describe('GachaComponent goals after a failed save (IDOL-049 R1)', () => {
       providers: [
         provideRouter([]),
         { provide: SeoService, useValue: { setPage: () => {}, setRobotsNoIndex: () => {} } },
-        { provide: CollectionCatalogService, useValue: { load: () => Promise.resolve({ cards: new Map(), pool: ids, allPool: ids, groups: [], source: 'rpc' }) } },
+        { provide: CollectionCatalogService, useValue: { load: () => Promise.resolve({ cards: new Map(), pool: ids, allPool: ids, groups: [], disbanded: [], source: 'rpc' }) } },
         { provide: AnalyticsService, useValue: { trackEvent: (e: string, p: unknown) => events.push([e, p]) } },
       ],
     });

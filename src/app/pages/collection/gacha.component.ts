@@ -5,7 +5,7 @@ import {
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AnalyticsService } from '../../core/analytics.service';
-import { Catalog, CollectionCard, isCardId, packPool, PoolScope } from '../../core/collection-catalog';
+import { Catalog, CatalogGroup, CollectionCard, findPackGroup, isCardId, packPool, PoolScope } from '../../core/collection-catalog';
 import { CollectionCatalogService } from '../../core/collection-catalog.service';
 import { drawPack, PACK_SIZE } from '../../core/collection-draw';
 import { goalsReached, ReachedGoal, thresholdParam } from '../../core/collection-goals';
@@ -82,21 +82,29 @@ export class GachaComponent implements OnDestroy {
   protected readonly scope = signal<PoolScope>('current');
   protected readonly unknownGroup = signal(false);
   protected readonly groupQuery = signal('');
-  protected readonly group = computed(() => this.catalog()?.groups.find(g => g.id === this.groupId()) ?? null);
+  /** A current group, or a disbanded one (IDOL-050: everyone who was in it, badges unchanged). */
+  protected readonly group = computed(() => {
+    const catalog = this.catalog();
+    return catalog ? findPackGroup(catalog, this.groupId()) : null;
+  });
+  protected readonly disbandedPack = computed(() => this.packKind() === 'group' && !!this.group()?.disbanded);
   protected readonly activePool = computed(() => {
     const catalog = this.catalog();
     if (!catalog) return [];
     return packPool(catalog, this.packKind() === 'group' ? this.groupId() : null, this.scope());
   });
-  /** The scope this pack is drawn in: a group pack is always its current members. */
-  private readonly packScope = computed<PoolScope>(() => (this.packKind() === 'group' ? 'current' : this.scope()));
+  /** The scope this pack is drawn in: a current group's pack is its current members, a disbanded group's everyone. */
+  private readonly packScope = computed<PoolScope>(() =>
+    (this.disbandedPack() ? 'all' : this.packKind() === 'group' ? 'current' : this.scope()));
   protected readonly packCount = computed(() => Math.min(PACK_SIZE, this.activePool().length));
   protected readonly ready = computed(() => this.loadState() === 'ready' && this.packCount() > 0);
-  protected readonly filteredGroups = computed(() => {
+  protected readonly filteredGroups = computed(() => this.matching(this.catalog()?.groups ?? []));
+  /** Disbanded groups, their own section under the current ones (IDOL-050). */
+  protected readonly filteredDisbanded = computed(() => this.matching(this.catalog()?.disbanded ?? []));
+  private matching(groups: readonly CatalogGroup[]): readonly CatalogGroup[] {
     const q = this.groupQuery().trim().toLowerCase();
-    const groups = this.catalog()?.groups ?? [];
     return q ? groups.filter(g => g.name.toLowerCase().includes(q)) : groups;
-  });
+  }
   /**
    * Collected / total for the chosen pack: a personal count, never anyone else's. Always current members,
    * as the book and the badges count them, so 包含畢業 never changes it (IDOL-046).
