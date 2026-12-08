@@ -136,14 +136,15 @@ function drawXFrame(ctx: CanvasRenderingContext2D, input: ShareImageInput): Rect
     ctx.font = `600 34px ${SERIF_JP}`;
     wrapLines(ctx, input.title, 340, 2).forEach((line, i) => ctx.fillText(line, 72, 316 + i * 44));
   }
-  ctx.fillStyle = 'rgba(33, 27, 56, 0.62)';
-  ctx.font = `500 20px ${SANS}`;
-  ctx.fillText('沒有稀有度・每位成員機率相同', 72, 520);
+  // The address alone closes the column, its baseline level with the cards' bottom.
   ctx.fillStyle = INK;
   ctx.font = `600 30px ${SERIF_LATIN}`;
   spaced(ctx, 'idolmaps.com', 72, 566, 1.5);
   return { x: 480, y: 52, w: 668, h: 526 };
 }
+
+/** Story: where the card area ends, about 60 px above the address's letters. */
+export const STORY_CARDS_BOTTOM = 1620;
 
 /** Story: brand on top, cards in the middle, the address at the bottom; clear of the app chrome. */
 function drawStoryFrame(ctx: CanvasRenderingContext2D, input: ShareImageInput): Rect {
@@ -168,13 +169,11 @@ function drawStoryFrame(ctx: CanvasRenderingContext2D, input: ShareImageInput): 
     lines.forEach((line, i) => ctx.fillText(line, w / 2, 488 + i * 60));
     top = 488 + lines.length * 60;
   }
-  ctx.fillStyle = 'rgba(33, 27, 56, 0.62)';
-  ctx.font = `500 30px ${SANS}`;
-  ctx.fillText('沒有稀有度・每位成員機率相同', w / 2, 1640);
   ctx.fillStyle = INK;
   ctx.font = `600 46px ${SERIF_LATIN}`;
   spacedCentered(ctx, 'idolmaps.com', w / 2, 1712, 2);
-  return { x: 80, y: top + 10, w: w - 160, h: 1560 - top - 10 };
+  // The cards take the room down to the address (no line between them since IDOL-042 R2).
+  return { x: 80, y: top + 10, w: w - 160, h: STORY_CARDS_BOTTOM - top - 10 };
 }
 
 function frame(ctx: CanvasRenderingContext2D, w: number, h: number, inset: number): void {
