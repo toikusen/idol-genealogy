@@ -94,10 +94,14 @@ export class GachaComponent implements OnDestroy {
     const groups = this.catalog()?.groups ?? [];
     return q ? groups.filter(g => g.name.toLowerCase().includes(q)) : groups;
   });
-  /** Collected / total for the chosen pack: a personal count, never anyone else's. */
+  /**
+   * Collected / total for the chosen pack: a personal count, never anyone else's. Always current members,
+   * as the book and the badges count them, so 包含畢業 never changes it (IDOL-046).
+   */
   protected readonly packProgress = computed(() => {
     const entries = this.storage.doc().entries;
-    const pool = this.activePool();
+    const catalog = this.catalog();
+    const pool = catalog ? packPool(catalog, this.packKind() === 'group' ? this.groupId() : null, 'current') : [];
     return { have: pool.filter(id => entries[id]).length, total: pool.length };
   });
 

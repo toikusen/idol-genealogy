@@ -1139,11 +1139,17 @@ for (const [label, viewport] of [['1440', DESKTOP], ['390', { width: 390, height
     expect(await count(all)).toBeGreaterThan(await count(now));
     expect(await count(all) - await count(now)).toBeLessThanOrEqual(former.size);
     await expect(page.locator('.cx-pool')).toContainText(`${await count(now)} 位成員`);
+    await expect(page.locator('.cx-pool')).toContainText(`已收藏 0 / ${await count(now)}`);
+    // The shots show the switch and the progress line, so the first-visit cookie banner goes first.
+    await page.getByRole('button', { name: '我了解，繼續瀏覽' }).click();
+    await page.locator('.cx-pool').scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${shots}/idol-046-gacha-current-${label}.png` });
 
     await all.click();
     await expect(all).toHaveAttribute('aria-checked', 'true');
     await expect(page.locator('.cx-pool')).toContainText(`${await count(all)} 位成員`);
+    // Progress stays on current members, as the book and the badges count them.
+    await expect(page.locator('.cx-pool')).toContainText(`已收藏 0 / ${await count(now)}`);
     await expect(page.locator('.cx-scope__note')).toContainText('收集目標與徽章只算現役成員');
     // Nothing on the switch row runs off a phone screen.
     for (const box of await page.locator('.cx-scope').evaluateAll(els => els.map(e => e.getBoundingClientRect())))

@@ -287,7 +287,7 @@ describe('GachaComponent 現役／包含畢業 scope (IDOL-046)', () => {
   const current = [uuid(1), uuid(2)];
   const all = [...current, uuid(3), uuid(4), uuid(5)];
   const catalog = { cards: new Map(), pool: current, allPool: all, groups: [{ id: uuid(900), name: 'G', cardIds: [uuid(1)] }], source: 'rpc' };
-  const setup = async () => {
+  const setup = async (entries: Record<string, unknown> = {}) => {
     const events: [string, Record<string, unknown>][] = [];
     const commits: { packId: string; cardIds: string[] }[] = [];
     TestBed.configureTestingModule({
@@ -299,7 +299,7 @@ describe('GachaComponent 現役／包含畢業 scope (IDOL-046)', () => {
         {
           provide: CollectionStorageService,
           useValue: {
-            doc: () => ({ entries: {}, settings: { fast: true } }), issue: () => null, count: () => 0, persistent: () => true,
+            doc: () => ({ entries, settings: { fast: true } }), issue: () => null, count: () => 0, persistent: () => true,
             commit: (r: { packId: string; cardIds: string[] }) => { commits.push(r); return { saved: true, newIds: r.cardIds }; },
           },
         },
@@ -329,6 +329,24 @@ describe('GachaComponent 現役／包含畢業 scope (IDOL-046)', () => {
     expect(opts(el).map(b => b.getAttribute('aria-checked'))).toEqual(['false', 'true']);
     expect(el.querySelector('.cx-scope__note')?.textContent).toContain('只算現役');
     expect(el.querySelector('.cx-pool')?.textContent).toContain('5 位成員');
+    fixture.destroy();
+  });
+
+  it('the progress line counts current members in both scopes, graduated cards collected or not', async () => {
+    // Owns one current card and two graduated ones.
+    const { fixture, c, el } = await setup({ [uuid(1)]: { quantity: 1 }, [uuid(3)]: { quantity: 1 }, [uuid(4)]: { quantity: 2 } });
+    const line = () => el.querySelector('.cx-pool')!.textContent!.replace(/\s+/g, ' ');
+    expect(c.packProgress()).toEqual({ have: 1, total: 2 });
+    expect(line()).toContain('1 / 2');
+    opts(el)[1].click();
+    fixture.detectChanges();
+    expect(c.activePool()).toEqual(all);
+    expect(c.packProgress()).toEqual({ have: 1, total: 2 });
+    expect(line()).toContain('5 位成員');
+    expect(line()).toContain('1 / 2');
+    opts(el)[0].click();
+    fixture.detectChanges();
+    expect(c.packProgress()).toEqual({ have: 1, total: 2 });
     fixture.destroy();
   });
 
