@@ -30,6 +30,16 @@ const SWIPE_PX = 40;
 export interface GroupProgress { id: string; name: string; have: number; total: number }
 
 /**
+ * An element's box without its transform: same centre, layout size. The hero pack is tilted, and its
+ * bounding box is about 8 % wider than the pack, so a FLIP from it would start too large (IDOL-035).
+ */
+export const untilted = (el: HTMLElement): DOMRect => {
+  const r = el.getBoundingClientRect();
+  const { offsetWidth: w, offsetHeight: h } = el;
+  return new DOMRect(r.x + (r.width - w) / 2, r.y + (r.height - h) / 2, w, h);
+};
+
+/**
  * /gacha: pick a pack, open it, keep the cards.
  *
  * Three things stay apart on purpose:
@@ -279,7 +289,8 @@ export class GachaComponent implements OnDestroy {
     if (!result.saved) this.analytics.trackEvent('pack_open_failure', { reason: this.storage.issue() ?? 'unknown' });
     else this.analytics.trackEvent('pack_open_success', { pack_type: packId === 'all' ? 'all' : 'group', size: ids.length, new_cards: result.newIds.length });
 
-    const from = this.flow().phase === 'idle' ? this.heroPack()?.nativeElement.getBoundingClientRect() : undefined;
+    const hero = this.flow().phase === 'idle' ? this.heroPack()?.nativeElement : undefined;
+    const from = hero && untilted(hero);
     if (this.flow().phase === 'idle') this.returnFocus = document.activeElement as HTMLElement | null;
     this.run?.abort();
     const run = this.run = new AbortController();

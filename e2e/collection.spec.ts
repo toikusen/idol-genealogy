@@ -74,7 +74,7 @@ const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getIt
 const draws = async (page: Page) => (await stored(page))?.draws.length ?? 0;
 const owned = async (page: Page) => Object.keys((await stored(page))?.entries ?? {}).length;
 const DESKTOP = { width: 1440, height: 900 };
-/** The open rip at about 40 %, at the least: CSS px of dark gap on the pack (1440 × 900: the pack is about 250 px wide; 7 px when set). */
+/** The open rip at about 40 %, at the least: CSS px of dark gap on the pack (1440 × 900: the pack was 250 px wide when this was set, 7 px; 384 px since IDOL-035). */
 const RIP_GAP_MIN = 5;
 
 /** Opens a pack and waits for the sealed pack on stage. */
@@ -498,6 +498,36 @@ for (const { width, height, min, max, beside } of [
     // No English slogans on the page.
     await expect(page.locator('.cx')).not.toContainText('EVERY IDOL');
     await expect(page.locator('.cx')).not.toContainText('FREE TO COLLECT');
+  });
+}
+
+// IDOL-035: opening keeps the pack's size. 375×667 is the other way round: the page pack shrinks for the
+// cookie banner, the stage keeps its own larger pack so the tear area does not shrink.
+// The 390×844 first visit (cookie banner up) shrinks the page pack via --hero-pw, so the stage must follow it, not grow.
+for (const { width, height, min, max = Infinity, banner = false } of [
+  { width: 1280, height: 720, min: 0.95 },
+  { width: 390, height: 844, min: 0.95 },
+  { width: 390, height: 844, min: 0.95, max: 1.05, banner: true },
+  { width: 375, height: 667, min: 1 },
+]) {
+  test(`stage at ${width}×${height}${banner ? ' (cookie banner)' : ''}: the sealed pack is at least ${min * 100} % of the page pack and fits between bar and buttons (IDOL-035)`, async ({ page }) => {
+    if (!banner) await page.addInitScript(() => localStorage.setItem('cookie_consent', 'accepted'));
+    await page.setViewportSize({ width, height });
+    await page.goto('/gacha');
+    await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
+    // Layout size: the page pack is tilted, so its bounding box is wider than the pack.
+    const size = (sel: string) => page.locator(sel).evaluate(el => ({ w: (el as HTMLElement).offsetWidth, h: (el as HTMLElement).offsetHeight }));
+    const hero = await size('.cx-hero__pack .pack');
+    await openSealed(page);
+    const onStage = await size('.cx-stage .pack');
+    expect(onStage.w / hero.w).toBeGreaterThanOrEqual(min);
+    expect(onStage.h / hero.h).toBeGreaterThanOrEqual(min);
+    expect(onStage.w / hero.w).toBeLessThanOrEqual(max);
+    await expect.poll(() => page.evaluate(() => document.querySelector('.cx-stage__pack')!.getAnimations().length)).toBe(0);
+    const pack = (await stage(page).locator('.pack').boundingBox())!;
+    const bar = (await stage(page).locator('.cx-stage__bar').boundingBox())!;
+    expect(pack.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+    expect(pack.y + pack.height).toBeLessThanOrEqual((await tearButton(page).boundingBox())!.y);
   });
 }
 

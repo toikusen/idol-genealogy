@@ -1,4 +1,8 @@
 /* ── Hero: the pack is the page ── */
+/* The hero pack's width, shared with the opening stage so the pack keeps its size when it opens (IDOL-035).
+   Phones: about 57 % of the viewport height (100:164 pack, so width = 55dvh / 1.64). */
+.cx { --hero-pw: min(78vw, 360px, 33.5dvh); }
+
 .cx-hero {
   display: flex;
   flex-direction: column;
@@ -10,8 +14,7 @@
 .cx-headline { text-wrap: balance; margin: 4px 0 0; font: 500 clamp(21px, 5.6vw, 34px)/1.3 var(--serif-jp); letter-spacing: 0.04em; }
 
 .cx-hero__pack {
-  /* The pack is the page: about 57 % of the viewport height on phones (100:164 pack, so width = 55dvh / 1.64). */
-  width: min(78vw, 360px, 33.5dvh);
+  width: var(--hero-pw);
   margin: 18px 0 16px;
   padding: 0;
   border: 0;
@@ -56,21 +59,23 @@
    gives up height until the pack chips, the quick-open switch and both open buttons sit above it.
    Wide screens from 600 px tall lay out side by side instead (below). */
 @media (width < 960px) and (height <= 800px), (height < 600px) {
+  .cx { --hero-pw: min(52vw, 280px, 18dvh); }
   .cx-hero { padding-top: 12px; }
   .cx-headline { margin-top: 0; }
-  .cx-hero__pack { width: min(52vw, 280px, 18dvh); margin: 10px 0; }
+  .cx-hero__pack { margin: 10px 0; }
   .cx-cta { margin-top: 10px; }
 }
 
 /* Phones on a first visit (390×844): the cookie banner covers the bottom ~225 px, so until it is
    accepted the pack keeps its old size and the open buttons stay above the banner (IDOL-033). */
 @media (width < 960px) and (height > 800px) {
-  :host-context(body:has(.cookie-banner)) .cx-hero__pack { width: min(52vw, 280px, 25dvh); }
+  :host-context(body:has(.cookie-banner)) .cx { --hero-pw: min(52vw, 280px, 25dvh); }
 }
 
 /* Wide screens: the pack takes about 70 % of the height, so the controls move beside it. From 600 px tall,
    not 801: a laptop browser's viewport is often 720–800 px (1440×900 minus the toolbars ≈ 780) (IDOL-034). */
 @media (width >= 960px) and (height >= 600px) {
+  .cx { --hero-pw: min(92vw, 460px, 42.7dvh); }
   .cx-hero {
     display: grid;
     grid-template-columns: auto minmax(0, 400px);
@@ -82,7 +87,7 @@
     text-align: left;
   }
   .cx-hero > * { grid-column: 2; }
-  .cx-hero > .cx-hero__pack { width: min(92vw, 460px, 42.7dvh); grid-column: 1; grid-row: 1 / -1; align-self: center; margin: 12px 0; }
+  .cx-hero > .cx-hero__pack { grid-column: 1; grid-row: 1 / -1; align-self: center; margin: 12px 0; }
   .cx-headline { grid-row: 2; }
   .cx-packs { grid-row: 3; margin-top: 20px; }
   .cx-hero > .cx-note { grid-row: 4; }
@@ -173,7 +178,11 @@
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   color: var(--blush);
   overscroll-behavior: contain;
-  --pw: min(50vw, 250px, calc((100dvh - 330px) / 1.3));
+  /* Height left between the bar (68 px) and the actions (116 px). */
+  --play-h: calc(100dvh - 184px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  /* The pack as large as it was on the page, as long as it fits between bar and actions (IDOL-035); never smaller
+     than the stage's own size, so the tear area on a short phone (where the page pack shrinks) stays as it was. */
+  --pw: max(min(50vw, 250px, calc((100dvh - 330px) / 1.3)), min(var(--hero-pw), var(--play-h) / 1.64));
   --cw: min(220px, calc((100vw - 104px) / 5), calc((100dvh - 300px) * 55 / 85));
   --gap: 16px;
 }
@@ -199,8 +208,9 @@
 .cx-stage__pack {
   grid-area: 2 / 1;
   width: var(--pw);
-  /* Low in the frame: once the cards have pushed out, the stack sits where the cards land. */
-  margin-top: calc(var(--pw) * 0.5);
+  /* Low in the frame: once the cards have pushed out, the stack sits where the cards land. A large pack gives
+     up that drop so its bottom stays above the actions; the risen stack may then pass in front of the bar. */
+  margin-top: clamp(0px, var(--play-h) - var(--pw) * 1.64, var(--pw) * 0.5);
 }
 .cx-stage__pack.is-leaving { animation: cx-pack-leave 0.34s cubic-bezier(0.5, 0, 0.8, 0.4) forwards; }
 @keyframes cx-pack-leave { to { transform: translateY(46%) rotate(3deg); opacity: 0; } }
