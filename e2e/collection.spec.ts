@@ -739,6 +739,11 @@ test('at 1440 the way home is ← 回首頁, 88×44 at the header edge, 16 px be
     return { color: s.color, bg: s.backgroundColor, border: s.borderTopWidth, size: getComputedStyle(e.querySelector('span')!).fontSize };
   });
   expect(style).toEqual({ color: 'rgb(33, 27, 56)', bg: 'rgba(0, 0, 0, 0)', border: '0px', size: '14px' });
+  // Hover: the words underline, still no fill or border (收藏冊 stays the only outlined button).
+  await link.hover();
+  expect(await link.evaluate(e => [getComputedStyle(e.querySelector('span')!).textDecorationLine, getComputedStyle(e).backgroundColor, getComputedStyle(e).borderTopWidth]))
+    .toEqual(['underline', 'rgba(0, 0, 0, 0)', '0px']);
+  await page.mouse.move(0, 400);
   // Tab from the skip link (if any) until the way home has focus.
   for (let i = 0; i < 5 && !(await link.evaluate(e => e === document.activeElement)); i++) await page.keyboard.press('Tab');
   const ring = await link.evaluate(e => { const s = getComputedStyle(e); return [s.outlineStyle, s.outlineWidth, s.outlineColor, s.outlineOffset]; });
@@ -753,7 +758,9 @@ for (const width of [1440, 390]) {
     const events = () => page.evaluate(() => ((window as unknown as { dataLayer?: IArguments[] }).dataLayer ?? [])
       .map(args => Array.from(args)).filter(a => a[0] === 'event' && a[1] !== 'page_view').map(a => a[1]));
     const before = await events();
-    await page.getByRole('link', { name: '回 Idol Maps 首頁' }).click();
+    const link = page.getByRole('link', { name: '回首頁（Idol Maps）', exact: true });
+    await expect(link).toHaveAccessibleName(/^回首頁/);
+    await link.click();
     await expect(page).toHaveURL(/\/$/);
     await page.locator('app-home').waitFor();
     expect(await events()).toEqual(before);

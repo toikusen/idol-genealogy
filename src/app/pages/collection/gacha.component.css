@@ -42,10 +42,11 @@
 .cx-home {
   display: inline-flex; flex: none; align-items: center; gap: 6px; box-sizing: border-box;
   width: 88px; height: 44px; margin-right: 4px; padding-left: 12px;
-  color: #211b38; font-size: 14px; line-height: 20px; text-decoration: none; white-space: nowrap;
+  color: var(--ink); font-size: 14px; line-height: 20px; text-decoration: none; white-space: nowrap;
 }
 .cx-home svg { flex: none; }
-.cx .cx-home:focus-visible { outline: 2px solid #211b38; outline-offset: 2px; }
+.cx-home:hover span { text-decoration: underline; text-underline-offset: 3px; }
+.cx .cx-home:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .cx-switch { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px 0 8px; font-size: 14px; white-space: nowrap; cursor: pointer; }
 .cx-switch input { width: 18px; height: 18px; accent-color: var(--ink); }
 .cx-head__sound { position: relative; margin-left: auto; margin-right: -4px; }

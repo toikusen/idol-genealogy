@@ -6,7 +6,7 @@
 export const COPY = {
   brand: 'COLLECTION',
   headline: '開一包，看看今天遇到誰。',
-  homeLink: '回 Idol Maps 首頁',
+  homeLink: '回首頁（Idol Maps）',
   homeShort: '回首頁',
   packAll: '全偶像卡包',
   packGroup: '團體卡包',

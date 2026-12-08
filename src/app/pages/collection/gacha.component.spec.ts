@@ -284,7 +284,9 @@ describe('GachaComponent way home (IDOL-041, IDOL-044)', () => {
     const { fixture, head } = setup();
     const home = head.querySelector<HTMLAnchorElement>('a.cx-home')!;
     expect(home.getAttribute('href')).toBe('/');
-    expect(home.getAttribute('aria-label')).toBe('回 Idol Maps 首頁');
+    expect(home.getAttribute('aria-label')).toBe('回首頁（Idol Maps）');
+    // WCAG 2.5.3 label in name: the accessible name starts with the visible words.
+    expect(home.getAttribute('aria-label')!.startsWith(home.textContent!.trim())).toBeTrue();
     expect(home.textContent!.trim()).toBe('回首頁');
     expect(home.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true');
     expect(head.firstElementChild).toBe(home);
