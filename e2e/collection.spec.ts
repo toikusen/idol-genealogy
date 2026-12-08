@@ -688,9 +688,12 @@ const seedCollection = (page: Page, n: number) => page.addInitScript(count => {
   }
 }, n);
 
+// IDOL-044: the brand folds to IDOLMAPS once 收藏冊's digits no longer fit beside it (gacha.component.css).
+const brandFolds = (width: number, count: number) => String(count).length >= (width < 370 ? 2 : width < 380 ? 3 : width < 400 ? 4 : 5);
+
 for (const width of [360, 375, 390]) {
-  for (const count of [0, 128]) {
-    test(`header fits at ${width} with 收藏冊・${count}: nothing past the right edge (IDOL-032)`, async ({ page }) => {
+  for (const count of [0, 9, 10, 128, 1000]) {
+    test(`header fits at ${width} with 收藏冊・${count}: nothing past the right edge (IDOL-032, IDOL-044)`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       await seedCollection(page, count);
       await page.goto('/gacha');
@@ -704,29 +707,56 @@ for (const width of [360, 375, 390]) {
       expect(sound.x + sound.width).toBeLessThanOrEqual(right.x);
       expect(sound.width).toBeGreaterThanOrEqual(44);
       expect(doc).toBeLessThanOrEqual(width);
-      // IDOL-041: the way home sits left of the brand, on screen, without touching it.
+      // IDOL-044 A: ← 回首頁, 64×44 at x = 12, 8 px before the brand; the brand never runs into the sound switch.
       const home = (await page.locator('.cx-head .cx-home').boundingBox())!;
       const brand = (await page.locator('.cx-head .cx-brand').boundingBox())!;
-      expect(home.x).toBeGreaterThanOrEqual(0);
-      expect(home.width).toBeGreaterThanOrEqual(44);
-      expect(home.x + home.width).toBeLessThanOrEqual(brand.x);
+      expect([home.x, home.width, home.height]).toEqual([12, 64, 44]);
+      expect(brand.x - (home.x + home.width)).toBeCloseTo(8, 0);
       expect(brand.x + brand.width).toBeLessThanOrEqual(sound.x);
+      await expect(page.locator('.cx-head .cx-home')).toHaveText('回首頁');
+      await expect(page.locator('.cx-head .cx-brand span')).toBeVisible();
+      const collectionSize = await page.locator('.cx-head .cx-brand strong').evaluate(e => getComputedStyle(e).fontSize);
+      expect(collectionSize, 'COLLECTION folded').toBe(brandFolds(width, count) ? '0px' : '18px');
+      await expect(page.locator('.cx-head .cx-brand')).toHaveAccessibleName(/COLLECTION/);
       await expect(page.getByLabel('音效')).toBeChecked();
-      await page.locator('.cx-head').screenshot({ path: `test-results/idol-032-header-${width}-${count}.png` });
-      test.info().annotations.push({ type: 'book right edge', description: `${width}px, 收藏冊・${count}: ${(right.x + right.width).toFixed(1)}` });
+      await page.locator('.cx-head').screenshot({ path: `test-results/idol-044-header-${width}-${count}.png` });
       console.log(`header ${width} 收藏冊・${count}: book right ${(right.x + right.width).toFixed(1)} / ${width}`);
     });
   }
 }
 
+test('at 1440 the way home is ← 回首頁, 88×44 at the header edge, 16 px before the brand, focus ring 2 px ink (IDOL-044)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/gacha');
+  await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
+  const link = page.locator('.cx-head .cx-home');
+  const home = (await link.boundingBox())!;
+  const brand = (await page.locator('.cx-head .cx-brand').boundingBox())!;
+  expect([home.x, home.width, home.height]).toEqual([176, 88, 44]);
+  expect(brand.x - (home.x + home.width)).toBeCloseTo(16, 0);
+  const style = await link.evaluate(e => {
+    const s = getComputedStyle(e);
+    return { color: s.color, bg: s.backgroundColor, border: s.borderTopWidth, size: getComputedStyle(e.querySelector('span')!).fontSize };
+  });
+  expect(style).toEqual({ color: 'rgb(33, 27, 56)', bg: 'rgba(0, 0, 0, 0)', border: '0px', size: '14px' });
+  // Tab from the skip link (if any) until the way home has focus.
+  for (let i = 0; i < 5 && !(await link.evaluate(e => e === document.activeElement)); i++) await page.keyboard.press('Tab');
+  const ring = await link.evaluate(e => { const s = getComputedStyle(e); return [s.outlineStyle, s.outlineWidth, s.outlineColor, s.outlineOffset]; });
+  expect(ring).toEqual(['solid', '2px', 'rgb(33, 27, 56)', '2px']);
+});
+
 for (const width of [1440, 390]) {
-  test(`the house in the /gacha header goes back to the Idol Maps home page at ${width} (IDOL-041)`, async ({ page }) => {
+  test(`← 回首頁 in the /gacha header goes back to the Idol Maps home page at ${width}, no GA event (IDOL-041, IDOL-044)`, async ({ page }) => {
     await page.setViewportSize({ width, height: width > 500 ? 900 : 844 });
     await page.goto('/gacha');
     await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
+    const events = () => page.evaluate(() => ((window as unknown as { dataLayer?: IArguments[] }).dataLayer ?? [])
+      .map(args => Array.from(args)).filter(a => a[0] === 'event' && a[1] !== 'page_view').map(a => a[1]));
+    const before = await events();
     await page.getByRole('link', { name: '回 Idol Maps 首頁' }).click();
     await expect(page).toHaveURL(/\/$/);
     await page.locator('app-home').waitFor();
+    expect(await events()).toEqual(before);
   });
 }
 

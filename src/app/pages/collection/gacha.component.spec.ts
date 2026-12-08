@@ -260,24 +260,42 @@ describe('GachaComponent collection goals and badges (IDOL-040, IDOL-043)', () =
   });
 });
 
-describe('GachaComponent way home (IDOL-041)', () => {
-  it('links back to the Idol Maps home page from the header, ahead of the brand', () => {
+describe('GachaComponent way home (IDOL-041, IDOL-044)', () => {
+  const setup = (count = 0) => {
     TestBed.configureTestingModule({
       imports: [GachaComponent],
       providers: [
         provideRouter([]),
         { provide: SeoService, useValue: { setPage: () => {}, setRobotsNoIndex: () => {} } },
         { provide: CollectionCatalogService, useValue: { load: () => new Promise(() => {}) } },
+        {
+          provide: CollectionStorageService,
+          useValue: { doc: () => ({ entries: {}, settings: { fast: false } }), issue: () => null, count: () => count, persistent: () => true },
+        },
         { provide: AnalyticsService, useValue: { trackEvent: () => {} } },
       ],
     });
     const fixture = TestBed.createComponent(GachaComponent);
     fixture.detectChanges();
-    const head = (fixture.nativeElement as HTMLElement).querySelector('.cx-head')!;
+    return { fixture, head: (fixture.nativeElement as HTMLElement).querySelector('.cx-head')! };
+  };
+
+  it('links back to the Idol Maps home page from the header, ahead of the brand: an arrow and 回首頁', () => {
+    const { fixture, head } = setup();
     const home = head.querySelector<HTMLAnchorElement>('a.cx-home')!;
     expect(home.getAttribute('href')).toBe('/');
     expect(home.getAttribute('aria-label')).toBe('回 Idol Maps 首頁');
+    expect(home.textContent!.trim()).toBe('回首頁');
+    expect(home.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true');
     expect(head.firstElementChild).toBe(home);
     fixture.destroy();
   });
+
+  for (const [count, digits] of [[0, '1'], [128, '3'], [123456, '5']] as const) {
+    it(`tells the header 收藏冊・${count} has ${digits} digit(s) (capped at 5), so phones can fold the brand`, () => {
+      const { fixture, head } = setup(count);
+      expect(head.getAttribute('data-digits')).toBe(digits);
+      fixture.destroy();
+    });
+  }
 });
