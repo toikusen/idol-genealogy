@@ -164,6 +164,8 @@ export class GachaComponent implements OnDestroy {
   private reducedMotion = false;
   /** The card a tap just turned, and until when (performance.now()) a second tap on it is ignored. */
   private turning: { index: number; until: number } | null = null;
+  /** The pending unlock dialog (BADGE_DELAY_MS after the results). */
+  private badgeTimer: ReturnType<typeof setTimeout> | undefined;
   private returnFocus: HTMLElement | null = null;
   /** The opening funnel (IDOL-031): each step at most once per pack. */
   private readonly funnel = new PackFunnel((event, params) => this.analytics.trackEvent(event, params));
@@ -209,6 +211,7 @@ export class GachaComponent implements OnDestroy {
 
   ngOnDestroy(): void {
     this.run?.abort();
+    clearTimeout(this.badgeTimer);
   }
 
   protected async load(): Promise<void> {
@@ -292,6 +295,9 @@ export class GachaComponent implements OnDestroy {
     this.saved.set(result.saved);
     this.touchedGroups.set(this.progressFor(ids, before));
     this.reachedGoals.set(this.goalsFor(before));
+    // Fetched now, so a badge is ready by the time its dialog opens.
+    for (const { badge } of this.reachedGoals()) new Image().src = `${badge.image}.webp`;
+    clearTimeout(this.badgeTimer);
     this.badgeIndex.set(-1);
     this.badgeDialog()?.nativeElement.close();
 
@@ -596,10 +602,21 @@ export class GachaComponent implements OnDestroy {
   private async showBadge(i: number): Promise<void> {
     const dialog = this.badgeDialog()?.nativeElement;
     if (!dialog || this.flow().phase !== 'results' || !this.reachedGoals()[i]) return;
+    // Never over another dialog (a zoomed card, the share sheet): wait for it to close, then look again,
+    // since closing one can open the next (zoom → share).
+    const other = document.querySelector<HTMLDialogElement>('dialog[open]:not(.cx-badge)');
+    if (other) {
+      other.addEventListener('close', () => void nextFrame().then(() => this.showBadge(i)), { once: true });
+      return;
+    }
     this.badgeIndex.set(i);
     // Open once the badge is rendered, so the dialog has its button to focus.
     await nextFrame();
     if (this.badgeIndex() !== i || this.flow().phase !== 'results') return;
+    if (document.querySelector('dialog[open]:not(.cx-badge)')) {
+      this.badgeIndex.set(-1);
+      return void this.showBadge(i);
+    }
     if (!dialog.open) dialog.showModal();
     this.focusBadgeButton();
   }
@@ -665,7 +682,7 @@ export class GachaComponent implements OnDestroy {
       + (badges.length ? COPY.badgesAnnounce(badges.map(b => b.badge.name).join('、')) : ''));
     void nextFrame().then(() => this.summaryEl()?.nativeElement.focus({ preventScroll: true }));
     // A badge comes up once the cards have landed (the FLIP below takes about half a second).
-    if (badges.length) setTimeout(() => void this.showBadge(0), this.motion().reduced ? 0 : BADGE_DELAY_MS);
+    if (badges.length) this.badgeTimer = setTimeout(() => void this.showBadge(0), this.motion().reduced ? 0 : BADGE_DELAY_MS);
     if (this.motion().reduced || before.length === 0) return;
     void nextFrame().then(() => {
       this.cardRects().forEach((after, i) => {

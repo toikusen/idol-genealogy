@@ -360,7 +360,9 @@
 /* ── Badge unlocked (IDOL-043): the contributor badge look, large, over the results ── */
 .cx-badge {
   width: min(360px, calc(100vw - 32px));
-  padding: 28px 24px 24px;
+  /* No padding here: a click on the dialog element itself is the backdrop (close), so the card's inset
+     belongs to its body. */
+  padding: 0;
   border: 0;
   border-radius: 16px;
   background: var(--paper);
@@ -368,6 +370,7 @@
   text-align: center;
 }
 .cx-badge::backdrop { background: rgba(23, 19, 31, 0.72); }
+.cx-badge__body { padding: 28px 24px 24px; }
 .cx-badge__eyebrow { display: flex; justify-content: center; gap: 10px; margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.14em; color: #c05080; }
 .cx-badge__eyebrow span { color: var(--ink-soft); font-weight: 500; }
 .cx-badge__pic { display: block; width: 160px; height: 160px; margin: 14px auto 10px; padding: 6px; border-radius: 50%; box-shadow: 0 0 0 3px rgba(232, 121, 160, 0.6); }

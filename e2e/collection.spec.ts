@@ -830,6 +830,54 @@ for (const [label, viewport] of [['1440', DESKTOP], ['390', { width: 390, height
   });
 }
 
+test('a badge never opens over the zoomed card: it waits until the zoom closes (IDOL-043)', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('cookie_consent', 'accepted'));
+  await seedPoolCards(page, 24);
+  await page.reload();
+  await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
+  await openButton(page).click();
+  await skipPackButton(page).click();
+  // Zoom the first card the moment the results are up, well inside the badge's 600 ms wait.
+  await page.evaluate(() => {
+    const stageEl = document.querySelector('.cx-stage')!;
+    new MutationObserver((_, observer) => {
+      if (stageEl.getAttribute('data-phase') !== 'results') return;
+      observer.disconnect();
+      document.querySelector<HTMLElement>('.cx-stage .cx-slot')?.click();
+    }).observe(stageEl, { attributes: true, attributeFilter: ['data-phase'] });
+  });
+  await page.getByRole('button', { name: '跳過', exact: true }).click();
+  const zoom = page.locator('dialog.zm');
+  const badge = page.locator('dialog.cx-badge');
+  await expect(zoom).toHaveJSProperty('open', true);
+  await page.waitForTimeout(1_500); // past the badge's wait, with the zoom still open
+  await expect(badge).toHaveJSProperty('open', false);
+  expect(await page.evaluate(() => [...document.querySelectorAll('dialog[open]')].map(d => d.className.split(' ')[0]))).toEqual(['zm']);
+
+  await page.keyboard.press('Escape');
+  await expect(zoom).toHaveJSProperty('open', false);
+  await expect(page.getByRole('dialog', { name: '初次相遇' })).toBeVisible({ timeout: 5_000 });
+  expect(await page.evaluate(() => [...document.querySelectorAll('dialog[open]')].map(d => d.className.split(' ')[0]))).toEqual(['cx-badge']);
+});
+
+test('a click on the badge card\'s inset does not close it; one on the backdrop does (IDOL-043)', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('cookie_consent', 'accepted'));
+  await seedPoolCards(page, 24);
+  await page.reload();
+  await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
+  await openButton(page).click();
+  await skipPackButton(page).click();
+  await page.getByRole('button', { name: '跳過', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: '初次相遇' });
+  await expect(dialog).toBeVisible({ timeout: 5_000 });
+  await settled(page);
+  const box = (await dialog.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + 8); // inside the card, in its top padding
+  await expect(dialog).toBeVisible();
+  await page.mouse.click(box.x + box.width / 2, Math.max(4, box.y - 20)); // the backdrop above it
+  await expect(dialog).toBeHidden();
+});
+
 test('reduced motion: the badge dialog comes up still, at once (IDOL-043)', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.addInitScript(() => localStorage.setItem('cookie_consent', 'accepted'));

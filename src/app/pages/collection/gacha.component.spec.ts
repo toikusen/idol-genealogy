@@ -234,6 +234,30 @@ describe('GachaComponent collection goals and badges (IDOL-040, IDOL-043)', () =
     expect(c.badgeIndex()).toBe(-1);
   });
 
+  it('waits for another open dialog (a zoomed card) to close before showing a badge', async () => {
+    const { fixture, c } = setup();
+    c.reachedGoals.set(c.goalsFor(own(ids.slice(2, 22))));
+    c.flow.set({ phase: 'results', cards: [], revealed: [] });
+    fixture.detectChanges();
+    const other = document.body.appendChild(document.createElement('dialog'));
+    other.showModal();
+    const badge = fixture.nativeElement.querySelector('dialog.cx-badge') as HTMLDialogElement;
+    await c.showBadge(0);
+    fixture.detectChanges();
+    expect(badge.open).toBeFalse();
+    expect(c.badgeIndex()).toBe(-1);
+    other.close();
+    // The close event, a frame, then the badge's own frame.
+    for (let t = 0; t < 50 && !badge.open; t++) {
+      await new Promise(r => setTimeout(r, 20));
+      fixture.detectChanges();
+    }
+    expect(badge.open).toBeTrue();
+    expect(c.badgeIndex()).toBe(0);
+    badge.close();
+    other.remove();
+  });
+
   it('no dialog once the results are gone', async () => {
     const { fixture, c } = setup();
     c.reachedGoals.set(c.goalsFor(own(ids.slice(2, 22))));
