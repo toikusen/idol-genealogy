@@ -945,6 +945,17 @@ for (const [device, viewport] of [['desktop', DESKTOP], ['phone', PHONE]] as con
     const download = page.waitForEvent('download');
     await sheet.getByRole('button', { name: '下載圖片' }).click();
     expect((await download).suggestedFilename()).toBe(`idolmaps-card-${cardId}-x.png`);
+    if (shotDir) {
+      // The images themselves, both formats (IDOL-042 R2: no rarity line on them).
+      await (await download).saveAs(`${shotDir}/${device}-share-image-x.png`);
+      await sheet.getByRole('button', { name: '直式（限動）' }).click();
+      await expect(sheet.locator('.sh__preview img')).toBeVisible({ timeout: 15_000 });
+      const story = page.waitForEvent('download');
+      await sheet.getByRole('button', { name: '下載圖片' }).click();
+      await (await story).saveAs(`${shotDir}/${device}-share-image-story.png`);
+      await sheet.getByRole('button', { name: '橫式（X）' }).click();
+      await expect(sheet.locator('.sh__preview img')).toBeVisible({ timeout: 15_000 });
+    }
 
     await sheet.getByRole('button', { name: '複製連結' }).click();
     await expect(sheet.locator('.sh__status')).toHaveText('已複製連結');

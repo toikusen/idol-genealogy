@@ -1,4 +1,5 @@
-import { cardGrid, SHARE_SIZE, wrapLines } from './collection-share-image';
+import { CollectionCard } from '../../core/collection-catalog';
+import { cardGrid, renderShareImage, SHARE_SIZE, STORY_CARDS_BOTTOM, wrapLines } from './collection-share-image';
 
 /** Every glyph 10 px wide. */
 const mono = { measureText: (t: string) => ({ width: Array.from(t).length * 10 }) as TextMetrics };
@@ -55,5 +56,30 @@ describe('wrapLines', () => {
     const lines = wrapLines(mono, '萬醬 𝚆𝚊𝚗-𝚌𝚑𝚊n', 50, 2);
     expect(lines.join('').includes('�')).toBeFalse();
     for (const line of lines) expect(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(line)).toBeFalse();
+  });
+});
+
+describe('renderShareImage text (IDOL-042 R2)', () => {
+  const card = {
+    id: 'm1', memberId: 'm1', name: '名', roman: null, groups: [], color: null, colorName: null,
+    photo: null, isCurrent: true, active: true, shareEligible: true,
+  } as CollectionCard;
+
+  for (const format of ['x', 'story'] as const) {
+    for (const kind of ['card', 'pack', 'complete'] as const) {
+      it(`${format} / ${kind}: no rarity line, the address is still there`, async () => {
+        const text = spyOn(CanvasRenderingContext2D.prototype, 'fillText').and.callThrough();
+        await renderShareImage({ format, kind, cards: [card], title: kind === 'complete' ? 'G' : undefined });
+        const drawn = text.calls.allArgs().map(([t]) => t).join('');
+        expect(drawn).not.toContain('稀有度');
+        expect(drawn).not.toContain('機率');
+        expect(drawn).toContain('idolmaps.com');
+      });
+    }
+  }
+
+  it('story cards reach down to just above the address', () => {
+    expect(STORY_CARDS_BOTTOM).toBeGreaterThan(1560);
+    expect(STORY_CARDS_BOTTOM).toBeLessThan(1712 - 46);
   });
 });
