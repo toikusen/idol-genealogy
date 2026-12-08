@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { SupabaseService } from './supabase.service';
 import { TtlCache } from './ttl-cache';
 import {
-  buildCatalog, CandidateRow, CardRow, Catalog, cardsFromFallback, cardsFromRpc, overseasGroups, OverseasRow, taipeiToday,
+  buildCatalog, CandidateRow, CardRow, Catalog, cardsFromFallback, cardsFromRpc, DisbandedRow, overseasGroups, OverseasRow, taipeiToday,
 } from './collection-catalog';
 
 /**
@@ -28,11 +28,19 @@ export class CollectionCatalogService {
 
   load(): Promise<Catalog> {
     return this.cache.get('catalog', async () => {
-      if (!this.live) return buildCatalog(await this.fallbackCards(), 'fallback');
+      const disbanded = this.disbandedRows();
+      if (!this.live) return buildCatalog(await this.fallbackCards(), 'fallback', await disbanded);
       const rows = (await fetchEdge<CardRow[]>('/api/collection-cards')) ?? (await this.rpcRows());
       if (!rows) throw new Error('get_collection_cards failed');
-      return buildCatalog(cardsFromRpc(rows), 'rpc');
+      return buildCatalog(cardsFromRpc(rows), 'rpc', await disbanded);
     });
+  }
+
+  /** History rows in disbanded groups (IDOL-050). A nicety: without them there are no disbanded packs. */
+  private disbandedRows(): Promise<DisbandedRow[]> {
+    return fetchAllPages<DisbandedRow>((from, to) => this.supabase.client.from('history')
+      .select('member_id,group_id,is_approved,groups!inner(name,disbanded_at)')
+      .not('groups.disbanded_at', 'is', null).order('id').range(from, to)).catch(() => []);
   }
 
   private async rpcRows(): Promise<CardRow[] | null> {

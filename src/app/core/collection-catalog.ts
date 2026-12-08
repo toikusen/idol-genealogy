@@ -6,6 +6,7 @@
  */
 import { normalizeMemberColor } from './collection-color.utils';
 import { isPublicMemberRecord } from './public-record.utils';
+import { PACK_SIZE } from './collection-draw';
 
 export interface CollectionCard {
   /** Stable card id. Base edition: the member id. */
@@ -50,6 +51,11 @@ export interface Catalog {
   allPool: readonly string[];
   /** Groups with at least one drawable card, in a neutral (name) order. */
   groups: readonly CatalogGroup[];
+  /**
+   * Disbanded groups (IDOL-050): every member who was ever in the group and has a card, current or not.
+   * Name order; groups with fewer than MIN_DISBANDED_PACK cards are left out. Never counted by the goals.
+   */
+  disbanded: readonly CatalogGroup[];
   /** 'rpc' once migration 122 is live; 'fallback' reads the 顏控9選 candidates. */
   source: 'rpc' | 'fallback';
 }
@@ -191,12 +197,51 @@ export function cardsFromFallback(
   });
 }
 
+/** history row in a disbanded group, with the group embedded (`groups!inner(name,disbanded_at)`). */
+export interface DisbandedRow {
+  member_id: string;
+  group_id: string;
+  is_approved: boolean | null;
+  groups: { name: string | null; disbanded_at: string | null } | null;
+}
+
+/** A disbanded group is listed only when it can fill a whole pack. */
+export const MIN_DISBANDED_PACK = PACK_SIZE;
+
 export type PoolScope = 'current' | 'all';
 
 const hasCard = (card: CollectionCard) => card.active && !!card.photo;
 export const isDrawable = (card: CollectionCard) => card.isCurrent && hasCard(card);
 
-export function buildCatalog(cards: readonly CollectionCard[], source: Catalog['source']): Catalog {
+const byGroupName = (a: CatalogGroup, b: CatalogGroup) => a.name.localeCompare(b.name, 'ja');
+
+/**
+ * Groups disbanded on or before `today` (Taipei `YYYY-MM-DD`) with the cards of everyone who was ever in
+ * them (approved history rows), current or not. Cards without a photo or taken down are not drawable.
+ */
+export function disbandedGroups(
+  rows: readonly DisbandedRow[], cards: ReadonlyMap<string, CollectionCard>, today: string,
+): CatalogGroup[] {
+  const groups = new Map<string, { name: string; cardIds: Set<string> }>();
+  for (const r of rows) {
+    const name = r.groups?.name?.trim();
+    const disbanded = r.groups?.disbanded_at?.slice(0, 10);
+    const card = cards.get(r.member_id);
+    if (!name || !disbanded || disbanded > today || r.is_approved === false || !isCardId(r.group_id)) continue;
+    if (!card || !hasCard(card)) continue;
+    const entry = groups.get(r.group_id) ?? { name, cardIds: new Set<string>() };
+    entry.cardIds.add(card.id);
+    groups.set(r.group_id, entry);
+  }
+  return [...groups]
+    .map(([id, g]) => ({ id, name: g.name, cardIds: [...g.cardIds] }))
+    .filter(g => g.cardIds.length >= MIN_DISBANDED_PACK)
+    .sort(byGroupName);
+}
+
+export function buildCatalog(
+  cards: readonly CollectionCard[], source: Catalog['source'], disbanded: readonly DisbandedRow[] = [], today = taipeiToday(),
+): Catalog {
   const byId = new Map(cards.map(c => [c.id, c]));
   const pool = [...byId.values()].filter(isDrawable).map(c => c.id);
   const groups = new Map<string, { name: string; cardIds: string[] }>();
@@ -211,18 +256,27 @@ export function buildCatalog(cards: readonly CollectionCard[], source: Catalog['
     cards: byId,
     pool,
     allPool: [...byId.values()].filter(hasCard).map(c => c.id),
-    groups: [...groups].map(([id, g]) => ({ id, ...g })).sort((a, b) => a.name.localeCompare(b.name, 'ja')),
+    groups: [...groups].map(([id, g]) => ({ id, ...g })).sort(byGroupName),
+    disbanded: disbandedGroups(disbanded, byId, today),
     source,
   };
 }
 
+/** A group pack's group: a current group, else a disbanded one (IDOL-050). */
+export function findPackGroup(catalog: Catalog, groupId: string | null): (CatalogGroup & { disbanded: boolean }) | null {
+  const current = catalog.groups.find(g => g.id === groupId);
+  if (current) return { ...current, disbanded: false };
+  const gone = catalog.disbanded.find(g => g.id === groupId);
+  return gone ? { ...gone, disbanded: true } : null;
+}
+
 /**
- * The pool a pack draws from: everyone in the scope, or one group. A group pack is always its current
- * members, whatever the scope. Unknown group → empty.
+ * The pool a pack draws from: everyone in the scope, or one group. A current group's pack is always its
+ * current members, a disbanded group's everyone who was in it, whatever the scope. Unknown group → empty.
  */
 export function packPool(catalog: Catalog, groupId: string | null, scope: PoolScope = 'current'): readonly string[] {
   if (!groupId) return scope === 'all' ? catalog.allPool : catalog.pool;
-  return catalog.groups.find(g => g.id === groupId)?.cardIds ?? [];
+  return findPackGroup(catalog, groupId)?.cardIds ?? [];
 }
 
 /** Cards in name order: a neutral order, never popularity. */

@@ -201,6 +201,9 @@
 .cx-picker__list button[aria-current='true'] { font-weight: 700; }
 .cx-picker__list small { flex: none; font-size: 12px; color: var(--ink-soft); }
 .cx-picker__empty { padding: 16px 10px; font-size: 14px; color: var(--ink-soft); }
+.cx-picker__section { margin: 12px 10px 4px; padding-top: 12px; border-top: 1px solid rgba(23, 19, 31, 0.12); }
+.cx-picker__section h3 { margin: 0; font: 600 14px/1.3 var(--serif-jp); }
+.cx-picker__section p { margin: 2px 0 0; font-size: 12px; color: var(--ink-soft); }
 
 /* ── Opening stage ── */
 .cx-stage {
