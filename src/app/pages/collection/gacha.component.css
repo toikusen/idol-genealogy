@@ -49,13 +49,16 @@
 .cx-cta .cx-btn--primary { flex: 1 1 auto; min-width: 0; }
 .cx-cta .cx-btn { padding: 0 16px; white-space: nowrap; }
 
-/* Back to the main site (IDOL-041); the negative margin lines the house up with the page edge. */
+/* Back to the main site (IDOL-044 A): arrow + 回首頁, no fill, no border, so 收藏冊 stays the header's only outlined
+   button. 88×44 from the header's content edge; the margin turns the 12 px header gap into 16 px before the brand. */
 .cx-home {
-  display: inline-flex; flex: none; align-items: center; justify-content: center;
-  width: 44px; height: 44px; margin-left: -10px; border-radius: 999px; color: inherit;
+  display: inline-flex; flex: none; align-items: center; gap: 6px; box-sizing: border-box;
+  width: 88px; height: 44px; margin-right: 4px; padding-left: 12px;
+  color: var(--ink); font-size: 14px; line-height: 20px; text-decoration: none; white-space: nowrap;
 }
-.cx-home:hover { background: rgba(33, 27, 56, 0.06); }
-.cx-home:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.cx-home svg { flex: none; }
+.cx-home:hover span { text-decoration: underline; text-underline-offset: 3px; }
+.cx .cx-home:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .cx-switch { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px 0 8px; font-size: 14px; white-space: nowrap; cursor: pointer; }
 .cx-switch input { width: 18px; height: 18px; accent-color: var(--ink); }
 .cx-head__sound { position: relative; margin-left: auto; margin-right: -4px; }
@@ -64,9 +67,9 @@
    44 px speaker icon and the gaps shrink (IDOL-032 review). */
 @media (max-width: 419px) {
   .cx-head { gap: 6px; padding-left: 12px; padding-right: 12px; }
-  .cx-head .cx-book { padding: 0 12px; }
-  /* IDOL-041: the house needs about 40 px; the brand gives it back so 收藏冊・128 still fits at 360. */
-  .cx-head .cx-home { margin-left: -12px; }
+  .cx-head .cx-book { padding: 0 10px; }
+  /* IDOL-044: 64×44 at x = 12, 8 px to the brand (6 px gap + 2). */
+  .cx-head .cx-home { width: 64px; gap: 2px; margin-right: 2px; padding-left: 6px; font-size: 12px; }
   .cx-head .cx-brand strong { font-size: 18px; letter-spacing: 0.06em; }
   .cx-head__sound { justify-content: center; min-width: 44px; padding: 0; margin-right: 0; border-radius: 999px; }
   .cx-head__sound input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
@@ -76,6 +79,13 @@
   }
   .cx-head__icon { display: block; }
 }
+
+/* IDOL-044: each 收藏冊 digit is about 10 px; when it no longer fits beside the full brand (8 px spare at the right),
+   the brand folds to IDOLMAPS; font-size 0 keeps COLLECTION in the link name. 360 fits 收藏冊・9, 390 fits 收藏冊・999. */
+@media (max-width: 369px) { .cx-head:is([data-digits="2"], [data-digits="3"], [data-digits="4"], [data-digits="5"]) .cx-brand strong { font-size: 0; } }
+@media (max-width: 379px) { .cx-head:is([data-digits="3"], [data-digits="4"], [data-digits="5"]) .cx-brand strong { font-size: 0; } }
+@media (max-width: 399px) { .cx-head:is([data-digits="4"], [data-digits="5"]) .cx-brand strong { font-size: 0; } }
+@media (max-width: 419px) { .cx-head[data-digits="5"] .cx-brand strong { font-size: 0; } }
 
 /* Short narrow screens (375×667, 800×600): the first-visit cookie banner covers the bottom ~210 px, so the pack
    gives up height until the pack chips, the quick-open switch and both open buttons sit above it.
