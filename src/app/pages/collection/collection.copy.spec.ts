@@ -32,4 +32,13 @@ describe('COLLECTION copy', () => {
     expect(COPY.viewBook).not.toContain('→');
     expect(COPY.missingIdolLink).not.toContain('→');
   });
+
+  it('IDOL-040: goal lines name the goal and the tier', () => {
+    expect(COPY.goalReached('members', 25)).toBe('目標達成：收集 25 位成員');
+    expect(COPY.goalReached('members', 'all')).toBe('目標達成：收集到全部現役成員');
+    expect(COPY.goalReached('groups', 1)).toBe('目標達成：集滿 1 個團體');
+    expect(COPY.goalReached('groups', 'all')).toBe('目標達成：集滿全部團體');
+    expect(COPY.goalTier('members', 295, true)).toBe('全部 295 位');
+    expect(COPY.goalTier('groups', 5, false)).toBe('5 團');
+  });
 });
