@@ -147,9 +147,23 @@ describe('HomeComponent', () => {
       expect(card.textContent).toContain('已玩 12,873 次');
     });
 
-    it('shows the COLLECTION pack as the first carousel card, then 別擋我推 and 顏控9選 (IDOL-041 R1)', async () => {
+    it('has no COLLECTION card while the entry switch is off: 別擋我推 then 顏控9選 (IDOL-047)', async () => {
       await setup();
       const fixture = TestBed.createComponent(HomeComponent);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const cards = fixture.nativeElement.querySelectorAll('app-swipe-carousel .sc-track > a');
+      expect(cards.length).toBe(2);
+      expect(fixture.nativeElement.querySelector('a[href="/gacha"]')).toBeNull();
+      expect(cards[0].getAttribute('href')).toBe('/view');
+      expect(cards[1].classList).toContain('home-sukigao');
+    });
+
+    it('with the switch on, the COLLECTION pack is the first carousel card, then 別擋我推 and 顏控9選 (IDOL-041 R1)', async () => {
+      await setup();
+      const fixture = TestBed.createComponent(HomeComponent);
+      (fixture.componentInstance as unknown as { gachaEntryEnabled: boolean }).gachaEntryEnabled = true;
       fixture.detectChanges();
       await fixture.whenStable();
       fixture.detectChanges();

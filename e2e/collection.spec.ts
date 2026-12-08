@@ -863,8 +863,12 @@ async function drawableGroupId(page: Page): Promise<string> {
   return new URL(page.url()).searchParams.get('group')!;
 }
 
+// IDOL-047: the owner switched every entry off (COLLECTION_ENTRY_ENABLED = false). Flip this with the switch.
+const ENTRIES_ENABLED = false;
+
 for (const width of [1440, 390]) {
   test.describe(`entries into COLLECTION at ${width} (IDOL-041)`, () => {
+    test.skip(!ENTRIES_ENABLED, 'COLLECTION_ENTRY_ENABLED is off (IDOL-047)');
     test.use({ viewport: { width, height: width > 500 ? 900 : 844 } });
     test.beforeEach(async ({ page }) => {
       await page.addInitScript(() => localStorage.setItem('cookie_consent', 'accepted'));
@@ -934,6 +938,30 @@ for (const width of [1440, 390]) {
     });
   });
 }
+
+test('no entry into COLLECTION on the group, member or home page while the switch is off (IDOL-047)', async ({ page }) => {
+  test.skip(ENTRIES_ENABLED, 'entries are on');
+  const id = await drawableGroupId(page);
+  await page.goto(`/group/${id}`);
+  await page.locator('h1').first().waitFor();
+  const memberHref = await page.locator('a[href^="/member/"]').first().getAttribute('href', { timeout: 30_000 });
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await page.waitForTimeout(2_000);
+  await expect(page.locator('a[href^="/gacha"]')).toHaveCount(0);
+  await page.goto(memberHref!);
+  await page.locator('h1').first().waitFor();
+  await page.waitForTimeout(2_000);
+  await expect(page.locator('a[href^="/gacha"]')).toHaveCount(0);
+  // The prerendered home page and the hydrated one: no /gacha link, two carousel cards.
+  const served = await (await page.goto('/'))!.text();
+  expect(served).not.toContain('href="/gacha');
+  const carousel = page.locator('app-swipe-carousel.home-promos');
+  await expect(carousel.locator('.sc-dot')).toHaveCount(2, { timeout: 30_000 });
+  await expect(page.locator('a[href^="/gacha"]')).toHaveCount(0);
+  // /gacha itself stays reachable by URL.
+  await page.goto('/gacha');
+  await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
+});
 
 test('a badge never opens over the zoomed card: it waits until the zoom closes (IDOL-043)', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('cookie_consent', 'accepted'));
