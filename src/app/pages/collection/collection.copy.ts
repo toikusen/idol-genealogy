@@ -27,7 +27,8 @@ export const COPY = {
   scopeCurrent: '現役成員',
   scopeAll: '包含畢業',
   scopeCount: (n: number) => `${n} 位`,
-  scopeNote: '收集目標與徽章只算現役成員；抽到的畢業成員一樣收進收藏冊。',
+  // One line at 360 px: badges count current members only (owner, IDOL-048).
+  scopeNote: '抽到畢業成員不算徽章進度，徽章會集得比較慢。',
   fairness: '沒有稀有度，同一卡包裡每位成員被抽到的機率都一樣；同一包不會重複。',
   loading: '正在準備卡片…',
   empty: '這個卡包目前沒有可以抽的成員',

@@ -347,7 +347,7 @@ describe('GachaComponent 現役／包含畢業 scope (IDOL-046)', () => {
     expect(c.scope()).toBe('all');
     expect(c.activePool()).toEqual(all);
     expect(opts(el).map(b => b.getAttribute('aria-checked'))).toEqual(['false', 'true']);
-    expect(el.querySelector('.cx-scope__note')?.textContent).toContain('只算現役');
+    expect(el.querySelector('.cx-scope__note')?.textContent).toBe('抽到畢業成員不算徽章進度，徽章會集得比較慢。');
     expect(el.querySelector('.cx-pool')?.textContent).toContain('5 位成員');
     fixture.destroy();
   });
@@ -367,6 +367,19 @@ describe('GachaComponent 現役／包含畢業 scope (IDOL-046)', () => {
     opts(el)[0].click();
     fixture.detectChanges();
     expect(c.packProgress()).toEqual({ have: 1, total: 2 });
+    fixture.destroy();
+  });
+
+  it('the badge hint shows with 包含畢業 only, and goes when 現役 is picked again (IDOL-048)', async () => {
+    const { fixture, el } = await setup();
+    const hint = () => el.querySelector('.cx-scope__note')?.textContent ?? null;
+    expect(hint()).toBeNull();
+    opts(el)[1].click();
+    fixture.detectChanges();
+    expect(hint()).toContain('不算徽章進度');
+    opts(el)[0].click();
+    fixture.detectChanges();
+    expect(hint()).toBeNull();
     fixture.destroy();
   });
 

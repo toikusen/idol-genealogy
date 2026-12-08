@@ -10,7 +10,7 @@ import { COPY } from '../../pages/collection/collection.copy';
  * Master switch for every link into COLLECTION: member and group pages and the home carousel.
  * /gacha and /collection stay reachable by URL either way.
  */
-export const COLLECTION_ENTRY_ENABLED = false;
+export const COLLECTION_ENTRY_ENABLED = true;
 
 /** Where an entry into COLLECTION was tapped; sent as `source` on gacha_entry_click (IDOL-041). */
 export type GachaEntrySource = 'group' | 'member' | 'home_banner';
