@@ -868,3 +868,78 @@ for (const width of [1440, 390]) {
     });
   });
 }
+
+/** Where the IDOL-042 screenshots go (set by the person running it); none when unset. */
+const shotDir = process.env['E2E_SHOT_DIR'];
+const PHONE = { width: 390, height: 844 };
+
+for (const [device, viewport] of [['desktop', DESKTOP], ['phone', PHONE]] as const) {
+  test(`${device}: "share this card" shares the image alone, downloads it, copies a link that opens the card (IDOL-042)`, async ({ page, context }) => {
+    const errors: string[] = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.setViewportSize(viewport);
+    // The phone has a share sheet that takes files; the desktop path is the one without (the fallback).
+    await page.addInitScript(phone => {
+      localStorage.setItem('cookie_consent', 'accepted');
+      const calls: unknown[] = [];
+      Object.assign(window, { __shares: calls });
+      Object.defineProperty(navigator, 'share', {
+        configurable: true,
+        value: phone ? (data: ShareData) => { calls.push({ keys: Object.keys(data), files: data.files?.map(f => [f.name, f.type]) }); return Promise.resolve(); } : undefined,
+      });
+      Object.defineProperty(navigator, 'canShare', { configurable: true, value: phone ? () => true : undefined });
+    }, device === 'phone');
+    await page.goto('/gacha');
+    await expect(openButton(page)).toBeEnabled({ timeout: 30_000 });
+    await page.getByLabel('快速開包').check();
+    await openButton(page).click();
+    await page.getByRole('button', { name: '跳過', exact: true }).click();
+    await expect(stage(page)).toHaveAttribute('data-phase', 'results', { timeout: 10_000 });
+    const slot = stage(page).locator('.cx-slot:visible').first();
+    const cardId = await slot.getAttribute('data-card-id');
+    await slot.click();
+    const zoom = page.locator('dialog.zm');
+    await expect(zoom).toBeVisible();
+    const name = (await zoom.locator('.zm__name').textContent())!.trim();
+    await zoom.getByRole('button', { name: '分享這張卡' }).click();
+    const sheet = page.locator('dialog.sh');
+    await expect(sheet.locator('.sh__preview img')).toBeVisible({ timeout: 15_000 });
+    if (shotDir) await page.screenshot({ path: `${shotDir}/${device}-${viewport.width}-share-sheet.png` });
+
+    if (device === 'phone') {
+      await sheet.getByRole('button', { name: '分享圖片' }).click();
+      await expect.poll(() => page.evaluate(() => (window as unknown as { __shares: unknown[] }).__shares.length)).toBe(1);
+      const [call] = await page.evaluate(() => (window as unknown as { __shares: unknown[] }).__shares);
+      expect(call).toEqual({ keys: ['files'], files: [[`idolmaps-card-${cardId}-x.png`, 'image/png']] });
+    } else {
+      await expect(sheet.getByRole('button', { name: '分享圖片' })).toHaveCount(0);
+    }
+
+    const download = page.waitForEvent('download');
+    await sheet.getByRole('button', { name: '下載圖片' }).click();
+    expect((await download).suggestedFilename()).toBe(`idolmaps-card-${cardId}-x.png`);
+
+    await sheet.getByRole('button', { name: '複製連結' }).click();
+    await expect(sheet.locator('.sh__status')).toHaveText('已複製連結');
+    const link = await page.evaluate(() => navigator.clipboard.readText());
+    expect(link).toBe(`https://idolmaps.com/collection?card=${cardId}`);
+
+    // The copied link, opened as is (through the local server when E2E_HOST_MAP is set), shows that card.
+    const url = new URL(link);
+    await page.goto(hostMap ? `http://idolmaps.com${url.pathname}${url.search}` : `${url.pathname}${url.search}`);
+    const detail = page.locator('dialog.dt');
+    await expect(detail).toBeVisible({ timeout: 30_000 });
+    await expect(detail.locator('.dt__name')).toHaveText(name);
+    await expect(detail.locator('.dt__card img')).toBeVisible({ timeout: 15_000 });
+    if (shotDir) await page.screenshot({ path: `${shotDir}/${device}-${viewport.width}-card-link.png` });
+    // Closing the card drops ?card= in place: a reload shows the book, not the card again.
+    await detail.getByRole('button', { name: '關閉' }).click();
+    await expect(page).toHaveURL(/\/collection$/);
+    await page.reload();
+    await expect(page.locator('.bk__stats strong').first()).toBeVisible({ timeout: 30_000 });
+    await expect(detail).toBeHidden();
+    expect(supabase.blocked).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+}
