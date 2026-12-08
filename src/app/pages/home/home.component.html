@@ -84,9 +84,24 @@
       <app-today-strip />
     }
 
-    <!-- ══ Feature cards: 別擋我推 first, swipe either way for 顏控9選 and COLLECTION ══ -->
+    <!-- ══ Feature cards: COLLECTION first (IDOL-041 R1), then 別擋我推 and 顏控9選 ══ -->
     @if (!hasResults) {
       <app-swipe-carousel class="home-promos" label="精選功能" [autoplayMs]="6000">
+      @if (gachaEntryEnabled) {
+        <!-- COLLECTION (IDOL-041): first card since R1, in the 別擋我推 card layout with the existing ALL IDOLS pack as its picture.
+             Eager: it is on the first screen; tiny, so no fetchpriority to compete with the real LCP. -->
+        <a routerLink="/gacha" class="home-oshiview" [attr.aria-label]="gachaCopy.homeBannerLabel" (click)="trackGachaEntry()">
+          <span class="home-oshiview__art" aria-hidden="true">
+            <img src="/collection/pack/pack-all-r4.webp" alt="" width="25" height="41" decoding="async" />
+          </span>
+          <span class="home-sukigao__text">
+            <span class="home-sukigao__badge home-oshiview__badge">{{ gachaCopy.homeBannerBadge }}</span>
+            <strong class="home-sukigao__title">{{ gachaCopy.homeBannerTitle }}</strong>
+            <span class="home-sukigao__sub">{{ gachaCopy.homeBannerSub }}</span>
+          </span>
+          <span class="home-sukigao__cta home-oshiview__cta" aria-hidden="true">{{ gachaCopy.homeBannerCta }}</span>
+        </a>
+      }
       <!-- /view is a static page outside the Angular app, so a plain href -->
       <a href="/view" class="home-oshiview" aria-label="試試別擋我推：輸入排隊順位和身高，3D 模擬你站哪、看得到誰">
         <span class="home-oshiview__art" aria-hidden="true">
@@ -123,20 +138,6 @@
         </span>
         <span class="home-sukigao__cta" aria-hidden="true">開始玩</span>
       </a>
-      @if (gachaEntryEnabled) {
-        <!-- COLLECTION (IDOL-041): the 別擋我推 card layout, with the existing ALL IDOLS pack as its picture -->
-        <a routerLink="/gacha" class="home-oshiview" [attr.aria-label]="gachaCopy.homeBannerLabel" (click)="trackGachaEntry()">
-          <span class="home-oshiview__art" aria-hidden="true">
-            <img src="/collection/pack/pack-all-r4.webp" alt="" width="25" height="41" loading="lazy" decoding="async" />
-          </span>
-          <span class="home-sukigao__text">
-            <span class="home-sukigao__badge home-oshiview__badge">{{ gachaCopy.homeBannerBadge }}</span>
-            <strong class="home-sukigao__title">{{ gachaCopy.homeBannerTitle }}</strong>
-            <span class="home-sukigao__sub">{{ gachaCopy.homeBannerSub }}</span>
-          </span>
-          <span class="home-sukigao__cta home-oshiview__cta" aria-hidden="true">{{ gachaCopy.homeBannerCta }}</span>
-        </a>
-      }
       </app-swipe-carousel>
     }
 
