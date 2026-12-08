@@ -68,6 +68,8 @@ export class GachaComponent implements OnDestroy {
   private readonly router = inject(Router);
   private readonly imgUrl = new SupabaseImgPipe();
   protected readonly t = COPY;
+  /** Digits in 收藏冊・n (1–5): narrow phones fold the brand to IDOLMAPS by this (gacha.component.css). */
+  protected readonly bookDigits = computed(() => Math.min(String(this.storage.count()).length, 5));
 
   // ── Catalogue and pack choice ──
   protected readonly loadState = signal<'loading' | 'ready' | 'failed'>('loading');
