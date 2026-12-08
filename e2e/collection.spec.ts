@@ -470,6 +470,11 @@ test('phone: a second tap on a first-time card while it turns is ignored; the bu
 for (const { width, height, min, max, beside } of [
   { width: 390, height: 844, min: 0.5, max: 0.62, beside: false },
   { width: 1440, height: 900, min: 0.66, max: 0.78, beside: true },
+  // IDOL-034: common laptop viewports (browser toolbars take 100–150 px of the screen) are side by side too.
+  { width: 1280, height: 720, min: 0.66, max: 0.78, beside: true },
+  { width: 1440, height: 780, min: 0.66, max: 0.78, beside: true },
+  { width: 1536, height: 730, min: 0.66, max: 0.78, beside: true },
+  { width: 1920, height: 950, min: 0.66, max: 0.78, beside: true },
 ]) {
   test(`hero at ${width}×${height}: the pack is ${min * 100}–${max * 100} % of the height, open button on the first screen (IDOL-033)`, async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('cookie_consent', 'accepted'));
@@ -490,8 +495,8 @@ for (const { width, height, min, max, beside } of [
   });
 }
 
-// 1440×900 is the side-by-side layout (pack B, IDOL-033): both open buttons sit beside the pack.
-for (const [width, height] of [[375, 667], [390, 844], [1024, 768], [1440, 900]]) {
+// From 960 wide and 600 tall it is the side-by-side layout (pack B, IDOL-033/034): both open buttons sit beside the pack.
+for (const [width, height] of [[375, 667], [390, 844], [1024, 768], [960, 600], [1023, 650], [1280, 680], [1366, 657], [1280, 720], [1440, 780], [1536, 730], [1440, 900]]) {
   test(`first visit at ${width}×${height}: the cookie banner covers none of the pack controls`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto('/gacha');
@@ -504,7 +509,7 @@ for (const [width, height] of [[375, 667], [390, 844], [1024, 768], [1440, 900]]
     for (const box of await controls.evaluateAll(els => els.map(e => e.getBoundingClientRect().bottom))) {
       expect(box).toBeLessThanOrEqual(top);
     }
-    if (width >= 960 && height > 800) {
+    if (width >= 960 && height >= 600) {
       const pack = (await page.locator('.cx-hero__pack').boundingBox())!;
       for (const btn of await page.locator('.cx-cta .cx-btn').all()) expect((await btn.boundingBox())!.x).toBeGreaterThan(pack.x + pack.width);
     }
