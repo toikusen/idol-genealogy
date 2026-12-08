@@ -1066,7 +1066,12 @@
       <div class="px-4 sm:px-6">
         <app-sukigao-entry page="group" />
         @if (group && !group.disbanded_at) {
-          <app-collection-entry page="group" [groupId]="group.id" />
+          <!-- Only near the bottom does the entry load the catalogue to check the group's pack (IDOL-041) -->
+          @defer (on viewport) {
+            <app-collection-entry page="group" [groupId]="group.id" />
+          } @placeholder {
+            <div aria-hidden="true"></div>
+          }
         }
       </div>
 

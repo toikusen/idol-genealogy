@@ -1,4 +1,5 @@
 // src/app/pages/home/home.component.spec.ts
+import { AnalyticsService } from '../../core/analytics.service';
 import { ComponentFixture, TestBed, fakeAsync, tick, discardPeriodicTasks } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, provideRouter, convertToParamMap } from '@angular/router';
@@ -146,17 +147,33 @@ describe('HomeComponent', () => {
       expect(card.textContent).toContain('已玩 12,873 次');
     });
 
-    it('shows 別擋我推 as the first carousel card, 顏控9選 second', async () => {
+    it('shows 別擋我推 as the first carousel card, 顏控9選 second, the COLLECTION pack third (IDOL-041)', async () => {
       await setup();
       const fixture = TestBed.createComponent(HomeComponent);
       fixture.detectChanges();
       await fixture.whenStable();
       fixture.detectChanges();
       const cards = fixture.nativeElement.querySelectorAll('app-swipe-carousel .sc-track > a');
-      expect(cards.length).toBe(2);
+      expect(cards.length).toBe(3);
       expect(cards[0].getAttribute('href')).toBe('/view');
       expect(cards[0].textContent).toContain('別擋我推');
       expect(cards[1].classList).toContain('home-sukigao');
+      expect(cards[2].getAttribute('href')).toBe('/gacha');
+      expect(cards[2].textContent).toContain('偶像卡包');
+    });
+
+    it('the COLLECTION card sends gacha_entry_click with source home_banner (IDOL-041)', async () => {
+      await setup();
+      const events: unknown[][] = [];
+      const analytics = TestBed.inject(AnalyticsService);
+      spyOn(analytics, 'trackEvent').and.callFake((...a: unknown[]) => { events.push(a); });
+      const fixture = TestBed.createComponent(HomeComponent);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      events.length = 0;
+      fixture.componentInstance.trackGachaEntry();
+      expect(events).toEqual([['gacha_entry_click', { source: 'home_banner' }]]);
     });
 
     it('hides the play count until someone has played', async () => {

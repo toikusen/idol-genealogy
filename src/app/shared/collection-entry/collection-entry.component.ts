@@ -1,19 +1,31 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, PLATFORM_ID, computed, effect, inject, input, signal } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { AnalyticsService } from '../../core/analytics.service';
+import { CollectionCatalogService } from '../../core/collection-catalog.service';
+import { packPool } from '../../core/collection-catalog';
 import { COPY } from '../../pages/collection/collection.copy';
 
 /**
- * Master switch for every link into COLLECTION from member and group pages.
- * Off until COLLECTION is ready (IDOL-025); /gacha and /collection stay reachable by URL.
+ * Master switch for every link into COLLECTION: member and group pages and the home carousel.
+ * /gacha and /collection stay reachable by URL either way.
  */
-export const COLLECTION_ENTRY_ENABLED = false;
+export const COLLECTION_ENTRY_ENABLED = true;
+
+/** Where an entry into COLLECTION was tapped; sent as `source` on gacha_entry_click (IDOL-041). */
+export type GachaEntrySource = 'group' | 'member' | 'home_banner';
+
+/** Sends gacha_entry_click: which kind of entry, never which member or group (no popularity ranking from GA). */
+export function trackGachaEntry(analytics: Pick<AnalyticsService, 'trackEvent'>, source: GachaEntrySource): void {
+  analytics.trackEvent('gacha_entry_click', { source });
+}
 
 /**
  * Link card from a group or member page into idolmaps COLLECTION. From a
  * member page it opens their group's pack (or ALL IDOLS for a solo member),
  * and says so: a random pack, the same odds for everyone, no promise of
- * this member.
+ * this member. On a group page it shows only once the catalogue confirms the
+ * group has members to draw.
  */
 @Component({
   selector: 'app-collection-entry',
@@ -21,7 +33,7 @@ export const COLLECTION_ENTRY_ENABLED = false;
   imports: [RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @if (enabled) {
+    @if (enabled && visible()) {
     <a routerLink="/gacha" [queryParams]="groupId() ? { group: groupId() } : {}" class="cl-entry" (click)="track()">
       <span class="cl-entry__text">
         <strong class="cl-entry__title">{{ title() }}</strong>
@@ -66,18 +78,35 @@ export class CollectionEntryComponent {
   readonly page = input.required<'member' | 'group'>();
   /** The group whose pack opens; null opens ALL IDOLS. */
   readonly groupId = input<string | null>(null);
-  readonly groupName = input('');
 
   protected readonly enabled = COLLECTION_ENTRY_ENABLED;
   protected readonly t = COPY;
   protected readonly title = computed(() => {
     if (this.page() === 'group') return COPY.entryGroupTitle;
-    return this.groupId() ? COPY.entryMemberTitle(this.groupName()) : COPY.entryMemberSoloTitle;
+    return this.groupId() ? COPY.entryMemberTitle : COPY.entryMemberSoloTitle;
   });
+  /** Group pages: whether that group's pack has anyone to draw; null until the catalogue answers. */
+  private readonly groupHasPool = signal<boolean | null>(null);
+  protected readonly visible = computed(() => this.page() === 'member' || this.groupHasPool() === true);
   private readonly analytics = inject(AnalyticsService);
+  private readonly catalog = inject(CollectionCatalogService);
+  private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+
+  constructor() {
+    // ponytail: loads the whole catalogue (5-min cache, shared with /gacha) per group page;
+    // a per-group count endpoint if group-page traffic makes that load matter.
+    effect(() => {
+      const id = this.groupId();
+      this.groupHasPool.set(null);
+      if (!this.enabled || !this.isBrowser || this.page() !== 'group' || !id) return;
+      this.catalog.load().then(
+        c => { if (this.groupId() === id) this.groupHasPool.set(packPool(c, id).length > 0); },
+        () => { if (this.groupId() === id) this.groupHasPool.set(false); },
+      );
+    });
+  }
 
   protected track(): void {
-    // Which kind of page, never which member or group.
-    this.analytics.trackEvent('collection_entry_click', { entry_page: this.page() });
+    trackGachaEntry(this.analytics, this.page());
   }
 }

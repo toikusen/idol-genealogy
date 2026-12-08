@@ -65,7 +65,7 @@ Unit 涵蓋：等機率分布（卡方）、包內不重複、小池／空池、
 | 「找不到你的偶像」連到 `/guide`，不是直接開「提案新增」 | 既有提案面板沒有可直接開啟的 URL；要加就得改既有頁面行為 |
 | 下架只能用 RPC／SQL，沒有管理介面 | Phase 1 範圍外；步驟寫在 launch.md |
 | migration 未套用前，卡的團體 id 由團名對應 | `get_sukigao_candidates` 只回團名；同名團體會對錯（目前資料無重名） |
-| Analytics 事件不帶成員或團體 id；COLLECTION 頁送給 GA 的 page_location 去掉 `?group=` 並把 `/collection/groups/<id>` 合併成 `/collection/groups` | 避免任何人能從 GA 排出各團開包數或比較人氣（§2）。多了一個 `collection_entry_click` 事件量入口 |
+| Analytics 事件不帶成員或團體 id；COLLECTION 頁送給 GA 的 page_location 去掉 `?group=` 並把 `/collection/groups/<id>` 合併成 `/collection/groups` | 避免任何人能從 GA 排出各團開包數或比較人氣（§2）。入口事件 `gacha_entry_click`（IDOL-041 起，只帶 `source=group|member|home_banner`，舊名 `collection_entry_click`） |
 | 開包舞台不處理瀏覽器上一頁 | 上一頁會直接離開 /gacha；收藏在開包前就已寫入，不會遺失 |
 | 沒有左右滑動切換卡包 | 用選擇器即可，避免和卡片傾斜手勢衝突 |
 | 收藏寫入時機：抽完立刻寫，動畫之後才顯示 | 這樣跳過、關頁、動畫中斷都不會掉包或重寫 |
