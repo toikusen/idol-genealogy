@@ -34,7 +34,7 @@ import { COPY, groupLabel } from './collection.copy';
             <p class="dt__meta">{{ t.missing }}</p>
           }
           @if (!c.active) { <p class="dt__meta">{{ t.photoWithdrawn }}</p> }
-          @else if (!c.isCurrent) { <p class="dt__meta">{{ t.formerMember }}</p> }
+          @else if (!c.isCurrent) { <p class="dt__meta">{{ c.overseasGroup ? t.overseasMember : t.formerMember }}</p> }
         </div>
         <div class="dt__actions">
           <a class="dt__btn dt__btn--primary" [routerLink]="['/member', c.memberId]" (click)="leave('member')">{{ t.meet }} →</a>

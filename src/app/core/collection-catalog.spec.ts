@@ -1,6 +1,6 @@
 import {
   cardPath,
-  buildCatalog, CandidateRow, CardRow, cardsFromFallback, cardsFromRpc, isCardId, packPool,
+  buildCatalog, CandidateRow, CardRow, cardsFromFallback, cardsFromRpc, isCardId, OverseasRow, overseasGroups, packPool, taipeiToday,
 } from './collection-catalog';
 import { drawPack } from './collection-draw';
 import { siteUrl } from './public-url.utils';
@@ -68,6 +68,41 @@ describe('collection catalogue', () => {
     expect([disbanded.isCurrent, disbanded.groups, disbanded.formerGroup]).toEqual([false, [], 'Disbanded']);
     expect(unknown.formerGroup).toBeNull();
     expect(on122.formerGroup).toBeNull();
+  });
+
+  it('overseas (IDOL-049 R1): still active overseas only, latest joined; Taiwan-current members never carry it', () => {
+    const o = (member: number, over: Partial<OverseasRow>): OverseasRow => ({
+      member_id: uuid(member), external_group_name: 'Ext', status: 'active', left_at: null, joined_at: '2024-01-01', is_approved: true, ...over,
+    });
+    const map = overseasGroups([
+      o(1, { external_group_name: ' Old ', joined_at: '2020-01-01' }), o(1, { external_group_name: 'New ', joined_at: '2025-01-01' }),
+      o(2, { status: 'graduated', left_at: '2023-01-01' }),
+      o(3, { left_at: '2026-12-08' }),             // left yesterday
+      o(4, { left_at: '2026-12-09T05:00:00+08' }), // leaves today: still active, as in 108
+      o(5, { is_approved: false }),
+      o(6, { external_group_name: '  ' }),
+      o(7, { status: 'hiatus' }),
+    ], '2026-12-09');
+    expect([...map]).toEqual([[uuid(1), 'New'], [uuid(4), 'Ext']]);
+    expect(taipeiToday(new Date('2026-12-09T16:30:00Z'))).toBe('2026-12-10');
+
+    const [abroad, home, graduated] = cardsFromFallback([
+      { id: uuid(1), name: 'A', name_roman: null, photo_url: 'p', color: null, group_names: ['New'], is_current: false },
+      { id: uuid(4), name: 'B', name_roman: null, photo_url: 'p', color: null, group_names: ['Alpha'], is_current: true },
+      { id: uuid(2), name: 'C', name_roman: null, photo_url: 'p', color: null, group_names: ['Ext'], is_current: false },
+    ], new Map([['Alpha', G1]]), new Map(), map);
+    expect([abroad.isCurrent, abroad.overseasGroup]).toEqual([false, 'New']);
+    expect(home.overseasGroup).toBeNull();
+    expect(graduated.overseasGroup).toBeNull();
+
+    const [rpcAbroad, rpcCurrent] = cardsFromRpc([
+      row(8, { is_current: false, group_ids: [], group_names: [], former_group: 'Ext', overseas_group: ' Ext ' }),
+      row(9, { overseas_group: 'Ext' }),
+    ]);
+    expect(rpcAbroad.overseasGroup).toBe('Ext');
+    expect(rpcCurrent.overseasGroup).toBeNull();
+    // Display only: the pool rule does not move.
+    expect(buildCatalog([rpcAbroad], 'rpc').pool).toEqual([]);
   });
 
   it('counts a member once per group even if the RPC repeats the group', () => {

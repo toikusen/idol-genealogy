@@ -298,9 +298,9 @@ export class GachaComponent implements OnDestroy {
     if (started === this.flow()) return; // mid-flow double tap, or an empty pool
 
     const packId = this.packKind() === 'group' && this.groupId() ? this.groupId()! : 'all';
-    const before = this.storage.doc().entries;
     const drawId = newDrawId();
     const result = this.commit({ drawId, packId, cardIds: ids, createdAt: new Date().toISOString() });
+    const before = result.before;
     this.newIds.set(new Set(result.newIds));
     this.saved.set(result.saved);
     this.touchedGroups.set(this.progressFor(ids, before, result.saved));
@@ -611,10 +611,11 @@ export class GachaComponent implements OnDestroy {
 
   /** Stores the pack; a store that throws counts as not saved, so the opening still plays and says so. */
   private commit(draw: DrawResult): CommitResult {
+    const shown = this.storage.doc().entries;
     try {
       return this.storage.commit(draw);
     } catch {
-      return { saved: false, newIds: [] };
+      return { saved: false, newIds: [], before: shown };
     }
   }
 

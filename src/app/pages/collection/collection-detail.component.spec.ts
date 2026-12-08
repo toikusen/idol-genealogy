@@ -64,6 +64,17 @@ describe('CollectionDetailComponent close-up foil (IDOL-026)', () => {
     fixture.destroy();
   });
 
+  it('a member still active overseas reads 海外活動中, with no 已畢業 anywhere (IDOL-049 R1)', () => {
+    const { fixture } = open(ENTRY, false, { ...CARD, groups: [], formerGroup: '海外團', overseasGroup: '海外團', isCurrent: false });
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.dt__card .group')!.textContent!.trim()).toBe('海外團・海外活動中');
+    expect(el.querySelector('.dt__groups')!.textContent!.trim()).toBe('海外團・海外活動中');
+    expect([...el.querySelectorAll('.dt__meta')].map(p => p.textContent!).join()).toContain('海外活動中');
+    expect(el.textContent).not.toContain('已畢業');
+    fixture.componentInstance.close();
+    fixture.destroy();
+  });
+
   it('tells the page when it closes', async () => {
     const { fixture } = open(ENTRY);
     let closed = 0;

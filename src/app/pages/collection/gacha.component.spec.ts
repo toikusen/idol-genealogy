@@ -320,7 +320,7 @@ describe('GachaComponent 現役／包含畢業 scope (IDOL-046)', () => {
           provide: CollectionStorageService,
           useValue: {
             doc: () => ({ entries, settings: { fast: true } }), issue: () => null, count: () => 0, persistent: () => true,
-            commit: (r: { packId: string; cardIds: string[] }) => { commits.push(r); return { saved: true, newIds: r.cardIds }; },
+            commit: (r: { packId: string; cardIds: string[] }) => { commits.push(r); return { saved: true, newIds: r.cardIds, before: entries }; },
           },
         },
         { provide: AnalyticsService, useValue: { trackEvent: (e: string, p: Record<string, unknown>) => events.push([e, p]) } },
@@ -347,7 +347,7 @@ describe('GachaComponent 現役／包含畢業 scope (IDOL-046)', () => {
     expect(c.scope()).toBe('all');
     expect(c.activePool()).toEqual(all);
     expect(opts(el).map(b => b.getAttribute('aria-checked'))).toEqual(['false', 'true']);
-    expect(el.querySelector('.cx-scope__note')?.textContent).toBe('抽到畢業成員不算徽章進度，徽章會集得比較慢。');
+    expect(el.querySelector('.cx-scope__note')?.textContent).toBe('抽到畢業或在海外活動的成員不算徽章進度，徽章會集得比較慢。');
     expect(el.querySelector('.cx-pool')?.textContent).toContain('5 位成員');
     fixture.destroy();
   });
@@ -438,8 +438,9 @@ describe('GachaComponent badges only for a saved pack (IDOL-049)', () => {
             doc: () => ({ entries, settings: { fast: true } }), issue: () => 'quota', count: () => 24, persistent: () => false,
             commit: (r: { cardIds: string[] }) => {
               // Like the real store: the screen always gets the pack, storage may not.
+              const before = entries;
               entries = { ...entries, ...own(r.cardIds) };
-              return { saved: store(), newIds: r.cardIds };
+              return { saved: store(), newIds: r.cardIds, before };
             },
           },
         },
@@ -483,6 +484,58 @@ describe('GachaComponent badges only for a saved pack (IDOL-049)', () => {
     expect(c.saved()).toBeFalse();
     expect(c.reachedGoals()).toEqual([]);
     expect(events).toContain('pack_open_failure');
+    fixture.destroy();
+  });
+});
+
+describe('GachaComponent goals after a failed save (IDOL-049 R1)', () => {
+  const ids = Array.from({ length: 30 }, (_, i) => `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`);
+  const KEY = 'idolmaps.collection';
+  const at = '2026-12-09T00:00:00.000Z';
+  afterEach(() => localStorage.removeItem(KEY));
+
+  it('a saved pack that crosses 25 only together with an unsaved one still unlocks the badge', async () => {
+    // 24 stored. Pack A (card 25) does not fit; pack B (card 26) saves: storage now holds 25.
+    const entries = Object.fromEntries(ids.slice(0, 24).map(id => [id, { quantity: 1, firstCollectedAt: at, lastCollectedAt: at }]));
+    localStorage.setItem(KEY, JSON.stringify({ version: 1, entries, draws: [], settings: { fast: true } }));
+    const events: [string, unknown][] = [];
+    TestBed.configureTestingModule({
+      imports: [GachaComponent],
+      providers: [
+        provideRouter([]),
+        { provide: SeoService, useValue: { setPage: () => {}, setRobotsNoIndex: () => {} } },
+        { provide: CollectionCatalogService, useValue: { load: () => Promise.resolve({ cards: new Map(), pool: ids, allPool: ids, groups: [], source: 'rpc' }) } },
+        { provide: AnalyticsService, useValue: { trackEvent: (e: string, p: unknown) => events.push([e, p]) } },
+      ],
+    });
+    const fixture = TestBed.createComponent(GachaComponent);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const c = fixture.componentInstance as any;
+    fixture.detectChanges();
+    await fixture.whenStable();
+    /** Opens a one-card pack of ids[index]: drawPack's first pick is floor(rng × 30). */
+    const rng = spyOn(Math, 'random').and.callThrough();
+    const openCard = (index: number) => {
+      rng.and.returnValue((index + 0.5) / ids.length);
+      void c.open(1);
+      rng.and.callThrough();
+      expect(c.flow().cards).toEqual([ids[index]]);
+      c.run?.abort();
+      c.flow.set({ phase: 'idle', cards: [], revealed: [] });
+    };
+
+    const setItem = spyOn(Storage.prototype, 'setItem').and.throwError(new DOMException('full', 'QuotaExceededError'));
+    openCard(24);
+    expect(c.saved()).toBeFalse();
+    expect(c.reachedGoals()).toEqual([]);
+
+    setItem.and.callThrough();
+    events.length = 0;
+    openCard(25);
+    expect(c.saved()).toBeTrue();
+    expect(Object.keys(JSON.parse(localStorage.getItem(KEY)!).entries).length).toBe(25);
+    expect(c.reachedGoals().map((r: { goal: string; threshold: unknown }) => [r.goal, r.threshold])).toEqual([['members', 25]]);
+    expect(events).toContain(['collection_goal_reached', { goal: 'members', threshold: '25' }]);
     fixture.destroy();
   });
 });

@@ -20,7 +20,7 @@ describe('CollectionStorageService', () => {
   it('writes each pack once, and survives a reload', () => {
     const service = create();
     const result = service.commit(draw('d1', [1, 2]));
-    expect(result).toEqual({ saved: true, newIds: [uuid(1), uuid(2)] });
+    expect(result).toEqual({ saved: true, newIds: [uuid(1), uuid(2)], before: {} });
     // Double tap / replay of the same pack.
     expect(service.commit(draw('d1', [1, 2])).newIds).toEqual([]);
     expect(stored().entries[uuid(1)].quantity).toBe(1);
@@ -62,6 +62,19 @@ describe('CollectionStorageService', () => {
     expect(service.issue()).toBe('quota');
     expect(service.persistent()).toBeFalse();
     expect(service.count()).toBe(1);
+  });
+
+  it('reports the stored collection as `before`, not the screen, after a failed save (IDOL-049 R1)', () => {
+    const service = create();
+    service.commit(draw('d1', [1]));
+    const setItem = spyOn(Storage.prototype, 'setItem').and.throwError(new DOMException('full', 'QuotaExceededError'));
+    expect(service.commit(draw('d2', [2])).saved).toBeFalse();
+    expect(Object.keys(service.doc().entries)).toEqual([uuid(1), uuid(2)]);
+    setItem.and.callThrough();
+    const third = service.commit(draw('d3', [3]));
+    expect(third.saved).toBeTrue();
+    // Storage never got pack 2: the screen's {1, 2} is not what pack 3 was added to.
+    expect(Object.keys(third.before)).toEqual([uuid(1)]);
   });
 
   it('works in memory, and says so, when storage is blocked', () => {

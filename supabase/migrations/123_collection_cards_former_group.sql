@@ -7,7 +7,12 @@
 -- group disbanded) came back with no group at all and the card printed a bare
 -- 已畢業. former_group is the member's last group by joined_at, the same rule
 -- get_sukigao_candidates() (108) already uses, and is null for current members.
--- The return type gains a column, so the function is dropped and recreated;
+-- overseas_group (IDOL-049 R1): the overseas group (external_country, no
+-- group_id) a non-current member is still in, by the same row rule as 108's
+-- "current". The 108 / 122 is_current rule is unchanged: such a member is still
+-- not current (not drawn by default, no badge progress); the card only says
+-- 海外活動中 instead of 已畢業.
+-- The return type gains columns, so the function is dropped and recreated;
 -- the edge cache (functions/api/collection-cards.ts) keys on CACHE_VERSION.
 drop function if exists public.get_collection_cards();
 
@@ -24,7 +29,8 @@ returns table (
   is_current     boolean,
   card_status    text,
   share_eligible boolean,
-  former_group   text
+  former_group   text,
+  overseas_group text
 )
 language sql
 stable
@@ -45,7 +51,8 @@ as $$
          coalesce(cur.names is not null or cur.solo, false),
          coalesce(c.status, 'active'),
          coalesce(c.share_eligible, true),
-         case when cur.names is null and not coalesce(cur.solo, false) then latest.name end
+         case when cur.names is null and not coalesce(cur.solo, false) then latest.name end,
+         case when cur.names is null and not coalesce(cur.solo, false) then ovs.name end
     from members m
    cross join today t
     left join collection_cards c on c.member_id = m."id" and c.edition = 'base'
@@ -83,6 +90,20 @@ as $$
        order by h.joined_at desc nulls last
        limit 1
     ) latest on true
+    -- Still active in an overseas group: 108's ongoing-row rule on the overseas rows.
+    left join lateral (
+      select btrim(h.external_group_name) as name
+        from history h
+       where h.member_id = m."id"
+         and h.is_approved is not false
+         and h.group_id is null
+         and h.external_country is not null
+         and nullif(btrim(h.external_group_name), '') is not null
+         and h.status in ('active', 'trainee', 'concurrent', 'support')
+         and (h.left_at is null or h.left_at::date >= t.d)
+       order by h.joined_at desc nulls last
+       limit 1
+    ) ovs on true
    order by m."id";
 $$;
 

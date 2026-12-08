@@ -17,6 +17,12 @@ export interface CollectionCard {
   groups: readonly { id: string; name: string }[];
   /** Last group of a member who is no longer current (graduated, or the group disbanded); null when unknown. */
   formerGroup?: string | null;
+  /**
+   * Overseas group a non-current member is still active in (history row with external_country, no
+   * group_id, not left). Such a member is not current (108 / 122 rule) but has not graduated either:
+   * the card says 海外活動中 instead of 已畢業 (IDOL-049 R1). Null for current members.
+   */
+  overseasGroup?: string | null;
   /** Normalised `#rrggbb`, or null when the member has no (usable) colour. */
   color: string | null;
   colorName: string | null;
@@ -63,7 +69,42 @@ export interface CardRow {
   share_eligible: boolean | null;
   /** Migration 123: last group of a non-current member. Missing on 122 alone. */
   former_group?: string | null;
+  /** Migration 123: overseas group a non-current member is still active in. */
+  overseas_group?: string | null;
 }
+
+/** history row with an overseas group (external_country set, no group_id), as read by the fallback. */
+export interface OverseasRow {
+  member_id: string;
+  external_group_name: string | null;
+  status: string | null;
+  left_at: string | null;
+  joined_at: string | null;
+  is_approved: boolean | null;
+}
+
+/** History statuses that count as still being in a group (same set as migration 108). */
+const ONGOING = new Set(['active', 'trainee', 'concurrent', 'support']);
+
+/**
+ * Member id → overseas group they are still active in on `today` (Taipei `YYYY-MM-DD`), the latest
+ * joined when several. Same row rule as 108's "current", applied to overseas rows.
+ */
+export function overseasGroups(rows: readonly OverseasRow[], today: string): Map<string, string> {
+  const latest = new Map<string, { name: string; joined: string }>();
+  for (const r of rows) {
+    const name = r.external_group_name?.trim();
+    if (!name || r.is_approved === false || !ONGOING.has(r.status ?? '')) continue;
+    if (r.left_at && r.left_at.slice(0, 10) < today) continue;
+    const joined = r.joined_at ?? '';
+    const seen = latest.get(r.member_id);
+    if (!seen || joined > seen.joined) latest.set(r.member_id, { name, joined });
+  }
+  return new Map([...latest].map(([id, v]) => [id, v.name]));
+}
+
+/** Today in Taipei, `YYYY-MM-DD` (the date every "current" rule uses). */
+export const taipeiToday = (now = new Date()) => new Date(now.getTime() + 8 * 3_600_000).toISOString().slice(0, 10);
 
 /** Row of get_sukigao_candidates() (migration 108): no group ids, no colour names, no card status. */
 export interface CandidateRow {
@@ -101,6 +142,7 @@ export function cardsFromRpc(rows: readonly CardRow[]): CollectionCard[] {
       roman: r.name_roman,
       groups: uniqueGroups(ids.map((id, i) => ({ id, name: names[i] ?? '' })).filter(g => isCardId(g.id) && g.name)),
       formerGroup: r.is_current === true ? null : r.former_group?.trim() || null,
+      overseasGroup: r.is_current === true ? null : r.overseas_group?.trim() || null,
       color: normalizeMemberColor(r.color),
       colorName: r.color_name?.trim() || null,
       photo: active ? cleanPhoto(r.photo_url) : null,
@@ -120,6 +162,7 @@ export function cardsFromFallback(
   rows: readonly CandidateRow[],
   groupIdByName: ReadonlyMap<string, string>,
   colorNames: ReadonlyMap<string, string | null>,
+  overseas: ReadonlyMap<string, string> = new Map(),
 ): CollectionCard[] {
   return rows.filter(r => isCardId(r.id) && isPublicMemberRecord(r)).map(r => {
     const isCurrent = r.is_current !== false;
@@ -137,6 +180,7 @@ export function cardsFromFallback(
       roman: r.name_roman,
       groups,
       formerGroup: isCurrent ? null : r.group_names?.[0]?.trim() || null,
+      overseasGroup: isCurrent ? null : overseas.get(r.id) ?? null,
       color: normalizeMemberColor(r.color),
       colorName: colorNames.get(r.id)?.trim() || null,
       photo: cleanPhoto(r.photo_url),

@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { SupabaseService } from './supabase.service';
 import { TtlCache } from './ttl-cache';
 import {
-  buildCatalog, CandidateRow, CardRow, Catalog, cardsFromFallback, cardsFromRpc,
+  buildCatalog, CandidateRow, CardRow, Catalog, cardsFromFallback, cardsFromRpc, overseasGroups, OverseasRow, taipeiToday,
 } from './collection-catalog';
 
 /**
@@ -42,7 +42,7 @@ export class CollectionCatalogService {
 
   private async fallbackCards() {
     const db = this.supabase.client;
-    const [candidates, groups, colors] = await Promise.all([
+    const [candidates, groups, colors, overseas] = await Promise.all([
       fetchEdge<CandidateRow[]>('/api/sukigao-candidates').then(rows => rows ?? db.rpc('get_sukigao_candidates').then(r => {
         if (r.error) throw r.error;
         return (r.data ?? []) as CandidateRow[];
@@ -51,10 +51,14 @@ export class CollectionCatalogService {
       // Colour names are a nicety: without them the card prints the colour dot alone.
       fetchAllPages<{ id: string; color_name: string | null }>((from, to) =>
         db.from('members').select('id,color_name').order('id').range(from, to)).catch(() => []),
+      // Without it an overseas member who is still active reads 已畢業 instead of 海外活動中.
+      fetchAllPages<OverseasRow>((from, to) => db.from('history')
+        .select('member_id,external_group_name,status,left_at,joined_at,is_approved')
+        .is('group_id', null).not('external_country', 'is', null).order('id').range(from, to)).catch(() => []),
     ]);
     const groupIdByName = new Map(groups.map(g => [g.name, g.id]));
     const colorNames = new Map(colors.map(m => [m.id, m.color_name]));
-    return cardsFromFallback(candidates, groupIdByName, colorNames);
+    return cardsFromFallback(candidates, groupIdByName, colorNames, overseasGroups(overseas, taipeiToday()));
   }
 }
 

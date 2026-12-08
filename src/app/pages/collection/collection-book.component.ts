@@ -47,7 +47,7 @@ export function bookCards(
     if (filter.show === 'missing' && owned) return false;
     if (filter.groupId && !card.groups.some(g => g.id === filter.groupId)) return false;
     if (!q) return true;
-    return [card.name, card.roman ?? '', card.formerGroup ?? '', ...card.groups.map(g => g.name)].some(s => s.toLowerCase().includes(q));
+    return [card.name, card.roman ?? '', card.formerGroup ?? '', card.overseasGroup ?? '', ...card.groups.map(g => g.name)].some(s => s.toLowerCase().includes(q));
   });
   if (filter.sort === 'name') return list.sort(byName);
   // Date: most recently collected first; cards not collected yet follow, by name.
