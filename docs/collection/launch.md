@@ -169,8 +169,8 @@ delete from supabase_migrations.schema_migrations where version = '122' and name
 - owner 2026-12-04 選定花窗卡背；Seri 複審 PR #6 可合、無必修，Hiyo 看過 1440／390 全部翻開連拍，節奏符合 Ui 的稿。純前端，沒有 migration、沒動正式資料庫或 storage。
 - 合併 commit：`c3e16779`（`--no-ff` 合併 `toikusen/feat-idol-021-stained` 的 d6bcd984），2026-12-04 11:42:11 CST push。合併前（重工鎖下）collection 單元測試 41/41、`pnpm run verify:prod-sim` PASS（750 路由預渲染）、`wrangler pages dev` 上 e2e/collection.spec.ts 13/13。
 - Cloudflare Pages（idol-maps）部署完成：2026-12-04 11:44:29 CST（GitHub check 03:44:29Z；11:47:58 正式站 /gacha 引用 `main-WHQJ32D3.js`，與本機 build 相同）。
-- 正式站 curl：`/` 200、`/gacha` 200、`/collection/card-back-r1.webp` 200 `image/webp`（112012 bytes）。
-- 卡背圖：`public/collection/card-back-r1.webp`（560×868）；換圖時改檔名的 `-rN`，因為 `/*.webp` 快取 30 天。截圖與連拍在 `~/.orca/bots/ui/artifacts/idol-021-shots/`（不進版控）。
+- 正式站 curl（IDOL-021 上線當時）：`/` 200、`/gacha` 200、`/collection/card-back-r1.webp` 200 `image/webp`（112012 bytes）。IDOL-036 起改為 `/collection/card-back-r2.webp`（48540 bytes），正式站尚未驗證。
+- 卡背圖：`public/collection/card-back-r2.webp`（560×868，IDOL-036 珍珠版，cwebp `-m 6 -q 90`，48540 bytes；r1 為 IDOL-021 花窗版）；換圖時改檔名的 `-rN`，因為 `/*.webp` 快取 30 天。截圖與連拍在 `~/.orca/bots/ui/artifacts/idol-021-shots/`（不進版控）。
 - 回復：`git revert -m 1 c3e16779` 後 push master。不涉及資料庫；localStorage 收藏不受影響。
 
 ## 上線紀錄：IDOL-022 翻牌特效（Ui 的 C + E）（2026-12-04）

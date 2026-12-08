@@ -369,7 +369,7 @@
   position: absolute;
   inset: 0;
   border-radius: 3.2cqw;
-  background: #3a2f4f url('/collection/card-back-r1.webp') center / cover;
+  background: #3a2f4f url('/collection/card-back-r2.webp') center / cover;
   box-shadow: 0 0.4cqw 1.2cqw rgba(20, 16, 30, 0.3);
 }
 .stack i:nth-child(1) { transform: translate(-1.2cqw, 1.4cqw) rotate(-1.6deg); }
