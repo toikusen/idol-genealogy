@@ -160,7 +160,7 @@ test.describe('desktop', () => {
     await stage(page).locator('.cx-slot').first().click();
     await expect(page.getByText('已翻開 1 / 5')).toBeVisible();
     // One shared back for every card: the stained-glass art (IDOL-021).
-    expect(await stage(page).locator('.back').nth(1).evaluate(el => getComputedStyle(el).backgroundImage)).toContain('card-back-r1.webp');
+    expect(await stage(page).locator('.back').nth(1).evaluate(el => getComputedStyle(el).backgroundImage)).toContain('card-back-r2.webp');
     await page.getByRole('button', { name: '全部翻開' }).click();
     // While the cards turn one by one, the button waits.
     await expect(page.getByRole('button', { name: '全部翻開' })).toBeDisabled();

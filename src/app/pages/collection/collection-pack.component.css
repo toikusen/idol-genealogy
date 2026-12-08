@@ -369,7 +369,7 @@
   position: absolute;
   inset: 0;
   border-radius: 3.2cqw;
-  background: #3a2f4f url('/collection/card-back-r1.webp') center / cover;
+  background: #3a2f4f url('/collection/card-back-r2.webp') center / cover;
   box-shadow: 0 0.4cqw 1.2cqw rgba(20, 16, 30, 0.3);
 }
 .stack i:nth-child(1) { transform: translate(-1.2cqw, 1.4cqw) rotate(-1.6deg); }
@@ -392,6 +392,9 @@
 .has-image .body > .sheen { top: 0; clip-path: inset(var(--tear) 0 0 0); }
 /* The finished picture has its foil light baked in: no moving sheen over it. */
 .has-image .sheen { display: none; }
+/* The curled corner is drawn for the pale CSS pouch; on the dark picture it reads as a stray white sliver
+   at the rip's end (IDOL-038). The flap and the rip's ragged edge already show the tear there. */
+.has-image .fold { display: none; }
 /* After the tear: the torn picture (cap gone) replaces the pouch. */
 .mouth { position: absolute; left: 0; right: 0; top: 0; height: var(--h); opacity: 0; }
 .is-opening .mouth { opacity: 1; }

@@ -169,8 +169,8 @@ delete from supabase_migrations.schema_migrations where version = '122' and name
 - owner 2026-12-04 選定花窗卡背；Seri 複審 PR #6 可合、無必修，Hiyo 看過 1440／390 全部翻開連拍，節奏符合 Ui 的稿。純前端，沒有 migration、沒動正式資料庫或 storage。
 - 合併 commit：`c3e16779`（`--no-ff` 合併 `toikusen/feat-idol-021-stained` 的 d6bcd984），2026-12-04 11:42:11 CST push。合併前（重工鎖下）collection 單元測試 41/41、`pnpm run verify:prod-sim` PASS（750 路由預渲染）、`wrangler pages dev` 上 e2e/collection.spec.ts 13/13。
 - Cloudflare Pages（idol-maps）部署完成：2026-12-04 11:44:29 CST（GitHub check 03:44:29Z；11:47:58 正式站 /gacha 引用 `main-WHQJ32D3.js`，與本機 build 相同）。
-- 正式站 curl：`/` 200、`/gacha` 200、`/collection/card-back-r1.webp` 200 `image/webp`（112012 bytes）。
-- 卡背圖：`public/collection/card-back-r1.webp`（560×868）；換圖時改檔名的 `-rN`，因為 `/*.webp` 快取 30 天。截圖與連拍在 `~/.orca/bots/ui/artifacts/idol-021-shots/`（不進版控）。
+- 正式站 curl（IDOL-021 上線當時）：`/` 200、`/gacha` 200、`/collection/card-back-r1.webp` 200 `image/webp`（112012 bytes）。IDOL-036 起改為 `/collection/card-back-r2.webp`：2026-12-08 14:19 CST 正式站實測 200 `image/webp`（48540 bytes）。
+- 卡背圖：`public/collection/card-back-r2.webp`（560×868，IDOL-036 珍珠版，cwebp `-m 6 -q 90`，48540 bytes；r1 為 IDOL-021 花窗版）；換圖時改檔名的 `-rN`，因為 `/*.webp` 快取 30 天。截圖與連拍在 `~/.orca/bots/ui/artifacts/idol-021-shots/`（不進版控）。
 - 回復：`git revert -m 1 c3e16779` 後 push master。不涉及資料庫；localStorage 收藏不受影響。
 
 ## 上線紀錄：IDOL-022 翻牌特效（Ui 的 C + E）（2026-12-04）
@@ -182,3 +182,13 @@ delete from supabase_migrations.schema_migrations where version = '122' and name
 - 正式站 curl：`/` 200、`/gacha` 200；兩頁都引用 `main-Z5VWZO6S.js`，正式站檔案與本機 build 的 sha256 相同（9482791e26ea5647…）。
 - 錄影與連拍（1440／390，兩張重複、三張首次收藏）在 `~/.orca/bots/ui/artifacts/idol-022-shots/`（不進版控）。
 - 回復：`git revert -m 1 dd44f51e` 後 push master。不涉及資料庫；localStorage 收藏不受影響。
+
+## 上線紀錄：IDOL-036 珍珠卡背（2026-12-08）
+
+- owner 2026-12-08 選定 B 珍珠（原圖只去放射線）並選 q90 壓縮（cwebp `-m 6 -q 90`，343058 → 48540 bytes，560×868），14 時核准上線；Seri 審 PR #21 可合、無必修。純前端，沒有 migration、沒動正式資料庫或 storage。
+- 內容：`card-back-r1.webp`（花窗）換成 `card-back-r2.webp`（珍珠），卡片與卡包開口的卡背堆兩處。落地光與待翻呼吸光從琥珀色（為花窗透光調）改為珍珠白加 `mix-blend-mode: soft-light`，避免在淺色卡背上洗成米黃；keyframes、時間、浮動幅度不變。
+- 合併 commit：`43bd25ea`（`--no-ff` 合併 `feat/idol-036-pearl-card-back` 的 5e056109），2026-12-08 14:16:15 CST push。合併前（重工鎖下，在合併 commit 上）collection 單元測試 98/98、`pnpm run verify:prod-sim` PASS（751 路由預渲染、核心頁 8/8）、`wrangler pages dev --compatibility-date=2026-05-25` 上 e2e/collection.spec.ts 41/41（本機 `/collection/card-back-r2.webp` 200 `image/webp` 48540 bytes）。PR #20 未合，沒有動。
+- Cloudflare Pages（idol-maps）部署完成：2026-12-08 14:19:01 CST（GitHub check 06:19:01Z）。
+- 正式站 curl（14:19:14 CST）：`/` 200、`/gacha` 200、`/collection/card-back-r2.webp` 200 `image/webp` 48540 bytes；`/gacha` 引用 `main-YYULKIV7.js`，正式站檔案與本機 build 的 sha256 相同（b81eff819acb1a7f…）。
+- 正式站截圖（Playwright Chrome，1440×900 與 390×844 各開一次包，擋掉 Service Worker、廣告與分析請求；非 GET 寫入只放行 `get_collection_cards`、`get_sukigao_candidates`，被攔下的只有 Cloudflare 的 `/cdn-cgi/rum` 兩次，沒有程式寫入）：待翻卡背靜止與呼吸最亮兩個時間點，在 `~/Desktop/idol-maps-IDOL-036_2026-12-08/prod/`（不進版控）。
+- 回復：`git revert -m 1 43bd25ea` 後 push master。r1 圖會隨 revert 回來；不涉及資料庫，localStorage 收藏不受影響。

@@ -168,3 +168,31 @@ describe('CollectionCardComponent photo loading (IDOL-028)', () => {
     }
   });
 });
+
+describe('CollectionCardComponent back (IDOL-036)', () => {
+  it('shows the pearl back, served at its full 560 × 868 size', async () => {
+    const fixture = TestBed.createComponent(CollectionCardComponent);
+    fixture.componentRef.setInput('card', CARD);
+    fixture.detectChanges();
+    document.body.appendChild(fixture.nativeElement);
+    const url = getComputedStyle((fixture.nativeElement as HTMLElement).querySelector('.back')!).backgroundImage.match(/url\("?([^")]+)/)![1];
+    expect(url).toContain('/collection/card-back-r2.webp');
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    expect([img.naturalWidth, img.naturalHeight]).toEqual([560, 868]);
+    fixture.destroy();
+  });
+
+  it('lights the waiting back in pearl white, blended soft-light, not a flat amber wash', () => {
+    const fixture = TestBed.createComponent(CollectionCardComponent);
+    fixture.componentRef.setInput('card', CARD);
+    fixture.componentRef.setInput('idle', true);
+    fixture.detectChanges();
+    document.body.appendChild(fixture.nativeElement);
+    const after = getComputedStyle((fixture.nativeElement as HTMLElement).querySelector('.back')!, '::after');
+    expect(after.mixBlendMode).toBe('soft-light');
+    expect(after.backgroundImage).toContain('rgb(255, 248, 251)');
+    fixture.destroy();
+  });
+});

@@ -250,6 +250,27 @@ describe('CollectionPackComponent', () => {
     fixture.destroy();
   });
 
+  it('draws no curled corner at the rip\'s end on the picture pack, only on the CSS pouch (IDOL-038)', async () => {
+    const shown = (el: HTMLElement) => {
+      const fold = getComputedStyle(el.querySelector('.fold')!);
+      return fold.display !== 'none' && Number(fold.opacity) > 0;
+    };
+    const fixture = create(PACK_ARTS.fullart);
+    const el = fixture.nativeElement as HTMLElement;
+    await until(() => !!el.querySelector('.grip'));
+    expect(el.querySelector('.pack')!.classList).toContain('has-image');
+    drag(pointer(el), 50, 60, 60);
+    expect(el.querySelector('.pack')!.classList).toContain('is-touched');
+    expect(shown(el)).toBeFalse();
+    fixture.destroy();
+
+    const css = await ready();
+    drag(css.send, 20, 30, 60);
+    await new Promise(r => setTimeout(r, 200));
+    expect(shown(css.el)).toBeTrue();
+    css.fixture.destroy();
+  });
+
   const opacity = (el: Element) => Number(getComputedStyle(el).opacity);
   const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
