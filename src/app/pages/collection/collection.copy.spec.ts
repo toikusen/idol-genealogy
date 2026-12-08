@@ -34,10 +34,12 @@ describe('COLLECTION copy', () => {
   });
 
   it('IDOL-040: goal lines name the goal and the tier', () => {
-    expect(COPY.goalReached('members', 25)).toBe('目標達成：收集 25 位成員');
-    expect(COPY.goalReached('members', 'all')).toBe('目標達成：收集到全部現役成員');
-    expect(COPY.goalReached('groups', 1)).toBe('目標達成：集滿 1 個團體');
-    expect(COPY.goalReached('groups', 'all')).toBe('目標達成：集滿全部團體');
+    expect(COPY.goalWhat('members', 25)).toBe('收集 25 位成員');
+    expect(COPY.goalWhat('members', 'all')).toBe('收集到全部現役成員');
+    expect(COPY.goalWhat('groups', 1)).toBe('集滿 1 個團體');
+    expect(COPY.goalWhat('groups', 'all')).toBe('集滿全部團體');
+    expect(COPY.goalRemaining('members', 28, '漸入佳境', 22)).toBe('目前 28 位，距「漸入佳境」還差 22 位');
+    expect(COPY.goalRemaining('groups', 1, '五團集滿', 4)).toBe('目前 1 團，距「五團集滿」還差 4 團');
     expect(COPY.goalTier('members', 295, true)).toBe('全部 295 位');
     expect(COPY.goalTier('groups', 5, false)).toBe('5 團');
   });

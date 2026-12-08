@@ -51,11 +51,21 @@ export const COPY = {
   goalNext: (value: number, target: number) => `${value} / ${target}`,
   goalAllDone: '全部達成',
   goalTierDone: '已達成',
-  goalTierOpen: '未達成',
-  goalReached: (kind: 'members' | 'groups', threshold: number | 'all') => {
-    if (kind === 'members') return threshold === 'all' ? '目標達成：收集到全部現役成員' : `目標達成：收集 ${threshold} 位成員`;
-    return threshold === 'all' ? '目標達成：集滿全部團體' : `目標達成：集滿 ${threshold} 個團體`;
+  /** What a badge was for: 「收集 25 位成員」. */
+  goalWhat: (kind: 'members' | 'groups', threshold: number | 'all') => {
+    if (kind === 'members') return threshold === 'all' ? '收集到全部現役成員' : `收集 ${threshold} 位成員`;
+    return threshold === 'all' ? '集滿全部團體' : `集滿 ${threshold} 個團體`;
   },
+  goalRemaining: (kind: 'members' | 'groups', value: number, badge: string, remaining: number) =>
+    kind === 'members' ? `目前 ${value} 位，距「${badge}」還差 ${remaining} 位` : `目前 ${value} 團，距「${badge}」還差 ${remaining} 團`,
+  // Badges (IDOL-043)
+  badgeUnlocked: '解鎖新徽章',
+  badgeCount: (i: number, n: number) => `${i} / ${n}`,
+  badgeOk: '收下',
+  badgeNext: '下一個徽章',
+  badgesAnnounce: (names: string) => `解鎖徽章：${names}。`,
+  badgeLocked: '未解鎖',
+  badgeCurrent: '目前等級',
   complete: '收集完成',
   completeLong: 'COMPLETE COLLECTION',
   share: '分享',

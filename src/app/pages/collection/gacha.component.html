@@ -176,9 +176,6 @@
               <a class="cx-btn cx-btn--light" routerLink="/collection" (click)="trackNext('collection')">{{ t.viewBook }}</a>
               <button type="button" class="cx-btn cx-btn--ghost" (click)="openAgain()">{{ t.again }}</button>
             </div>
-            @for (g of reachedGoals(); track g.goal + g.threshold) {
-              <p class="cx-goal" role="status"><span class="cx-goal__mark" aria-hidden="true">✓</span>{{ t.goalReached(g.goal, g.threshold) }}</p>
-            }
             @if (touchedGroups().length) {
               <ul class="cx-progress" [attr.aria-label]="t.groupProgress">
                 @for (g of touchedGroups(); track g.id) {
@@ -199,6 +196,30 @@
       <p class="cx-sr" aria-live="polite">{{ announcement() }}</p>
     </div>
   }
+
+  <!-- IDOL-043: a badge this pack unlocked. Announced through announcement(), not a live region of its own. -->
+  <dialog class="cx-badge" #badgeDialog aria-labelledby="cx-badge-title" aria-describedby="cx-badge-what"
+          (close)="badgeClosed()" (click)="$event.target === badgeDialog && badgeDialog.close()">
+    @if (badgeShown(); as b) {
+      @for (shown of [b]; track shown.goal + shown.threshold) {
+        <div class="cx-badge__body">
+          <p class="cx-badge__eyebrow">
+            {{ t.badgeUnlocked }}
+            @if (reachedGoals().length > 1) { <span>{{ t.badgeCount(badgeIndex() + 1, reachedGoals().length) }}</span> }
+          </p>
+          <picture class="cx-badge__pic">
+            <source type="image/webp" [attr.srcset]="shown.badge.image + '.webp'">
+            <img [src]="shown.badge.image + '.png'" alt="" width="160" height="160">
+          </picture>
+          <h2 id="cx-badge-title">{{ shown.badge.name }}</h2>
+          <p id="cx-badge-what" class="cx-badge__what">{{ t.goalWhat(shown.goal, shown.threshold) }}</p>
+          <button type="button" class="cx-btn cx-btn--primary cx-badge__ok" (click)="nextBadge()">
+            {{ badgeIndex() < reachedGoals().length - 1 ? t.badgeNext : t.badgeOk }}
+          </button>
+        </div>
+      }
+    }
+  </dialog>
 
   <app-collection-zoom [cards]="cards()" [isNew]="isNewCard" (shared)="trackNext('share')" />
 </div>
