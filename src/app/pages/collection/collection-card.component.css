@@ -45,9 +45,9 @@
 
 /* ── Back: one design for every card, nothing about the member ──
    "開演前的花窗" (IDOL-021). The stem carries the art round: /*.webp is cached for 30 days (public/_headers). */
-.back { background: #3a2f4f url('/collection/card-back-r1.webp') center / cover; }
+.back { background: #3a2f4f url('/collection/card-back-r2.webp') center / cover; }
 
-/* Light through the glass as the backs land (prototype: 540 ms in, 1.6 s). Only on the opening stage. */
+/* Light on the pearl as the backs land (prototype: 540 ms in, 1.6 s). Only on the opening stage. */
 .back::after,
 .front::after {
   content: '';
@@ -56,7 +56,9 @@
   pointer-events: none;
   opacity: 0;
 }
-.back::after { background: radial-gradient(ellipse at 52% 58%, #ffdfaa66, transparent 32%); }
+/* IDOL-036: the light was amber for the stained glass; on the pale pearl back it laid a beige wash over the art.
+   Now pearl white, soft-light blended, so it lifts the shine already painted in the art instead of covering it. */
+.back::after { background: radial-gradient(ellipse at 52% 58%, #fff4f866, transparent 32%); mix-blend-mode: soft-light; }
 :host-context(.cx-stage[data-phase='reveal']) .back::after { animation: glass 1.6s 540ms both; }
 @keyframes glass { 45% { opacity: 0.65; } }
 
@@ -69,7 +71,7 @@
    (a transition cannot ease out of an animation that is removed). */
 .card[data-idle] { animation: drift 3.6s calc(var(--i, 0) * 720ms + 600ms) infinite; }
 .card[data-idle] .back::after {
-  background: radial-gradient(ellipse at 49% 53%, #ffdb9b66 0%, #ffe6adc4 29%, transparent 69%);
+  background: radial-gradient(ellipse at 49% 53%, #fff6faaa 0%, #fff8fb 29%, transparent 69%);
   animation: pane-in 600ms ease-in calc(var(--i, 0) * 720ms) backwards, pane 3.6s calc(var(--i, 0) * 720ms + 600ms) infinite;
 }
 /* Turning: no animation at all, the light goes out. Without this the reveal-phase glass would apply again
