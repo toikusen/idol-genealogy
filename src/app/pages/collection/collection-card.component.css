@@ -365,14 +365,15 @@
   opacity: 0;
 }
 
-/* Sweep: a narrow band, three times the card tall so its slant never shows an end. */
+/* Sweep: a narrow band, three times the card tall so its slant never shows an end. It starts and stops fully off
+   the card (-160 % / 280 % of its own width; inside -150 % / 268 % its slanted glow still shows at a corner). */
 .back::before {
   top: -100%;
   bottom: -100%;
   left: 0;
   width: 46%;
   background: linear-gradient(90deg, #fff0 10%, #fff3 30%, #fffaf38c 46%, #ffffffd9 50%, #fffaf38c 54%, #fff3 70%, #fff0 90%);
-  transform: translateX(-120%) rotate(16deg);
+  transform: translateX(-160%) rotate(16deg);
 }
 /* Landing: one pass, after the flash. :not([data-idle]) keeps it off the idle rule's way; :not(.is-up) keeps a
    turning card (idle dropped, still in the reveal phase) from replaying it, as the glass once did (PR #10). */
@@ -381,13 +382,13 @@
 }
 .card[data-idle] .back::before { animation: sweep 4.2s calc(var(--i, 0) * 260ms + 1.4s) infinite; }
 @keyframes sweep-once {
-  from { opacity: 1; transform: translateX(-120%) rotate(16deg); }
-  to { opacity: 1; transform: translateX(240%) rotate(16deg); }
+  from { opacity: 1; transform: translateX(-160%) rotate(16deg); }
+  to { opacity: 1; transform: translateX(280%) rotate(16deg); }
 }
 @keyframes sweep {
-  0% { opacity: 1; transform: translateX(-120%) rotate(16deg); animation-timing-function: cubic-bezier(0.45, 0, 0.3, 1); }
+  0% { opacity: 1; transform: translateX(-160%) rotate(16deg); animation-timing-function: cubic-bezier(0.45, 0, 0.3, 1); }
   /* The pass takes the first 0.9 s of the 4.2 s round. */
-  21.4%, 100% { opacity: 1; transform: translateX(240%) rotate(16deg); }
+  21.4%, 100% { opacity: 1; transform: translateX(280%) rotate(16deg); }
 }
 
 /* Flash: a white bloom from the centre as the card lands. */
@@ -395,7 +396,7 @@
   inset: 0;
   background: radial-gradient(ellipse at 50% 50%, #ffffffe6 0%, #fffaf299 24%, #fff0 64%);
 }
-:host-context(.cx-stage[data-phase='reveal']) .card:not([data-idle]):not(.is-up) .flash { animation: flash 700ms 520ms ease-out both; }
+:host-context(.cx-stage[data-phase='reveal']) .card:not([data-idle]):not(.is-up) .flash { animation: flash 700ms 520ms ease-out backwards; }
 @keyframes flash {
   0% { opacity: 0; transform: scale(0.6); }
   18% { opacity: 1; transform: scale(1); }

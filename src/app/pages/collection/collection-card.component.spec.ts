@@ -225,6 +225,8 @@ describe('CollectionCardComponent sheen (IDOL-037: A sweep + C landing flash)', 
     expect(flash.animationName).toMatch(/flash$/);
     expect(sweep.animationName).toMatch(/sweep-once$/);
     expect(secs(flash.animationDelay) + secs(flash.animationDuration)).toBeLessThanOrEqual(secs(sweep.animationDelay));
+    // The flash holds nothing after it ends.
+    expect(flash.animationFillMode).toBe('backwards');
     done();
   });
 
@@ -256,6 +258,28 @@ describe('CollectionCardComponent sheen (IDOL-037: A sweep + C landing flash)', 
       expect(props.every(p => p === 'opacity' || p === 'transform')).withContext(`${rule.name} ${frame.keyText}: ${props}`).toBeTrue();
     }
     done();
+  });
+
+  // Inside -150 % / 268 % of its width the slanted band's glow still shows at a corner (Seri, PR #23).
+  it('starts and ends every sweep fully off the card, and rests there', () => {
+    const { done } = onStage({ faceUp: false });
+    const shift = (text: string) => Number(text.match(/translateX\((-?[\d.]+)%\)/)![1]);
+    const rules = [...document.styleSheets].flatMap(s => [...s.cssRules])
+      .filter((r): r is CSSKeyframesRule => r instanceof CSSKeyframesRule && /_(sweep|sweep-once)$/.test(r.name));
+    expect(rules.length).toBe(2);
+    for (const rule of rules) {
+      const frames = [...rule.cssRules] as CSSKeyframeRule[];
+      expect(shift(frames[0].style.transform)).withContext(rule.name).toBeLessThanOrEqual(-150);
+      expect(shift(frames[frames.length - 1].style.transform)).withContext(rule.name).toBeGreaterThanOrEqual(268);
+    }
+    done();
+    // At rest (no animation running) the band waits off to the left: the translate is its own width × -1.6.
+    const { sweep: still, done: gone } = onStage({ faceUp: false });
+    const host = document.querySelector('.cx-stage') as HTMLElement;
+    host.dataset['phase'] = 'results';
+    expect(still.animationName).toBe('none');
+    expect(new DOMMatrix(still.transform).e / parseFloat(still.width)).toBeLessThanOrEqual(-1.5);
+    gone();
   });
 
   it('switches both off under reduced motion', () => {
