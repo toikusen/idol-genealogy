@@ -10,7 +10,8 @@ import { SukigaoEnv, cachedRpc } from './_sukigao-supabase';
 const CACHE_SECONDS = 5 * 60;
 // ponytail: one hour instead of the shared 24 h, since here a stale copy can resurface a takedown.
 const STALE_SECONDS = 60 * 60;
-const CACHE_VERSION = 1;
+// 2: migration 123 adds former_group.
+const CACHE_VERSION = 2;
 
 export const onRequestGet: PagesFunction<SukigaoEnv> = ({ request, env, waitUntil }) => {
   const origin = new URL(request.url).origin;

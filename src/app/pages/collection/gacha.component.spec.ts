@@ -413,3 +413,76 @@ describe('GachaComponent 現役／包含畢業 scope (IDOL-046)', () => {
     fixture.destroy();
   });
 });
+
+describe('GachaComponent badges only for a saved pack (IDOL-049)', () => {
+  const ids = Array.from({ length: 25 }, (_, i) => `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`);
+  const own = (list: string[]) => Object.fromEntries(list.map(id => [id, { quantity: 1 }]));
+  /** 24 owned elsewhere; a one-card pool, so its pack reaches both "all" goals and completes group G. `store` decides how the save goes. */
+  const card = {
+    id: ids[24], memberId: ids[24], name: 'Y', roman: null, groups: [{ id: 'g', name: 'G' }], color: null, colorName: null,
+    photo: null, isCurrent: true, active: true, shareEligible: true,
+  };
+  const catalog = { cards: new Map([[ids[24], card]]), pool: [ids[24]], allPool: [ids[24]], groups: [{ id: 'g', name: 'G', cardIds: [ids[24]] }], source: 'rpc' };
+  const setup = async (store: () => boolean) => {
+    const events: string[] = [];
+    let entries = own(ids.slice(0, 24));
+    TestBed.configureTestingModule({
+      imports: [GachaComponent],
+      providers: [
+        provideRouter([]),
+        { provide: SeoService, useValue: { setPage: () => {}, setRobotsNoIndex: () => {} } },
+        { provide: CollectionCatalogService, useValue: { load: () => Promise.resolve(catalog) } },
+        {
+          provide: CollectionStorageService,
+          useValue: {
+            doc: () => ({ entries, settings: { fast: true } }), issue: () => 'quota', count: () => 24, persistent: () => false,
+            commit: (r: { cardIds: string[] }) => {
+              // Like the real store: the screen always gets the pack, storage may not.
+              entries = { ...entries, ...own(r.cardIds) };
+              return { saved: store(), newIds: r.cardIds };
+            },
+          },
+        },
+        { provide: AnalyticsService, useValue: { trackEvent: (e: string) => events.push(e) } },
+      ],
+    });
+    const fixture = TestBed.createComponent(GachaComponent);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const c = fixture.componentInstance as any;
+    fixture.detectChanges();
+    await fixture.whenStable();
+    void c.open(1);
+    c.run?.abort();
+    return { fixture, c, events };
+  };
+
+  it('a saved pack that crosses a goal earns its badge', async () => {
+    const { fixture, c, events } = await setup(() => true);
+    expect(c.saved()).toBeTrue();
+    expect(c.reachedGoals().map((r: { threshold: unknown }) => r.threshold)).toEqual(['all', 'all']);
+    expect(events).toContain('collection_goal_reached');
+    expect(events).toContain('group_collection_complete');
+    fixture.destroy();
+  });
+
+  it('an unsaved pack shows no badge and sends no goal, only the failure', async () => {
+    const { fixture, c, events } = await setup(() => false);
+    expect(c.saved()).toBeFalse();
+    expect(c.reachedGoals()).toEqual([]);
+    expect(events).not.toContain('collection_goal_reached');
+    expect(events).not.toContain('group_collection_complete');
+    expect(events).toContain('pack_open_failure');
+    // The group's progress still shows (the screen has the pack); only the event waits for a save.
+    expect(c.touchedGroups().length).toBe(1);
+    fixture.destroy();
+  });
+
+  it('a store that throws counts as unsaved: the pack still opens, no badge', async () => {
+    const { fixture, c, events } = await setup(() => { throw new Error('storage blew up'); });
+    expect(c.flow().cards.length).toBe(1);
+    expect(c.saved()).toBeFalse();
+    expect(c.reachedGoals()).toEqual([]);
+    expect(events).toContain('pack_open_failure');
+    fixture.destroy();
+  });
+});

@@ -105,7 +105,7 @@ export const COPY = {
   white: '白',
   quantity: (n: number) => `收藏 ${n} 次`,
   collectedOn: (d: string) => `${d} 首次收藏`,
-  formerMember: '已不在現役名單',
+  formerMember: '已畢業：不算徽章進度，只在「包含畢業」卡包抽得到',
   photoWithdrawn: '照片已下架',
 
   // Storage

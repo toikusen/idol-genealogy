@@ -13,7 +13,8 @@ import { NextDestination, PackFunnel } from '../../core/collection-funnel';
 import {
   advance, allRevealed, closeFlow, IDLE_FLOW, OpenFlowState, revealAll, revealCard, showResults, skipToReveal, startOpening,
 } from '../../core/collection-open-flow';
-import { CollectionStorageService } from '../../core/collection-storage.service';
+import { CollectionStorageService, CommitResult } from '../../core/collection-storage.service';
+import { DrawResult } from '../../core/collection-store';
 import { SeoService } from '../../core/seo.service';
 import { PackSound } from './collection-sound';
 import { SupabaseImgPipe } from '../../shared/supabase-img.pipe';
@@ -299,11 +300,12 @@ export class GachaComponent implements OnDestroy {
     const packId = this.packKind() === 'group' && this.groupId() ? this.groupId()! : 'all';
     const before = this.storage.doc().entries;
     const drawId = newDrawId();
-    const result = this.storage.commit({ drawId, packId, cardIds: ids, createdAt: new Date().toISOString() });
+    const result = this.commit({ drawId, packId, cardIds: ids, createdAt: new Date().toISOString() });
     this.newIds.set(new Set(result.newIds));
     this.saved.set(result.saved);
-    this.touchedGroups.set(this.progressFor(ids, before));
-    this.reachedGoals.set(this.goalsFor(before));
+    this.touchedGroups.set(this.progressFor(ids, before, result.saved));
+    // A badge is a promise that the pack is in the book: an unsaved pack (the results say so) earns none.
+    this.reachedGoals.set(result.saved ? this.goalsFor(before) : []);
     // Fetched now, so a badge is ready by the time its dialog opens.
     for (const { badge } of this.reachedGoals()) new Image().src = `${badge.image}.webp`;
     clearTimeout(this.badgeTimer);
@@ -607,6 +609,15 @@ export class GachaComponent implements OnDestroy {
     this.onAllRevealed = null;
   }
 
+  /** Stores the pack; a store that throws counts as not saved, so the opening still plays and says so. */
+  private commit(draw: DrawResult): CommitResult {
+    try {
+      return this.storage.commit(draw);
+    } catch {
+      return { saved: false, newIds: [] };
+    }
+  }
+
   /** Opens the unlock dialog on badge `i`, if the results are still up. */
   private async showBadge(i: number): Promise<void> {
     const dialog = this.badgeDialog()?.nativeElement;
@@ -661,8 +672,8 @@ export class GachaComponent implements OnDestroy {
     return reached;
   }
 
-  /** Progress of each group this pack added a new card to; fires the completion event once. */
-  private progressFor(ids: readonly string[], before: Readonly<Record<string, unknown>>): GroupProgress[] {
+  /** Progress of each group this pack added a new card to; fires the completion event once, for a saved pack only. */
+  private progressFor(ids: readonly string[], before: Readonly<Record<string, unknown>>, saved: boolean): GroupProgress[] {
     const catalog = this.catalog();
     if (!catalog) return [];
     const after = this.storage.doc().entries;
@@ -674,7 +685,7 @@ export class GachaComponent implements OnDestroy {
         if (!group || touched.has(g.id)) continue;
         const have = group.cardIds.filter(c => after[c]).length;
         touched.set(g.id, { id: g.id, name: group.name, have, total: group.cardIds.length });
-        if (have === group.cardIds.length) this.analytics.trackEvent('group_collection_complete', { from: 'gacha' });
+        if (saved && have === group.cardIds.length) this.analytics.trackEvent('group_collection_complete', { from: 'gacha' });
       }
     }
     return [...touched.values()].sort((a, b) => a.name.localeCompare(b.name, 'ja'));

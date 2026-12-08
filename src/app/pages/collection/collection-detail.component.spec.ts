@@ -10,12 +10,12 @@ const CARD = {
 const ENTRY = { quantity: 1, firstCollectedAt: '2026-12-06T00:00:00Z', lastCollectedAt: '2026-12-06T00:00:00Z' };
 
 describe('CollectionDetailComponent close-up foil (IDOL-026)', () => {
-  const open = (entry: typeof ENTRY | null, missing?: boolean) => {
+  const open = (entry: typeof ENTRY | null, missing?: boolean, card: CollectionCard = CARD) => {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
     const fixture = TestBed.createComponent(CollectionDetailComponent);
     document.body.appendChild(fixture.nativeElement);
     fixture.detectChanges();
-    fixture.componentInstance.show(CARD, entry, missing);
+    fixture.componentInstance.show(card, entry, missing);
     fixture.detectChanges();
     return { fixture, card: (fixture.nativeElement as HTMLElement).querySelector('.dt__card .card') as HTMLElement };
   };
@@ -48,6 +48,18 @@ describe('CollectionDetailComponent close-up foil (IDOL-026)', () => {
     const { fixture, card } = open(null);
     expect(card.classList).toContain('is-missing');
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('還沒遇到');
+    fixture.componentInstance.close();
+    fixture.destroy();
+  });
+
+  it('a member of a disbanded group reads 已畢業 on the face, the group line and the note, with no group link (IDOL-049)', () => {
+    const { fixture } = open(ENTRY, false, { ...CARD, groups: [], formerGroup: '解散團', isCurrent: false });
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.dt__card .group')!.textContent!.trim()).toBe('解散團・已畢業');
+    expect(el.querySelector('.dt__groups')!.textContent!.trim()).toBe('解散團・已畢業');
+    expect([...el.querySelectorAll('.dt__meta')].map(p => p.textContent!).join()).toContain('已畢業');
+    expect(el.textContent).not.toContain('已不在現役名單');
+    expect(el.querySelector('a[href^="/group/"]')).toBeNull();
     fixture.componentInstance.close();
     fixture.destroy();
   });

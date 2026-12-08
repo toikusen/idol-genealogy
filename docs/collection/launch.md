@@ -59,6 +59,8 @@ SW_OLD_DIST=/tmp/dist-old SW_NEW_DIST=dist/idol-genealogy/browser \
    select version from supabase_migrations.schema_migrations where version = '122';  -- 應為 0 列
    ```
 2. 在 SQL Editor 執行 `supabase/migrations/122_collection_cards.sql` 全文。若要讓 history 對齊，再手動 `insert into supabase_migrations.schema_migrations(version, name) values ('122', 'collection_cards')`；有沒有插入要記下來，回復時要對應刪除。
+   接著執行 `supabase/migrations/123_collection_cards_former_group.sql`（IDOL-049：畢業／解散團成員的卡多回 `former_group`，卡面顯示「團名・已畢業」；它 drop 再重建 `get_collection_cards()`，權限一併重設）。history 對齊同上，version `123`、name `collection_cards_former_group`。回復 123 只要重跑 122 裡 `get_collection_cards()` 那段（先 `drop function public.get_collection_cards();`），前端缺欄位時退回只顯示「已畢業」。
+   驗證：`select count(*) from get_collection_cards() where not is_current and former_group is null;` 應接近 0（只剩從沒有團體紀錄的前成員）。
 3. 驗證 RPC（anon key）：
    ```sh
    curl -s "$SUPABASE_URL/rest/v1/rpc/get_collection_cards" -H "apikey: $PUBLISHABLE" -H "Content-Type: application/json" -d '{}' \

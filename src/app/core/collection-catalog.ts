@@ -15,7 +15,7 @@ export interface CollectionCard {
   roman: string | null;
   /** Current groups, name order. Empty for solo members and for members who are no longer current. */
   groups: readonly { id: string; name: string }[];
-  /** Last group of a member who is no longer current, when the source knows it (fallback only). */
+  /** Last group of a member who is no longer current (graduated, or the group disbanded); null when unknown. */
   formerGroup?: string | null;
   /** Normalised `#rrggbb`, or null when the member has no (usable) colour. */
   color: string | null;
@@ -61,6 +61,8 @@ export interface CardRow {
   is_current: boolean | null;
   card_status: string | null;
   share_eligible: boolean | null;
+  /** Migration 123: last group of a non-current member. Missing on 122 alone. */
+  former_group?: string | null;
 }
 
 /** Row of get_sukigao_candidates() (migration 108): no group ids, no colour names, no card status. */
@@ -98,7 +100,7 @@ export function cardsFromRpc(rows: readonly CardRow[]): CollectionCard[] {
       name: r.name.trim(),
       roman: r.name_roman,
       groups: uniqueGroups(ids.map((id, i) => ({ id, name: names[i] ?? '' })).filter(g => isCardId(g.id) && g.name)),
-      formerGroup: null,
+      formerGroup: r.is_current === true ? null : r.former_group?.trim() || null,
       color: normalizeMemberColor(r.color),
       colorName: r.color_name?.trim() || null,
       photo: active ? cleanPhoto(r.photo_url) : null,

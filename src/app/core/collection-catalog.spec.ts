@@ -54,6 +54,22 @@ describe('collection catalogue', () => {
     expect(former.formerGroup).toBe('Beta');
   });
 
+  it('RPC (migration 123) gives a graduated card its last group; a current card never has one (IDOL-049)', () => {
+    const [current, graduated, disbanded, unknown, on122] = cardsFromRpc([
+      row(1, { former_group: 'Stale' }),
+      row(2, { is_current: false, group_ids: [], group_names: [], former_group: ' Beta ' }),
+      // The group disbanded: the RPC no longer counts it as current, so the member reads as graduated.
+      row(3, { is_current: false, group_ids: [], group_names: [], former_group: 'Disbanded' }),
+      row(4, { is_current: false, group_ids: [], group_names: [], former_group: null }),
+      row(5, { is_current: false, group_ids: [], group_names: [] }),
+    ]);
+    expect(current.formerGroup).toBeNull();
+    expect(graduated.formerGroup).toBe('Beta');
+    expect([disbanded.isCurrent, disbanded.groups, disbanded.formerGroup]).toEqual([false, [], 'Disbanded']);
+    expect(unknown.formerGroup).toBeNull();
+    expect(on122.formerGroup).toBeNull();
+  });
+
   it('counts a member once per group even if the RPC repeats the group', () => {
     const catalog = buildCatalog(cardsFromRpc([row(1, { group_ids: [G1, G1], group_names: ['Alpha', 'Alpha'] }), row(2)]), 'rpc');
     expect(catalog.cards.get(uuid(1))!.groups.length).toBe(1);
