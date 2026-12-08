@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { CollectionCard } from '../../core/collection-catalog';
 import { AnalyticsService } from '../../core/analytics.service';
 import { siteUrl } from '../../core/public-url.utils';
+import { canShareFile, copyText, downloadBlob, shareImageFile } from '../../shared/share-utils';
 import { COPY } from './collection.copy';
 import { renderShareImage, SHARE_SIZE, ShareFormat, ShareKind } from './collection-share-image';
 
@@ -22,7 +23,9 @@ import { renderShareImage, SHARE_SIZE, ShareFormat, ShareKind } from './collecti
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './collection-share.component.css',
   template: `
-    <dialog class="sh" #dialog aria-labelledby="sh-title" (click)="$event.target === dialog && close()" (close)="onClosed()">
+    <!-- Keys stay in the sheet: inside the card zoom, arrows in the text box must not change the card. -->
+    <dialog class="sh" #dialog aria-labelledby="sh-title" (click)="$event.target === dialog && close()" (close)="onClosed()"
+            (keydown)="$event.stopPropagation()">
       <div class="sh__panel">
         <div class="sh__head">
           <h2 id="sh-title">{{ t.shareTitle }}</h2>
@@ -67,6 +70,8 @@ export class CollectionShareComponent implements OnDestroy {
   readonly title = input<string | undefined>(undefined);
   /** Site path the shared link opens, e.g. /gacha?group=… */
   readonly path = input('/gacha');
+  /** Where the sheet was opened (e.g. pack_zoom), carried on its share events. */
+  readonly from = input<string | undefined>(undefined);
 
   protected readonly t = COPY;
   protected readonly format = signal<ShareFormat>('x');
@@ -88,7 +93,7 @@ export class CollectionShareComponent implements OnDestroy {
   open(): void {
     this.text.set(`${COPY.shareDefault(this.kind() !== 'card')}\n${COPY.shareTags}`);
     this.status.set('');
-    this.canShareFiles.set(supportsFileShare());
+    this.canShareFiles.set(canShareFile(new File([new Uint8Array(1)], 'probe.png', { type: 'image/png' })));
     this.dialog().nativeElement.showModal();
     void this.render();
   }
@@ -117,52 +122,44 @@ export class CollectionShareComponent implements OnDestroy {
       if (id !== this.renderId) return;
       this.blob.set(blob);
       this.imageUrl.set(URL.createObjectURL(blob));
-      this.analytics.trackEvent('share_image_generate', { share_kind: this.kind(), share_format: this.format(), ok: true });
+      this.analytics.trackEvent('share_image_generate', this.params({ ok: true }));
     } catch {
       if (id !== this.renderId) return;
       this.failed.set(true);
-      this.analytics.trackEvent('share_image_generate', { share_kind: this.kind(), share_format: this.format(), ok: false });
+      this.analytics.trackEvent('share_image_generate', this.params({ ok: false }));
     }
   }
 
+  /** The image alone: a link beside it pasted as a second picture from macOS 「拷貝」 (IDOL-042). */
   protected async shareNative(): Promise<void> {
     const file = this.file();
     if (!file) return;
     this.track('web_share');
-    try {
-      await navigator.share({ files: [file], text: `${this.text()}\n${this.url()}` });
-      this.status.set(COPY.shareNativeDone);
-    } catch (e) {
-      // AbortError: the person closed the sheet. Anything else: offer the manual route.
-      if ((e as DOMException)?.name !== 'AbortError') this.save();
-    }
+    const result = await shareImageFile(file);
+    if (result === 'shared') this.status.set(COPY.shareNativeDone);
+    if (result === 'failed') this.save();
   }
 
   protected save(): void {
-    const blob = this.blob();
-    if (!blob) return;
+    const url = this.imageUrl();
+    if (!url) return;
     this.track('save_image');
-    const a = document.createElement('a');
-    a.href = this.imageUrl()!;
-    a.download = this.fileName();
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
+    downloadBlob(url, this.fileName());
     this.status.set(COPY.shareSaved);
   }
 
   protected async copy(): Promise<void> {
     this.track('copy_link');
-    try {
-      await navigator.clipboard.writeText(this.url());
-      this.status.set(COPY.shareCopied);
-    } catch {
-      this.status.set(COPY.shareCopyFailed);
-    }
+    this.status.set((await copyText(this.url())) ? COPY.shareCopied : COPY.shareCopyFailed);
   }
 
   protected track(method: string): void {
-    this.analytics.trackEvent('share_click', { share_kind: this.kind(), share_format: this.format(), share_method: method });
+    this.analytics.trackEvent('share_click', this.params({ share_method: method }));
+  }
+
+  private params(extra: Record<string, string | boolean>): Record<string, string | boolean> {
+    const from = this.from();
+    return { share_kind: this.kind(), share_format: this.format(), ...extra, ...(from ? { from } : {}) };
   }
 
   protected onClosed(): void {
@@ -176,7 +173,7 @@ export class CollectionShareComponent implements OnDestroy {
   }
 
   private fileName(): string {
-    return `idolmaps-collection-${this.kind()}-${this.format()}.png`;
+    return shareFileName(this.kind(), this.format(), this.cards());
   }
 
   private dropImage(): void {
@@ -187,11 +184,8 @@ export class CollectionShareComponent implements OnDestroy {
   }
 }
 
-function supportsFileShare(): boolean {
-  if (typeof navigator === 'undefined' || typeof navigator.canShare !== 'function') return false;
-  try {
-    return navigator.canShare({ files: [new File([new Uint8Array(1)], 'probe.png', { type: 'image/png' })] });
-  } catch {
-    return false;
-  }
+/** e.g. idolmaps-card-<card id>-story.png; packs and groups keep the kind only. */
+export function shareFileName(kind: ShareKind, format: ShareFormat, cards: readonly CollectionCard[]): string {
+  const id = kind === 'card' && cards[0] ? `-${cards[0].id}` : '';
+  return `idolmaps-${kind}${id}-${format}.png`;
 }

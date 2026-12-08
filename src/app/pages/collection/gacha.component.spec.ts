@@ -7,15 +7,7 @@ import { SeoService } from '../../core/seo.service';
 import { fakeSoundEnv } from './collection-sound.spec';
 import { MOTION } from './collection-motion';
 import { PackSound } from './collection-sound';
-import { GachaComponent, sharePathFor, untilted } from './gacha.component';
-
-describe('sharePathFor', () => {
-  it('links the pack that was opened, not whatever the address bar says later', () => {
-    const id = '00000000-0000-4000-8000-000000000001';
-    expect(sharePathFor('all')).toBe('/gacha');
-    expect(sharePathFor(id)).toBe(`/gacha?group=${id}`);
-  });
-});
+import { GachaComponent, untilted } from './gacha.component';
 
 describe('untilted (IDOL-035)', () => {
   it('keeps the centre of a tilted box and takes its layout size', () => {
