@@ -160,31 +160,102 @@ describe('GachaComponent sounds (IDOL-032)', () => {
   });
 });
 
-describe('GachaComponent collection goals (IDOL-040)', () => {
-  it('a pack that crosses a goal sends collection_goal_reached once per tier and keeps it for the results', () => {
+describe('GachaComponent collection goals and badges (IDOL-040, IDOL-043)', () => {
+  const ids = Array.from({ length: 30 }, (_, i) => `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`);
+  const own = (list: string[]) => Object.fromEntries(list.map(id => [id, { quantity: 1 }]));
+  const setup = () => {
     const events: [string, unknown][] = [];
-    const ids = Array.from({ length: 30 }, (_, i) => `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`);
-    const own = (list: string[]) => Object.fromEntries(list.map(id => [id, { quantity: 1 }]));
     const after = own(ids.slice(0, 25));
     TestBed.configureTestingModule({
       imports: [GachaComponent],
       providers: [
         provideRouter([]),
         { provide: SeoService, useValue: { setPage: () => {}, setRobotsNoIndex: () => {} } },
-        { provide: CollectionCatalogService, useValue: {} },
-        { provide: CollectionStorageService, useValue: { doc: () => ({ entries: after }) } },
+        { provide: CollectionCatalogService, useValue: { load: () => new Promise(() => {}) } },
+        {
+          provide: CollectionStorageService,
+          useValue: { doc: () => ({ entries: after, settings: { fast: false } }), issue: () => null, count: () => 25, persistent: () => true },
+        },
         { provide: AnalyticsService, useValue: { trackEvent: (e: string, p: unknown) => events.push([e, p]) } },
       ],
     });
+    const fixture = TestBed.createComponent(GachaComponent);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const c = TestBed.createComponent(GachaComponent).componentInstance as any;
-    c.catalog.set({ cards: new Map(), pool: ids, groups: [{ id: 'g', name: 'G', cardIds: ids.slice(0, 2) }, { id: 'h', name: 'H', cardIds: ids.slice(28) }], source: 'rpc' });
+    const c = fixture.componentInstance as any;
+    c.catalog.set({
+      cards: new Map(), pool: ids, source: 'rpc',
+      groups: [{ id: 'g', name: 'G', cardIds: ids.slice(0, 2) }, { id: 'h', name: 'H', cardIds: ids.slice(28) }],
+    });
     events.length = 0;
+    return { fixture, c, events };
+  };
+
+  it('a pack that crosses a goal sends collection_goal_reached once per tier, threshold as a string', () => {
+    const { c, events } = setup();
     const reached = c.goalsFor(own(ids.slice(2, 22)));
-    expect(reached).toEqual([{ goal: 'members', threshold: 25 }, { goal: 'groups', threshold: 1 }]);
+    expect(reached.map((r: { goal: string; threshold: unknown; badge: { name: string } }) => [r.goal, r.threshold, r.badge.name]))
+      .toEqual([['members', 25, '初次相遇'], ['groups', 1, '第一團']]);
     expect(events).toEqual([
-      ['collection_goal_reached', { goal: 'members', threshold: 25 }],
-      ['collection_goal_reached', { goal: 'groups', threshold: 1 }],
+      ['collection_goal_reached', { goal: 'members', threshold: '25' }],
+      ['collection_goal_reached', { goal: 'groups', threshold: '1' }],
     ]);
+  });
+
+  it('the unlock dialog shows the badges one after another and closes on the last', async () => {
+    const { fixture, c } = setup();
+    c.reachedGoals.set(c.goalsFor(own(ids.slice(2, 22))));
+    c.flow.set({ phase: 'results', cards: [], revealed: [] });
+    fixture.detectChanges();
+    const dialog = fixture.nativeElement.querySelector('dialog.cx-badge') as HTMLDialogElement;
+    const shown = c.showBadge(0);
+    fixture.detectChanges();
+    await shown;
+    expect(dialog.open).toBeTrue();
+    expect(dialog.querySelector('h2')?.textContent).toBe('初次相遇');
+    expect(dialog.querySelector('.cx-badge__eyebrow')?.textContent).toContain('1 / 2');
+    expect(dialog.querySelector('img')?.getAttribute('src')).toBe('/collection/badges/collect-members-25-r1.png');
+    expect(dialog.querySelector('.cx-badge__ok')?.textContent?.trim()).toBe('下一個徽章');
+    c.nextBadge();
+    fixture.detectChanges();
+    expect(dialog.querySelector('h2')?.textContent).toBe('第一團');
+    expect(dialog.querySelector('.cx-badge__ok')?.textContent?.trim()).toBe('收下');
+    c.nextBadge();
+    dialog.dispatchEvent(new Event('close')); // Chrome queues the event; fire it now
+    fixture.detectChanges();
+    expect(dialog.open).toBeFalse();
+    expect(c.badgeIndex()).toBe(-1);
+  });
+
+  it('waits for another open dialog (a zoomed card) to close before showing a badge', async () => {
+    const { fixture, c } = setup();
+    c.reachedGoals.set(c.goalsFor(own(ids.slice(2, 22))));
+    c.flow.set({ phase: 'results', cards: [], revealed: [] });
+    fixture.detectChanges();
+    const other = document.body.appendChild(document.createElement('dialog'));
+    other.showModal();
+    const badge = fixture.nativeElement.querySelector('dialog.cx-badge') as HTMLDialogElement;
+    await c.showBadge(0);
+    fixture.detectChanges();
+    expect(badge.open).toBeFalse();
+    expect(c.badgeIndex()).toBe(-1);
+    other.close();
+    // The close event, a frame, then the badge's own frame.
+    for (let t = 0; t < 50 && !badge.open; t++) {
+      await new Promise(r => setTimeout(r, 20));
+      fixture.detectChanges();
+    }
+    expect(badge.open).toBeTrue();
+    expect(c.badgeIndex()).toBe(0);
+    badge.close();
+    other.remove();
+  });
+
+  it('no dialog once the results are gone', async () => {
+    const { fixture, c } = setup();
+    c.reachedGoals.set(c.goalsFor(own(ids.slice(2, 22))));
+    fixture.detectChanges();
+    await c.showBadge(0);
+    expect((fixture.nativeElement.querySelector('dialog.cx-badge') as HTMLDialogElement).open).toBeFalse();
+    expect(c.badgeIndex()).toBe(-1);
   });
 });

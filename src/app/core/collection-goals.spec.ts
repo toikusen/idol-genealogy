@@ -1,5 +1,5 @@
 import { Catalog } from './collection-catalog';
-import { collectionGoals, GOAL_THRESHOLDS, goalsReached, goalValues } from './collection-goals';
+import { collectionGoals, GOAL_BADGES, GOAL_THRESHOLDS, goalsReached, goalValues, thresholdParam } from './collection-goals';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const ids = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => id(from + i));
@@ -14,6 +14,9 @@ const catalog = (pool: string[], groups: string[][] = []): Catalog => ({
 const own = (list: string[]): Record<string, unknown> => Object.fromEntries(list.map(x => [x, { quantity: 1 }]));
 const members = (c: Catalog, e: Record<string, unknown>) => collectionGoals(c, e)[0];
 const groups = (c: Catalog, e: Record<string, unknown>) => collectionGoals(c, e)[1];
+/** goalsReached without the badge, for the tier checks. */
+const reached = (c: Catalog, before: Record<string, unknown>, after: Record<string, unknown>) =>
+  goalsReached(c, before, after).map(({ goal, threshold }) => ({ goal, threshold }));
 
 describe('collection goals', () => {
   it('uses the agreed thresholds', () => {
@@ -34,7 +37,7 @@ describe('collection goals', () => {
     expect(members(c, own(ids(1, 24))).next?.threshold).toBe(25);
     expect(members(c, own(ids(1, 25))).tiers[0].reached).toBeTrue();
     expect(members(c, own(ids(1, 25))).next?.threshold).toBe(50);
-    expect(members(c, own(ids(1, 294))).next).toEqual({ threshold: 295, all: true, reached: false });
+    expect(members(c, own(ids(1, 294))).next).toEqual(jasmine.objectContaining({ threshold: 295, all: true, reached: false }));
     const done = members(c, own(ids(1, 295)));
     expect(done.next).toBeNull();
     expect(done.tiers.every(t => t.reached)).toBeTrue();
@@ -82,8 +85,8 @@ describe('collection goals', () => {
   describe('goalsReached', () => {
     it('reports the tiers a pack crossed, members first', () => {
       const c = catalog(ids(1, 60), [ids(1, 2), ids(50, 51)]);
-      expect(goalsReached(c, own(ids(3, 20)), own(ids(3, 24)))).toEqual([]);
-      expect(goalsReached(c, own(ids(3, 24)), own(ids(1, 26)))).toEqual([
+      expect(reached(c, own(ids(3, 20)), own(ids(3, 24)))).toEqual([]);
+      expect(reached(c, own(ids(3, 24)), own(ids(1, 26)))).toEqual([
         { goal: 'members', threshold: 25 },
         { goal: 'groups', threshold: 1 },
       ]);
@@ -91,7 +94,7 @@ describe('collection goals', () => {
 
     it('reports "all" for the last tier', () => {
       const c = catalog(ids(1, 5), [ids(1, 5)]);
-      expect(goalsReached(c, own(ids(1, 4)), own(ids(1, 5)))).toEqual([
+      expect(reached(c, own(ids(1, 4)), own(ids(1, 5)))).toEqual([
         { goal: 'members', threshold: 'all' },
         { goal: 'groups', threshold: 'all' },
       ]);
@@ -99,7 +102,7 @@ describe('collection goals', () => {
 
     it('can report two member tiers at once on a small pool', () => {
       const c = catalog(ids(1, 26));
-      expect(goalsReached(c, own(ids(1, 24)), own(ids(1, 26)))).toEqual([
+      expect(reached(c, own(ids(1, 24)), own(ids(1, 26)))).toEqual([
         { goal: 'members', threshold: 25 },
         { goal: 'members', threshold: 'all' },
       ]);
@@ -107,7 +110,42 @@ describe('collection goals', () => {
 
     it('reports nothing for a pack of duplicates', () => {
       const c = catalog(ids(1, 60));
-      expect(goalsReached(c, own(ids(1, 25)), own(ids(1, 25)))).toEqual([]);
+      expect(reached(c, own(ids(1, 25)), own(ids(1, 25)))).toEqual([]);
+    });
+  });
+
+  describe('badges (IDOL-043)', () => {
+    it('one badge per tier, five per goal, "all" last, each with its own collection picture', () => {
+      for (const kind of ['members', 'groups'] as const) {
+        expect(GOAL_BADGES[kind].length).toBe(5);
+        expect(GOAL_BADGES[kind][4].threshold).toBe('all');
+        expect(new Set(GOAL_BADGES[kind].map(b => b.name)).size).toBe(5);
+        for (const b of GOAL_BADGES[kind]) expect(b.image).toBe(`/collection/badges/collect-${kind}-${b.threshold}-r1`);
+      }
+    });
+
+    it('each tier carries its own badge; a small pool keeps the "all" badge for its last tier', () => {
+      const big = members(catalog(ids(1, 295)), {});
+      expect(big.tiers.map(t => t.badge.name)).toEqual(GOAL_BADGES.members.map(b => b.name));
+      const small = members(catalog(ids(1, 40)), {});
+      expect(small.tiers.map(t => t.badge.name)).toEqual(['初次相遇', '全員集合']);
+    });
+
+    it('current is the highest reached tier, null before the first', () => {
+      const c = catalog(ids(1, 295));
+      expect(members(c, own(ids(1, 24))).current).toBeNull();
+      expect(members(c, own(ids(1, 60))).current?.badge.name).toBe('漸入佳境');
+      expect(members(c, own(ids(1, 295))).current?.all).toBeTrue();
+    });
+
+    it('a reached goal names its badge', () => {
+      const c = catalog(ids(1, 60), [ids(1, 2), ids(50, 51)]);
+      expect(goalsReached(c, own(ids(3, 24)), own(ids(1, 25))).map(r => r.badge.name)).toEqual(['初次相遇', '第一團']);
+    });
+
+    it('GA threshold is always a string', () => {
+      expect(thresholdParam(25)).toBe('25');
+      expect(thresholdParam('all')).toBe('all');
     });
   });
 });
