@@ -8,6 +8,9 @@
   <div class="nav-progress__bar"></div>
 </div>
 
+<!-- styles.css gives the element after the outlet min-height: 100svh, but only when it is a
+     routed page (app-*), not div/a/button. Chrome placed right after the outlet must stay
+     div/a/button, or it is stretched to full height while a route resolves (IDOL-388). -->
 <router-outlet />
 
 @if (showGlobalAds) {

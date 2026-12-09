@@ -165,8 +165,11 @@ describe('routed page min-height rule (IDOL-388)', () => {
     expect(page.getBoundingClientRect().height).toBeGreaterThanOrEqual(window.innerHeight - 1);
   });
 
-  it('leaves the fixed user pill alone while the route has not activated yet', () => {
-    const pill = firstAfterOutlet('<div class="user-pill" style="position:fixed;bottom:16px;left:16px;">我的最愛</div>');
-    expect(pill.getBoundingClientRect().height).toBeLessThan(100);
-  });
+  // Every kind of chrome that can follow the outlet before the route activates.
+  for (const tag of ['div', 'a', 'button']) {
+    it(`leaves a fixed <${tag}> after the outlet alone while the route has not activated yet`, () => {
+      const chrome = firstAfterOutlet(`<${tag} style="position:fixed;bottom:16px;left:16px;">我的最愛</${tag}>`);
+      expect(chrome.getBoundingClientRect().height).toBeLessThan(100);
+    });
+  }
 });
