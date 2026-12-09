@@ -172,7 +172,8 @@ describe('collection catalogue', () => {
       { id: uuid(2), name: 'B', name_roman: null, photo_url: 'p', color: null, group_names: ['Alpha'], is_current: false },
     ];
     const cards = cardsFromFallback(rows, new Map([['Alpha', G1], ['Zeta', G2]]), new Map([[uuid(1), '黑']]));
-    expect(cards[0].groups).toEqual([{ id: G1, name: 'Alpha' }, { id: G2, name: 'Zeta' }]);
+    // RPC order kept: the primary group comes first (IDOL-399).
+    expect(cards[0].groups).toEqual([{ id: G2, name: 'Zeta' }, { id: G1, name: 'Alpha' }]);
     expect(cards[0].colorName).toBe('黑');
     expect(cards[0].active).toBeTrue();
     // A former member's "last group" is not a current group.
