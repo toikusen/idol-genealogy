@@ -185,6 +185,40 @@ begin
   raise notice 'ok: daily cap';
 end $$;
 
+-- Per-IP daily cap: fresh tokens from one IP are dropped past 2500 packs; another IP still counts.
+do $$
+declare
+  v_ip_hash text := encode(sha256(convert_to('idolmaps:gacha:ip:203.0.113.7', 'UTF8')), 'hex');
+  v_before  bigint;
+begin
+  perform set_config('request.headers', '{"cf-connecting-ip": "203.0.113.7", "x-forwarded-for": "10.0.0.1"}', true);
+  insert into gacha_ip_daily (ip_hash, opened_on, packs) values (v_ip_hash, (now() at time zone 'Asia/Taipei')::date, 2499);
+  if not log_gacha_pack('44444444-4444-4444-8444-444444444444', 'ip-cap-0001', 'all', null, array[pg_temp.mid('m2')], 1, true) then
+    raise exception 'pack 2500 from one IP should still count';
+  end if;
+  select count(*) into v_before from gacha_pack_log;
+  if log_gacha_pack('55555555-5555-4555-8555-555555555555', 'ip-cap-0002', 'all', null, array[pg_temp.mid('m2')], 1, true) then
+    raise exception 'IP cap not enforced for a fresh token';
+  end if;
+  if (select count(*) from gacha_pack_log) <> v_before then raise exception 'IP-capped pack left a row'; end if;
+  -- The first x-forwarded-for hop counts when Cloudflare's header is missing.
+  perform set_config('request.headers', '{"x-forwarded-for": "198.51.100.9, 10.0.0.1"}', true);
+  if not log_gacha_pack('55555555-5555-4555-8555-555555555555', 'ip-cap-0003', 'all', null, array[pg_temp.mid('m2')], 1, true) then
+    raise exception 'another IP should still count';
+  end if;
+  if not exists (select 1 from gacha_ip_daily where ip_hash = encode(sha256(convert_to('idolmaps:gacha:ip:198.51.100.9', 'UTF8')), 'hex')) then
+    raise exception 'x-forwarded-for first hop not used';
+  end if;
+  if exists (select 1 from gacha_ip_daily where ip_hash like '%203.0.113.7%') then raise exception 'IP stored in clear'; end if;
+  perform set_config('request.headers', '', true);
+  raise notice 'ok: per-IP daily cap';
+end $$;
+
+-- Direct access to the IP counter is closed too.
+set local role anon;
+select pg_temp.expect_error($q$select * from gacha_ip_daily$q$, 'anon select ip counter', '42501');
+reset role;
+
 do $$ begin raise notice 'ALL GACHA STATS SQL TESTS PASSED'; end $$;
 
 rollback;

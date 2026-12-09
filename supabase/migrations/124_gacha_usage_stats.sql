@@ -8,7 +8,9 @@
 --    needed to play), so a "player" is a browser: the sha256 of a random token
 --    the browser keeps. The token itself is never stored.
 -- 2. log_gacha_pack(): the only way in. anon + authenticated, validated,
---    idempotent per (browser, draw id), capped per browser per day.
+--    idempotent per (browser, draw id), capped per browser and per client IP
+--    per Taipei day (the IP cap is 109's idea: a script can mint unlimited
+--    browser tokens, but not unlimited IPs; only a salted IP hash is stored).
 -- 3. get_gacha_admin_stats(): aggregates only (no per-browser rows), admin /
 --    superadmin only (is_admin(), migration 009) — same as the 提案審核 and
 --    平面圖 pages, stricter than 顏控9選 (staff).
@@ -52,6 +54,20 @@ create policy gacha_pack_log_no_direct_access on public.gacha_pack_log
 
 revoke all on table public.gacha_pack_log from anon, authenticated;
 
+-- Per-IP daily pack counter (same shape as sukigao_ip_daily, migration 109).
+create table if not exists public.gacha_ip_daily (
+  ip_hash   text    not null,
+  opened_on date    not null,
+  packs     integer not null default 0,
+  primary key (ip_hash, opened_on)
+);
+
+alter table public.gacha_ip_daily enable row level security;
+drop policy if exists gacha_ip_daily_no_direct_access on public.gacha_ip_daily;
+create policy gacha_ip_daily_no_direct_access on public.gacha_ip_daily
+  for all using (false) with check (false);
+revoke all on table public.gacha_ip_daily from anon, authenticated;
+
 -- ── 2. Log one pack ────────────────────────────────────────────────────────
 
 create or replace function public.log_gacha_pack(
@@ -74,6 +90,11 @@ declare
   v_today date := (now() at time zone 'Asia/Taipei')::date;
   v_hash  text;
   v_n     integer;
+  v_hdrs  json := nullif(current_setting('request.headers', true), '')::json;
+  v_ip    text := btrim(split_part(
+                    coalesce(v_hdrs ->> 'cf-connecting-ip', v_hdrs ->> 'x-forwarded-for', ''),
+                    ',', 1));
+  v_count integer;
 begin
   -- The client mints the token with crypto.randomUUID(); accept nothing else.
   if p_browser_token is null
@@ -112,10 +133,29 @@ begin
 
   v_hash := encode(sha256(convert_to('idolmaps:gacha:' || lower(p_browser_token), 'UTF8')), 'hex');
 
-  -- ponytail: per-browser daily cap only. A script minting fresh tokens can still
-  -- inflate player counts; add a per-IP cap (as in 109) if the numbers look off.
+  -- Per-browser daily cap.
   if (select count(*) from gacha_pack_log where browser_hash = v_hash and opened_on = v_today) >= 500 then
     return false;
+  end if;
+
+  -- Per-IP daily cap: generous, since Taiwanese mobile carriers put many people
+  -- behind one CGNAT address. Over it the pack is dropped, not an error, so the
+  -- site never notices. Skipped when no client IP is available (direct DB use).
+  if v_ip <> '' then
+    insert into gacha_ip_daily (ip_hash, opened_on, packs)
+    values (encode(sha256(convert_to('idolmaps:gacha:ip:' || v_ip, 'UTF8')), 'hex'), v_today, 1)
+    on conflict (ip_hash, opened_on)
+    do update set packs = gacha_ip_daily.packs + 1
+    returning packs into v_count;
+
+    -- Occasional purge keeps the table to a few days of rows.
+    if random() < 0.01 then
+      delete from gacha_ip_daily where opened_on < v_today - 3;
+    end if;
+
+    if v_count > 2500 then
+      return false;
+    end if;
   end if;
 
   insert into gacha_pack_log (browser_hash, draw_id, opened_on, pack_type, group_id, member_ids,

@@ -316,6 +316,12 @@ export class GachaComponent implements OnDestroy {
     this.touchedGroups.set(this.progressFor(ids, before, result.saved));
     // A badge is a promise that the pack is in the book: an unsaved pack (the results say so) earns none.
     this.reachedGoals.set(result.saved ? this.goalsFor(before) : []);
+    // Fetched now, so a badge is ready by the time its dialog opens.
+    for (const { badge } of this.reachedGoals()) new Image().src = `${badge.image}.webp`;
+    clearTimeout(this.badgeTimer);
+    this.badgeIndex.set(-1);
+    this.badgeDialog()?.nativeElement.close();
+    // After the badge preload and timer reset, so nothing about the log can get in their way.
     this.usage.logPack({
       drawId,
       packType: packId === 'all' ? 'all' : this.disbandedPack() ? 'disbanded' : 'group',
@@ -325,11 +331,6 @@ export class GachaComponent implements OnDestroy {
       saved: result.saved,
       goals: this.reachedGoals().map(({ goal, threshold }) => `${goal}:${thresholdParam(threshold)}`),
     });
-    // Fetched now, so a badge is ready by the time its dialog opens.
-    for (const { badge } of this.reachedGoals()) new Image().src = `${badge.image}.webp`;
-    clearTimeout(this.badgeTimer);
-    this.badgeIndex.set(-1);
-    this.badgeDialog()?.nativeElement.close();
 
     const mode = motionMode(this.reducedMotion, this.storage.doc().settings.fast);
     const motion = MOTION[mode];

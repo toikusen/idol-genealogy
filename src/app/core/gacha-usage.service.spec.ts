@@ -62,6 +62,18 @@ describe('GachaUsageService (IDOL-396)', () => {
     await Promise.resolve();
   });
 
+  it('a log that throws synchronously (client or token) does not throw either', () => {
+    rpc.and.throwError('client blew up');
+    expect(() => create().logPack(pack())).not.toThrow();
+    TestBed.resetTestingModule();
+    localStorage.removeItem(PLAYER_TOKEN_KEY);
+    const randomUUID = spyOn(crypto, 'randomUUID').and.throwError('no randomUUID');
+    rpc.calls.reset();
+    expect(() => create().logPack(pack())).not.toThrow();
+    expect(randomUUID).toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
   it('getAdminStats passes the day range and throws the RPC error (non-admin is refused server-side)', async () => {
     rpc.and.resolveTo({ data: null, error: { message: 'get_gacha_admin_stats: admin only', code: '42501' } });
     const service = create();

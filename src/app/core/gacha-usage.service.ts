@@ -44,27 +44,25 @@ export class GachaUsageService {
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   private token: string | null = null;
 
-  /** Fire and forget: a failed log must never get in the way of the pack. */
+  /** Fire and forget: a failed log, sync or async, must never get in the way of the pack. */
   logPack(pack: GachaPackLog): void {
     if (!this.browser) return;
-    const ids = pack.memberIds.filter(id => UUID.test(id));
-    if (ids.length === 0) return;
-    let token: string;
     try {
-      token = this.playerToken();
+      const ids = pack.memberIds.filter(id => UUID.test(id));
+      if (ids.length === 0) return;
+      void Promise.resolve(this.supabase.client.rpc('log_gacha_pack', {
+        p_browser_token: this.playerToken(),
+        p_draw_id: pack.drawId,
+        p_pack_type: pack.packType,
+        p_group_id: pack.packType === 'all' ? null : pack.groupId,
+        p_member_ids: ids,
+        p_new_cards: Math.min(pack.newCards, ids.length),
+        p_saved: pack.saved,
+        p_goals: pack.goals,
+      })).catch(() => undefined);
     } catch {
-      return; // no crypto.randomUUID (very old browser): not counted
+      // No crypto.randomUUID (very old browser), a client that throws…: the pack is just not counted.
     }
-    void Promise.resolve(this.supabase.client.rpc('log_gacha_pack', {
-      p_browser_token: token,
-      p_draw_id: pack.drawId,
-      p_pack_type: pack.packType,
-      p_group_id: pack.packType === 'all' ? null : pack.groupId,
-      p_member_ids: ids,
-      p_new_cards: Math.min(pack.newCards, ids.length),
-      p_saved: pack.saved,
-      p_goals: pack.goals,
-    })).catch(() => undefined);
   }
 
   async getAdminStats(days = 30): Promise<GachaAdminStats> {
