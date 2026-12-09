@@ -133,6 +133,11 @@ export const routes: Routes = [
       },
       { path: 'sukigao', loadComponent: () => import('./pages/admin/admin-sukigao/admin-sukigao.component').then(m => m.AdminSukigaoComponent) },
       {
+        path: 'gacha-stats',
+        canActivate: [adminGuard],
+        loadComponent: () => import('./pages/admin/admin-gacha-stats/admin-gacha-stats.component').then(m => m.AdminGachaStatsComponent)
+      },
+      {
         path: 'audit-log',
         loadComponent: () => import('./pages/admin/admin-audit-log/admin-audit-log.component').then(m => m.AdminAuditLogComponent)
       },

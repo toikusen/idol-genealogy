@@ -1,0 +1,234 @@
+<div class="p-4 md:p-8">
+  <div class="mb-6 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+    <div>
+      <h1 class="text-2xl font-semibold text-gray-800">抽卡使用統計</h1>
+      <p class="mt-1 text-xs text-gray-400">
+        僅管理員可見。玩家＝不重複瀏覽器（不用登入就能抽，清除網站資料或換裝置會算成新玩家）；日期以台灣時間計，從 migration 124 套用當天開始累計。
+      </p>
+    </div>
+    <div class="flex items-center gap-2 self-start md:self-auto">
+      <div class="flex rounded-md border border-gray-200 bg-white p-0.5" role="group" aria-label="每日趨勢天數">
+        @for (d of ranges; track d) {
+          <button type="button" (click)="setDays(d)" [attr.aria-pressed]="days() === d" [disabled]="loading()"
+            class="rounded px-3 py-1.5 text-sm transition-colors disabled:opacity-50"
+            [class]="days() === d ? 'bg-pink-100 text-pink-700 font-medium' : 'text-gray-500 hover:bg-gray-50'">
+            {{ d }} 天
+          </button>
+        }
+      </div>
+      <button type="button" (click)="load()" [disabled]="loading()"
+        class="rounded-md border border-gray-200 bg-white px-4 py-2 text-sm text-gray-600 transition-colors hover:bg-gray-50 disabled:opacity-50">
+        重新整理
+      </button>
+    </div>
+  </div>
+
+  @if (error()) {
+    <div class="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-600" role="alert">
+      {{ error() }}（需要 migration 124 與管理員權限）
+    </div>
+  }
+
+  @if (loading()) {
+    <div class="py-16 text-center text-gray-400">載入中…</div>
+  } @else if (stats()) {
+    @let st = stats()!;
+    <!-- Totals -->
+    <div class="mb-6 grid grid-cols-2 gap-3 md:grid-cols-5">
+      <div class="rounded-lg border border-gray-100 bg-white p-4 shadow-sm">
+        <p class="text-xs text-gray-400">遊玩人數（累計）</p>
+        <p class="mt-1 text-2xl font-semibold text-gray-800" data-stat="players">{{ st.totals.players | number }}</p>
+        <p class="mt-1 text-[11px] text-gray-400">不重複瀏覽器</p>
+      </div>
+      <div class="rounded-lg border border-gray-100 bg-white p-4 shadow-sm">
+        <p class="text-xs text-gray-400">開包數（累計）</p>
+        <p class="mt-1 text-2xl font-semibold text-gray-800" data-stat="packs">{{ st.totals.packs | number }}</p>
+        <p class="mt-1 text-[11px] text-gray-400">其中 {{ st.totals.unsaved_packs | number }} 包沒能存進收藏冊</p>
+      </div>
+      <div class="rounded-lg border border-gray-100 bg-white p-4 shadow-sm">
+        <p class="text-xs text-gray-400">抽到的卡數</p>
+        <p class="mt-1 text-2xl font-semibold text-gray-800" data-stat="cards">{{ st.totals.cards | number }}</p>
+        <p class="mt-1 text-[11px] text-gray-400">其中新卡 {{ st.totals.new_cards | number }} 張</p>
+      </div>
+      <div class="rounded-lg border border-gray-100 bg-white p-4 shadow-sm">
+        <p class="text-xs text-gray-400">人均開包</p>
+        <p class="mt-1 text-2xl font-semibold text-gray-800" data-stat="per-player">{{ perPlayer(st.totals.packs, st.totals.players) }}</p>
+        <p class="mt-1 text-[11px] text-gray-400">開包數 ÷ 遊玩人數</p>
+      </div>
+      <div class="col-span-2 rounded-lg border border-gray-100 bg-white p-4 shadow-sm md:col-span-1">
+        <p class="text-xs text-gray-400">回訪玩家</p>
+        <p class="mt-1 text-2xl font-semibold text-gray-800" data-stat="returning">{{ st.totals.returning_players | number }}</p>
+        <p class="mt-1 text-[11px] text-gray-400">在 2 天以上抽過的人</p>
+      </div>
+    </div>
+
+    <!-- Windows -->
+    <section class="mb-6 rounded-lg border border-gray-100 bg-white p-4 shadow-sm" aria-labelledby="ags-windows">
+      <h2 id="ags-windows" class="mb-3 text-sm font-semibold text-gray-700">近期</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[420px] text-sm">
+          <thead>
+            <tr class="text-left text-xs text-gray-400">
+              <th class="py-1 font-normal"></th>
+              <th class="py-1 text-right font-normal">遊玩人數</th>
+              <th class="py-1 text-right font-normal">新玩家</th>
+              <th class="py-1 text-right font-normal">開包數</th>
+              <th class="py-1 text-right font-normal">卡數</th>
+              <th class="py-1 text-right font-normal">人均開包</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (w of st.windows; track w.days) {
+              <tr class="border-t border-gray-100" [attr.data-window]="w.days">
+                <td class="py-1.5 text-gray-600">{{ windowLabel(w.days) }}</td>
+                <td class="py-1.5 text-right tabular-nums">{{ w.players | number }}</td>
+                <td class="py-1.5 text-right tabular-nums">{{ w.new_players | number }}</td>
+                <td class="py-1.5 text-right tabular-nums">{{ w.packs | number }}</td>
+                <td class="py-1.5 text-right tabular-nums">{{ w.cards | number }}</td>
+                <td class="py-1.5 text-right tabular-nums">{{ perPlayer(w.packs, w.players) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Daily -->
+    <section class="mb-6 rounded-lg border border-gray-100 bg-white p-4 shadow-sm" aria-labelledby="ags-daily">
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 id="ags-daily" class="text-sm font-semibold text-gray-700">每日趨勢（近 {{ st.daily.length }} 天）</h2>
+        <div class="flex gap-3 text-[11px] text-gray-500">
+          <span class="flex items-center gap-1"><span class="inline-block h-2.5 w-2.5 rounded-sm bg-pink-300"></span>開包數</span>
+          <span class="flex items-center gap-1"><span class="inline-block h-2.5 w-2.5 rounded-sm bg-purple-500"></span>遊玩人數</span>
+        </div>
+      </div>
+      <div class="flex h-36 items-end gap-px sm:gap-0.5" aria-hidden="true">
+        @for (d of st.daily; track d.day) {
+          <div class="relative flex h-full flex-1 items-end justify-center"
+            [title]="d.day + '：' + d.players + ' 人 / ' + d.packs + ' 包 / 新玩家 ' + d.new_players">
+            <div class="w-full rounded-t bg-pink-300" [style.height.%]="barHeight(d.packs)" [style.min-height.px]="d.packs ? 2 : 0"></div>
+            <div class="absolute bottom-0 w-1/2 rounded-t bg-purple-500" [style.height.%]="barHeight(d.players)" [style.min-height.px]="d.players ? 2 : 0"></div>
+          </div>
+        }
+      </div>
+      <div class="mt-1 flex gap-px sm:gap-0.5" aria-hidden="true">
+        @for (d of st.daily; track d.day; let i = $index) {
+          <span class="flex-1 text-center text-[10px] text-gray-400">{{ (st.daily.length - 1 - i) % labelEvery() === 0 ? d.day.slice(8) : '' }}</span>
+        }
+      </div>
+      <div class="mt-4 overflow-x-auto">
+        <table class="w-full min-w-[420px] text-sm">
+          <caption class="mb-1 text-left text-xs text-gray-400">最近 14 天明細</caption>
+          <thead>
+            <tr class="text-left text-xs text-gray-400">
+              <th class="py-1 font-normal">日期</th>
+              <th class="py-1 text-right font-normal">遊玩人數</th>
+              <th class="py-1 text-right font-normal">新玩家</th>
+              <th class="py-1 text-right font-normal">開包數</th>
+              <th class="py-1 text-right font-normal">卡數</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (d of recentDaily(); track d.day) {
+              <tr class="border-t border-gray-100">
+                <td class="py-1.5 text-gray-600 tabular-nums">{{ d.day }}</td>
+                <td class="py-1.5 text-right tabular-nums">{{ d.players | number }}</td>
+                <td class="py-1.5 text-right tabular-nums">{{ d.new_players | number }}</td>
+                <td class="py-1.5 text-right tabular-nums">{{ d.packs | number }}</td>
+                <td class="py-1.5 text-right tabular-nums">{{ d.cards | number }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="mb-6 grid gap-4 lg:grid-cols-2">
+      <!-- Pack types -->
+      <section class="rounded-lg border border-gray-100 bg-white p-4 shadow-sm" aria-labelledby="ags-types">
+        <h2 id="ags-types" class="mb-3 text-sm font-semibold text-gray-700">各卡包使用量</h2>
+        @if (st.pack_types.length === 0) {
+          <p class="text-sm text-gray-400">尚無資料</p>
+        } @else {
+          <table class="w-full text-sm">
+            <thead>
+              <tr class="text-left text-xs text-gray-400">
+                <th class="py-1 font-normal">卡包</th>
+                <th class="py-1 text-right font-normal">開包數</th>
+                <th class="py-1 text-right font-normal">人數</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (t of st.pack_types; track t.pack_type) {
+                <tr class="border-t border-gray-100">
+                  <td class="py-1.5 text-gray-600">{{ typeLabels[t.pack_type] }}</td>
+                  <td class="py-1.5 text-right tabular-nums">{{ t.packs | number }}</td>
+                  <td class="py-1.5 text-right tabular-nums">{{ t.players | number }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        }
+        <h3 class="mb-2 mt-5 text-xs font-semibold text-gray-500">最常開的團體包 TOP 10</h3>
+        @if (st.top_groups.length === 0) {
+          <p class="text-sm text-gray-400">尚無資料</p>
+        } @else {
+          <ol class="space-y-1 text-sm">
+            @for (g of st.top_groups; track g.group_id + g.pack_type; let i = $index) {
+              <li class="flex justify-between gap-2">
+                <span class="min-w-0 truncate text-gray-600">{{ i + 1 }}. {{ g.name }}
+                  @if (g.pack_type === 'disbanded') { <span class="text-xs text-gray-400">（已解散）</span> }
+                </span>
+                <span class="shrink-0 tabular-nums text-gray-800">{{ g.packs | number }} 包 <span class="text-xs text-gray-400">· {{ g.players | number }} 人</span></span>
+              </li>
+            }
+          </ol>
+        }
+      </section>
+
+      <!-- Members -->
+      <section class="rounded-lg border border-gray-100 bg-white p-4 shadow-sm" aria-labelledby="ags-members">
+        <h2 id="ags-members" class="text-sm font-semibold text-gray-700">最常抽到的成員 TOP 10</h2>
+        <p class="mb-3 mt-1 text-[11px] text-gray-400">同卡池每位成員機率相同，這裡反映的是大家選了哪些卡包，不是人氣。不對外公開。</p>
+        @if (st.top_members.length === 0) {
+          <p class="text-sm text-gray-400">尚無資料</p>
+        } @else {
+          <ol class="space-y-1 text-sm">
+            @for (m of st.top_members; track m.member_id; let i = $index) {
+              <li class="flex justify-between gap-2">
+                <span class="min-w-0 truncate text-gray-600">{{ i + 1 }}. {{ m.name }}</span>
+                <span class="shrink-0 tabular-nums text-gray-800">{{ m.draws | number }} 張</span>
+              </li>
+            }
+          </ol>
+        }
+      </section>
+    </div>
+
+    <!-- Goals -->
+    <section class="rounded-lg border border-gray-100 bg-white p-4 shadow-sm" aria-labelledby="ags-goals">
+      <h2 id="ags-goals" class="text-sm font-semibold text-gray-700">達成收集目標人數</h2>
+      <p class="mb-3 mt-1 text-[11px] text-gray-400">在已存檔的包裡跨過該徽章門檻的不重複瀏覽器數。</p>
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[360px] text-sm">
+          <thead>
+            <tr class="text-left text-xs text-gray-400">
+              <th class="py-1 font-normal">徽章</th>
+              <th class="py-1 font-normal">目標</th>
+              <th class="py-1 text-right font-normal">人數</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (g of goals(); track g.key) {
+              <tr class="border-t border-gray-100" [attr.data-goal]="g.key">
+                <td class="py-1.5 text-gray-700">{{ g.name }}</td>
+                <td class="py-1.5 text-gray-500">{{ g.kind }} {{ g.threshold }}</td>
+                <td class="py-1.5 text-right tabular-nums">{{ g.players | number }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+</div>

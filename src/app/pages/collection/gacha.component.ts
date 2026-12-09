@@ -14,6 +14,7 @@ import {
   advance, allRevealed, closeFlow, IDLE_FLOW, OpenFlowState, revealAll, revealCard, showResults, skipToReveal, startOpening,
 } from '../../core/collection-open-flow';
 import { CollectionStorageService, CommitResult } from '../../core/collection-storage.service';
+import { GachaUsageService } from '../../core/gacha-usage.service';
 import { DrawResult } from '../../core/collection-store';
 import { SeoService } from '../../core/seo.service';
 import { PackSound } from './collection-sound';
@@ -65,6 +66,7 @@ export class GachaComponent implements OnDestroy {
   private readonly catalogService = inject(CollectionCatalogService);
   protected readonly storage = inject(CollectionStorageService);
   private readonly analytics = inject(AnalyticsService);
+  private readonly usage = inject(GachaUsageService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly imgUrl = new SupabaseImgPipe();
@@ -319,6 +321,16 @@ export class GachaComponent implements OnDestroy {
     clearTimeout(this.badgeTimer);
     this.badgeIndex.set(-1);
     this.badgeDialog()?.nativeElement.close();
+    // After the badge preload and timer reset, so nothing about the log can get in their way.
+    this.usage.logPack({
+      drawId,
+      packType: packId === 'all' ? 'all' : this.disbandedPack() ? 'disbanded' : 'group',
+      groupId: packId === 'all' ? null : packId,
+      memberIds: ids,
+      newCards: result.newIds.length,
+      saved: result.saved,
+      goals: this.reachedGoals().map(({ goal, threshold }) => `${goal}:${thresholdParam(threshold)}`),
+    });
 
     const mode = motionMode(this.reducedMotion, this.storage.doc().settings.fast);
     const motion = MOTION[mode];

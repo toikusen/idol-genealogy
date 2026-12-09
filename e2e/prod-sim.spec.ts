@@ -71,8 +71,8 @@ const CORE_PAGES = [
 const BLOCKED = /googlesyndication\.com|doubleclick\.net|adtrafficquality\.google|googletagmanager\.com|google-analytics\.com/;
 
 const SUPABASE = /^https:\/\/[a-z0-9]+\.supabase\.co\//;
-// RPCs that write (ViewCountService); answered here so nothing reaches production.
-const WRITE_RPCS = ['increment_view', 'log_related_click'];
+// RPCs that write (ViewCountService, the gacha pack log); answered here so nothing reaches production.
+const WRITE_RPCS = ['increment_view', 'log_related_click', 'log_gacha_pack'];
 
 /** A write that is not a known write RPC: PATCH/PUT/DELETE, or a POST to a table under /rest/v1/. */
 const isWrite = (method: string, pathname: string) =>

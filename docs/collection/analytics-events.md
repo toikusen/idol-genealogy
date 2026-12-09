@@ -35,3 +35,12 @@ GA4 自訂維度（`pack_type`、`scope`、`destination` 等）尚未在後台�
 存檔失敗（`pack_open_failure`）的那一包不送這兩個事件，也不跳徽章，因為那包沒有進收藏冊。
 
 **去重做法**：GA4 沒有 draw id 或使用者 id 可以對，所以不要用事件數算「達成人數」。在探索報表用「總使用者數」搭配 `goal` × `threshold`（或 `group_collection_complete` 的使用者數），同一個 GA client 重送只算一人。跨裝置、清資料後的重送仍會多算，這是目前設計下的上限；要精準去重需要加 draw id 參數並在 GA4 註冊維度，另開單。
+
+## 資料庫端的開包紀錄（IDOL-396，migration 124）
+
+GA4 之外，每開一包會呼叫 `log_gacha_pack()` 寫一列到 `gacha_pack_log`（`core/gacha-usage.service.ts`，失敗不影響開包）。後台「抽卡使用統計」（`/admin/gacha-stats`，限 admin／superadmin）讀 `get_gacha_admin_stats()` 的彙總數字，不回傳任何個別瀏覽器的資料。
+
+- 玩家＝不重複瀏覽器：瀏覽器在 localStorage `idolmaps.collection.player` 存一個隨機 UUID，資料庫只存它的 sha256。清資料、換裝置、無痕視窗都會算成新玩家；localStorage 不能用時每次載入算一人。
+- 同一包重送靠 (瀏覽器, draw id) 去重；每個瀏覽器每天最多記 500 包，每個 IP（只存加鹽雜湊）每天最多 2500 包，超過的包不記、不報錯。
+- 記錄從 migration 124 套用當天開始，之前的開包數只能看 GA4 的 `pack_open`。
+- SQL 測試：`scripts/test-gacha-stats-sql.sh`（本機暫時 Postgres，不碰 Supabase）。

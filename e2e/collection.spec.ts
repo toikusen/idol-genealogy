@@ -20,8 +20,10 @@ const hostMap = process.env['E2E_HOST_MAP'];
 /** Read-only RPCs the collection pages call; any other RPC, and every non-GET, is aborted. */
 // A new read-only RPC must be added here, or the e2e aborts it.
 const READ_RPCS = ['get_collection_cards', 'get_sukigao_candidates'];
-/** Supabase requests seen this test: let through, or aborted. Reset before each test. */
-const supabase = { allowed: [] as string[], blocked: [] as string[] };
+/** The pack log (IDOL-396) is a write: answered here, never sent to Supabase, and recorded. */
+const LOG_RPC = 'log_gacha_pack';
+/** Supabase requests seen this test: let through, aborted, or answered locally (pack logs). Reset before each test. */
+const supabase = { allowed: [] as string[], blocked: [] as string[], logged: [] as Record<string, unknown>[] };
 
 // Every run, with or without E2E_HOST_MAP: nothing reaches a production Supabase write, and ads and
 // analytics stay out. AdSense's auto ads can also open a full-page vignette on a link tap
@@ -29,11 +31,16 @@ const supabase = { allowed: [] as string[], blocked: [] as string[] };
 test.beforeEach(async ({ context }) => {
   supabase.allowed = [];
   supabase.blocked = [];
+  supabase.logged = [];
   await context.route(/googlesyndication\.com|doubleclick\.net|adtrafficquality\.google|googletagmanager\.com|google-analytics\.com/, route => route.abort());
   await context.route(/^https:\/\/[a-z0-9]+\.supabase\.co\//, route => {
     const method = route.request().method();
     const { pathname } = new URL(route.request().url());
     const rpc = pathname.match(/^\/rest\/v1\/rpc\/([^/?]+)/)?.[1];
+    if (rpc === LOG_RPC) {
+      supabase.logged.push(route.request().postDataJSON());
+      return route.fulfill({ status: 200, contentType: 'application/json', body: 'true' });
+    }
     const read = rpc ? READ_RPCS.includes(rpc) : ['GET', 'HEAD'].includes(method);
     (read ? supabase.allowed : supabase.blocked).push(`${method} ${pathname}`);
     return read ? route.fallback() : route.abort();
@@ -318,6 +325,15 @@ test.describe('desktop', () => {
     await expect(stage(page)).toHaveAttribute('data-phase', 'results');
     expect(await draws(page)).toBe(1);
     expect(await owned(page)).toBe(5);
+    // IDOL-396: one log row for the pack, answered locally, the same cards and draw id as the book.
+    await expect.poll(() => supabase.logged.length).toBe(1);
+    const book = await stored(page);
+    expect(supabase.logged[0]).toEqual(expect.objectContaining({
+      p_draw_id: book.draws[0], p_pack_type: 'all', p_group_id: null, p_new_cards: 5, p_saved: true,
+    }));
+    expect([...(supabase.logged[0]['p_member_ids'] as string[])].sort()).toEqual(Object.keys(book.entries).sort());
+    expect(supabase.logged[0]['p_browser_token']).toMatch(/^[0-9a-f-]{36}$/);
+    expect(supabase.blocked).toEqual([]);
   });
 
   test('the pack says how many cards it opens: 5, 1 for a single, a small group its size', async ({ page }) => {
