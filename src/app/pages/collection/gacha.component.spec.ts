@@ -662,9 +662,24 @@ describe('GachaComponent per-group colours (migration 128)', () => {
     fixture.destroy();
   });
 
-  it('ALL IDOLS, and a group with no exception, show members.color', async () => {
+  it('ALL IDOLS shows members.color', async () => {
     const { fixture, open } = await setup(override);
     expect(open(null).color).toBe('#dc6390');
+    fixture.destroy();
+  });
+
+  it("a group pack keeps members.color when the exception is another group's", async () => {
+    const { fixture, open } = await setup(new Map([[`${M}:00000000-0000-4000-8000-000000000901`, { color: '#33aa55', colorName: '緑' }]]));
+    const shown = open(G);
+    expect([shown.color, shown.colorName]).toEqual(['#dc6390', '梅粉']);
+    fixture.destroy();
+  });
+
+  it('the pack zoom shares the book card ([shareCard]="bookCard")', async () => {
+    const { fixture, c, open } = await setup(override);
+    const shown = open(G);
+    fixture.detectChanges();
+    expect(c.zoom().shareCard()(shown)).toBe(card);
     fixture.destroy();
   });
 

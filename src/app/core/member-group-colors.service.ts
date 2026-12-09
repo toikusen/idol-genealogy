@@ -10,7 +10,7 @@ export interface MemberGroupColor {
 }
 
 export interface MemberGroupColorsEdit {
-  /** Groups the member has (or had) a history row in: the only groups an exception may name. */
+  /** Groups the member has (or had) an approved history row in: the only groups an exception may name. */
   groups: { id: string; name: string }[];
   rows: MemberGroupColor[];
 }
@@ -48,7 +48,7 @@ export class MemberGroupColorsService {
     const db = this.supabase.client;
     const [colors, history] = await Promise.all([
       db.from('member_group_colors').select('group_id,color,color_name').eq('member_id', memberId),
-      db.from('history').select('group_id,groups(name)').eq('member_id', memberId).not('group_id', 'is', null),
+      db.from('history').select('group_id,groups(name)').eq('member_id', memberId).eq('is_approved', true).not('group_id', 'is', null),
     ]);
     if (colors.error || history.error) return null;
     const groups = new Map<string, string>();

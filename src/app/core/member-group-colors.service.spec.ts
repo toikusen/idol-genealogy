@@ -52,7 +52,7 @@ describe('MemberGroupColorsService', () => {
   });
 
   it("forMember lists the member's groups once, by name, with the exceptions", async () => {
-    const { service } = setup({
+    const { service, calls } = setup({
       member_group_colors: { data: [{ group_id: 'g2', color: '#222222', color_name: null }], error: null },
       history: { data: [
         { group_id: 'g2', groups: { name: 'Beta' } }, { group_id: 'g1', groups: { name: 'Alpha' } }, { group_id: 'g2', groups: { name: 'Beta' } },
@@ -62,6 +62,8 @@ describe('MemberGroupColorsService', () => {
       groups: [{ id: 'g1', name: 'Alpha' }, { id: 'g2', name: 'Beta' }],
       rows: [{ group_id: 'g2', color: '#222222', color_name: null }],
     });
+    // Unapproved stints are not choosable (same rule as the disbanded-group read).
+    expect(calls).toContain(['eq', ['is_approved', true]]);
   });
 
   it('save upserts by (member_id, group_id) and deletes removed groups', async () => {

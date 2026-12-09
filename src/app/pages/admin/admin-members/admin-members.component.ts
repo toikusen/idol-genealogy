@@ -206,7 +206,8 @@ export class AdminMembersComponent implements OnInit, OnDestroy {
     for (const [key, value] of Object.entries(this.editing)) {
       if (value === '') (this.editing as any)[key] = null;
     }
-    const colorGroups = new Set((this.groupColorGroups ?? []).map(g => g.id));
+    // Existing exceptions stay saveable even if their history row is no longer approved.
+    const colorGroups = new Set([...(this.groupColorGroups ?? []).map(g => g.id), ...this.groupColorsBefore.map(r => r.group_id)]);
     const editColors = this.isEdit && !!this.editing.id && this.groupColorGroups !== null;
     if (editColors) {
       // Validate before the member is saved, so a bad colour never leaves a half-saved form.
@@ -216,9 +217,21 @@ export class AdminMembersComponent implements OnInit, OnDestroy {
     try {
       if (this.isEdit && this.editing.id) {
         await this.memberService.update(this.editing.id, this.editing);
-        if (editColors) await this.memberGroupColors.save(this.editing.id, this.groupColorsBefore, this.groupColors, colorGroups);
         await this.proposalService.recordDirectEdit('members', this.editing.id, this.originalData, this.editing)
           .catch(e => { console.error('[EditHistory] Failed to record member edit:', e); this.saveWarning = '資料已儲存，但編輯紀錄寫入失敗'; setTimeout(() => { this.saveWarning = ''; }, 6000); });
+        if (editColors) {
+          try {
+            await this.memberGroupColors.save(this.editing.id, this.groupColorsBefore, this.groupColors, colorGroups);
+          } catch (e) {
+            // The member is saved and its edit recorded: keep the form open so the colours can be retried.
+            // A retry re-sends idempotent upserts / deletes, and records no second member edit.
+            console.error('[MemberGroupColors] save failed:', e);
+            this.originalData = { ...this.editing };
+            this.error = '成員已儲存，團體代表色儲存失敗';
+            await this.load();
+            return;
+          }
+        }
       } else {
         const newId = await this.memberService.create(this.editing);
         await this.proposalService.recordDirectEdit('members', newId, {}, this.editing, 'INSERT')

@@ -53,6 +53,19 @@ do $$ begin
 end $$;
 reset role;
 
+-- A signed-in user without a staff role cannot write either.
+select set_config('request.jwt.claim.email', 'fan@example.com', true);
+set local role authenticated;
+do $$ begin
+  begin
+    insert into member_group_colors (member_id, group_id, color) values
+      ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000a1', '#123456');
+    raise exception 'non-staff insert accepted';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+
 select set_config('request.jwt.claim.email', 'ed@example.com', true);
 set local role authenticated;
 insert into member_group_colors (member_id, group_id, color, color_name) values

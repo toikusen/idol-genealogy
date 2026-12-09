@@ -1,6 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { AnalyticsService } from '../../core/analytics.service';
 import { CollectionCard } from '../../core/collection-catalog';
+import { By } from '@angular/platform-browser';
+import { CollectionShareComponent } from './collection-share.component';
 import { CollectionZoomComponent, wrapIndex } from './collection-zoom.component';
 
 const card = (i: number) => ({
@@ -138,5 +140,19 @@ describe('CollectionZoomComponent (IDOL-029)', () => {
       Object.defineProperty(navigator, 'canShare', { configurable: true, value: original.canShare });
     }
     fixture.destroy();
+  });
+});
+
+describe('CollectionZoomComponent share card (migration 128)', () => {
+  it("the share sheet gets shareCard(card): the pack's group colour never reaches the share image", () => {
+    TestBed.configureTestingModule({ providers: [{ provide: AnalyticsService, useValue: { trackEvent: () => {} } }] });
+    const fixture = TestBed.createComponent(CollectionZoomComponent);
+    const shown = { ...card(1), color: '#33aa55', colorName: '緑' } as CollectionCard;
+    const book = { ...card(1), color: '#dc6390', colorName: '梅粉' } as CollectionCard;
+    fixture.componentRef.setInput('cards', [shown]);
+    fixture.componentRef.setInput('shareCard', () => book);
+    fixture.detectChanges();
+    const sheet = fixture.debugElement.query(By.directive(CollectionShareComponent)).componentInstance as CollectionShareComponent;
+    expect(sheet.cards()).toEqual([book]);
   });
 });
