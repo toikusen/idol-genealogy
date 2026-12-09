@@ -53,14 +53,19 @@ describe('MemberGroupColorsService', () => {
 
   it("forMember lists the member's groups once, by name, with the exceptions", async () => {
     const { service, calls } = setup({
-      member_group_colors: { data: [{ group_id: 'g2', color: '#222222', color_name: null }], error: null },
+      member_group_colors: { data: [
+        { group_id: 'g2', color: '#222222', color_name: null, groups: { name: 'Beta' } },
+        { group_id: 'g9', color: '#999999', color_name: null, groups: { name: 'Old' } },
+      ], error: null },
       history: { data: [
         { group_id: 'g2', groups: { name: 'Beta' } }, { group_id: 'g1', groups: { name: 'Alpha' } }, { group_id: 'g2', groups: { name: 'Beta' } },
       ], error: null },
     });
     expect(await service.forMember('m')).toEqual({
       groups: [{ id: 'g1', name: 'Alpha' }, { id: 'g2', name: 'Beta' }],
-      rows: [{ group_id: 'g2', color: '#222222', color_name: null }],
+      rows: [{ group_id: 'g2', color: '#222222', color_name: null }, { group_id: 'g9', color: '#999999', color_name: null }],
+      // g9's history row is no longer approved: its exception still carries the group's name.
+      rowGroupNames: { g2: 'Beta', g9: 'Old' },
     });
     // Unapproved stints are not choosable (same rule as the disbanded-group read).
     expect(calls).toContain(['eq', ['is_approved', true]]);

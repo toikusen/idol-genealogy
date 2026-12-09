@@ -297,7 +297,7 @@
       </div>
 
       <!-- per-group colour exceptions (migration 128): only the card pack of that group reads them -->
-      <div *ngIf="isEdit && groupColorGroups && groupColorGroups.length">
+      <div *ngIf="isEdit && showGroupColors">
         <label class="block text-xs font-medium text-gray-600 mb-1">團體內代表色（例外）</label>
         <p class="text-xs text-gray-400 mb-2">只在該團體的卡包顯示；沒設定就用上面的代表色。</p>
         <div *ngFor="let r of groupColors" class="flex items-center gap-2 mb-2">

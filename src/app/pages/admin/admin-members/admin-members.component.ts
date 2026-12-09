@@ -75,6 +75,7 @@ export class AdminMembersComponent implements OnInit, OnDestroy {
   groupColorGroups: { id: string; name: string }[] | null = null;
   groupColors: MemberGroupColor[] = [];
   private groupColorsBefore: MemberGroupColor[] = [];
+  private groupColorNames: Record<string, string> = {};
 
   readonly months = Array.from({ length: 12 }, (_, i) => i + 1);
   get days(): number[] {
@@ -157,11 +158,18 @@ export class AdminMembersComponent implements OnInit, OnDestroy {
     this.groupColorGroups = null;
     this.groupColors = [];
     this.groupColorsBefore = [];
+    this.groupColorNames = {};
     const edit = await this.memberGroupColors.forMember(memberId).catch(() => null);
     if (!edit || this.editing.id !== memberId) return;
     this.groupColorGroups = edit.groups;
     this.groupColorsBefore = edit.rows;
     this.groupColors = edit.rows.map(r => ({ ...r }));
+    this.groupColorNames = edit.rowGroupNames;
+  }
+
+  /** Shown when there is a group to pick, or an old exception to see / remove. */
+  get showGroupColors(): boolean {
+    return !!this.groupColorGroups && (this.groupColorGroups.length > 0 || this.groupColorsBefore.length > 0 || this.groupColors.length > 0);
   }
 
   /** Groups not yet given an exception, for the "add" picker. */
@@ -179,7 +187,7 @@ export class AdminMembersComponent implements OnInit, OnDestroy {
   }
 
   groupName(groupId: string) {
-    return this.groupColorGroups?.find(g => g.id === groupId)?.name ?? groupId;
+    return this.groupColorGroups?.find(g => g.id === groupId)?.name ?? this.groupColorNames[groupId] ?? groupId;
   }
 
   private parseBirthdate(value: string | null | undefined) {
@@ -228,7 +236,8 @@ export class AdminMembersComponent implements OnInit, OnDestroy {
             console.error('[MemberGroupColors] save failed:', e);
             this.originalData = { ...this.editing };
             this.error = '成員已儲存，團體代表色儲存失敗';
-            await this.load();
+            // A failed list refresh must not overwrite the message above.
+            await this.load().catch(e => console.error('[AdminMembers] reload failed:', e));
             return;
           }
         }
