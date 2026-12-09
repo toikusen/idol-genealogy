@@ -5,7 +5,7 @@ import {
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AnalyticsService } from '../../core/analytics.service';
-import { Catalog, CatalogGroup, CollectionCard, findPackGroup, isCardId, packPool, PoolScope } from '../../core/collection-catalog';
+import { Catalog, CatalogGroup, CollectionCard, findPackGroup, inGroup, isCardId, packPool, PoolScope } from '../../core/collection-catalog';
 import { CollectionCatalogService } from '../../core/collection-catalog.service';
 import { drawPack, PACK_SIZE } from '../../core/collection-draw';
 import { goalsReached, ReachedGoal, thresholdParam } from '../../core/collection-goals';
@@ -125,10 +125,16 @@ export class GachaComponent implements OnDestroy {
   /** The pack type that is on stage (the choice on the page may change underneath). */
   protected readonly stageKind = signal<'all' | 'group'>('all');
   protected readonly stageTitle = signal('');
+  /** The group of the pack on stage, null for ALL IDOLS: its cards show that group's colour (migration 128). */
+  private readonly stageGroupId = signal<string | null>(null);
   protected readonly cards = computed(() => {
-    const byId = this.catalog()?.cards;
-    return this.flow().cards.map(id => byId?.get(id)).filter((c): c is CollectionCard => !!c);
+    const catalog = this.catalog();
+    const groupId = this.stageGroupId();
+    return this.flow().cards.map(id => catalog?.cards.get(id)).filter((c): c is CollectionCard => !!c)
+      .map(c => inGroup(c, groupId, catalog?.groupColors));
   });
+  /** The share image keeps the card's own colour, as the book does: a card is one member, one colour. */
+  protected readonly bookCard = (card: CollectionCard) => this.catalog()?.cards.get(card.id) ?? card;
   protected readonly fx = flipFx;
   protected readonly idles = backIdles;
   /** The row and its landing light are done: the backs may start their idle loop. */
@@ -350,6 +356,7 @@ export class GachaComponent implements OnDestroy {
     this.motion.set(motion);
     this.openedCount.set(ids.length);
     this.stageKind.set(packId === 'all' ? 'all' : 'group');
+    this.stageGroupId.set(packId === 'all' ? null : packId);
     this.funnel.start(drawId);
     this.revealMethod = 'one_by_one';
     if (motion.skipPack) this.funnel.track('pack_skip', { method: 'fast', pack_type: this.stageKind() });

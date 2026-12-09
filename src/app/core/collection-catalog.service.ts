@@ -2,7 +2,8 @@ import { Injectable, inject } from '@angular/core';
 import { SupabaseService } from './supabase.service';
 import { TtlCache } from './ttl-cache';
 import {
-  buildCatalog, CandidateRow, CardRow, Catalog, cardsFromFallback, cardsFromRpc, DisbandedRow, overseasGroups, OverseasRow, taipeiToday,
+  buildCatalog, CandidateRow, CardRow, Catalog, cardsFromFallback, cardsFromRpc, DisbandedRow, groupColorMap, GroupColorRow, overseasGroups,
+  OverseasRow, taipeiToday,
 } from './collection-catalog';
 
 /**
@@ -29,11 +30,18 @@ export class CollectionCatalogService {
   load(): Promise<Catalog> {
     return this.cache.get('catalog', async () => {
       const disbanded = this.disbandedRows();
-      if (!this.live) return buildCatalog(await this.fallbackCards(), 'fallback', await disbanded);
+      const groupColors = this.groupColorRows().then(groupColorMap);
+      if (!this.live) return { ...buildCatalog(await this.fallbackCards(), 'fallback', await disbanded), groupColors: await groupColors };
       const rows = (await fetchEdge<CardRow[]>('/api/collection-cards')) ?? (await this.rpcRows());
       if (!rows) throw new Error('get_collection_cards failed');
-      return buildCatalog(cardsFromRpc(rows), 'rpc', await disbanded);
+      return { ...buildCatalog(cardsFromRpc(rows), 'rpc', await disbanded), groupColors: await groupColors };
     });
+  }
+
+  /** Per-group colour exceptions (migration 128). A nicety: before 128 is applied the table is missing and packs use members.color. */
+  private groupColorRows(): Promise<GroupColorRow[]> {
+    return fetchAllPages<GroupColorRow>((from, to) => this.supabase.client.from('member_group_colors')
+      .select('member_id,group_id,color,color_name').order('member_id').order('group_id').range(from, to)).catch(() => []);
   }
 
   /** History rows in disbanded groups (IDOL-050). A nicety: without them there are no disbanded packs. */

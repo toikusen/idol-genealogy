@@ -58,6 +58,40 @@ export interface Catalog {
   disbanded: readonly CatalogGroup[];
   /** 'rpc' once migration 122 is live; 'fallback' reads the 顏控9選 candidates. */
   source: 'rpc' | 'fallback';
+  /** Per-group colour exceptions (migration 128), keyed by groupColorKey(). Empty before 128 is applied. */
+  groupColors?: ReadonlyMap<string, GroupColor>;
+}
+
+/** Row of member_group_colors (migration 128): a member's colour in one group, when it differs from members.color. */
+export interface GroupColorRow {
+  member_id: string;
+  group_id: string;
+  color: string | null;
+  color_name: string | null;
+}
+
+export interface GroupColor { color: string; colorName: string | null }
+
+export const groupColorKey = (memberId: string, groupId: string) => `${memberId}:${groupId}`;
+
+/** Rows with an unusable colour are dropped, so the card keeps members.color. */
+export function groupColorMap(rows: readonly GroupColorRow[]): Map<string, GroupColor> {
+  const map = new Map<string, GroupColor>();
+  for (const r of rows) {
+    const color = normalizeMemberColor(r.color);
+    if (color) map.set(groupColorKey(r.member_id, r.group_id), { color, colorName: r.color_name?.trim() || null });
+  }
+  return map;
+}
+
+/**
+ * A card as shown in one group's pack: coalesce(that group's colour, members.color), same for the colour
+ * name. Only the pack of a group reads this; the book, share image and every other screen keep the card's
+ * own (primary) colour. No group or no exception → the card itself.
+ */
+export function inGroup(card: CollectionCard, groupId: string | null, colors: ReadonlyMap<string, GroupColor> | undefined): CollectionCard {
+  const o = groupId ? colors?.get(groupColorKey(card.memberId, groupId)) : undefined;
+  return o ? { ...card, color: o.color, colorName: o.colorName ?? card.colorName } : card;
 }
 
 /** Row of get_collection_cards() (migration 122). */
