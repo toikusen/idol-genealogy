@@ -71,6 +71,30 @@ describe('MemberGroupColorsService', () => {
     expect(calls).toContain(['eq', ['is_approved', true]]);
   });
 
+  it('byGroup maps each group to its exception, for the public member page', async () => {
+    const { service, calls } = setup({
+      member_group_colors: { data: [
+        { group_id: 'g1', color: '#111111', color_name: '黒' },
+        { group_id: 'g2', color: '#222222', color_name: null },
+      ], error: null },
+    });
+    expect(await service.byGroup('m')).toEqual({
+      g1: { group_id: 'g1', color: '#111111', color_name: '黒' },
+      g2: { group_id: 'g2', color: '#222222', color_name: null },
+    });
+    expect(calls).toContain(['eq', ['member_id', 'm']]);
+  });
+
+  it('byGroup is empty when the table is missing or the read fails', async () => {
+    const { service } = setup({ member_group_colors: { data: null, error: { code: '42P01' } } });
+    expect(await service.byGroup('m')).toEqual({});
+  });
+
+  it('byGroup drops a row whose colour is unusable', async () => {
+    const { service } = setup({ member_group_colors: { data: [{ group_id: 'g1', color: 'sparkly', color_name: 'x' }], error: null } });
+    expect(await service.byGroup('m')).toEqual({});
+  });
+
   it('save upserts by (member_id, group_id) and deletes removed groups', async () => {
     const { service, calls } = setup({});
     await service.save('m', [{ group_id: 'g1', color: '#111111', color_name: null }], [{ group_id: 'g2', color: '#222222', color_name: '紫' }], new Set(['g1', 'g2']));

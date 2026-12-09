@@ -51,4 +51,40 @@ describe('MemberTimelineComponent add-history card', () => {
     fixture.nativeElement.querySelector('[data-testid="report-history"]').click();
     expect(reported).toHaveBeenCalledWith(history);
   });
+
+  describe('per-group colour', () => {
+    const history = (id: string, groupId: string) => ({
+      id, member_id: 'm1', group_id: groupId, status: 'active',
+      joined_at: '2024-01-01', left_at: null, group: { id: groupId, name: groupId.toUpperCase(), color: '#ff88aa' },
+    });
+
+    it('shows a swatch and the colour name next to the group that has an exception', () => {
+      const fixture = TestBed.configureTestingModule({ imports: [MemberTimelineComponent], providers: [provideRouter([])] })
+        .createComponent(MemberTimelineComponent);
+      fixture.componentInstance.histories = [history('h1', 'g1'), history('h2', 'g2')] as any;
+      fixture.componentInstance.groupColors = { g1: { group_id: 'g1', color: '#3366cc', color_name: '藍' } };
+      fixture.componentInstance.ngOnChanges();
+      fixture.detectChanges();
+      const tags: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('[data-testid="group-color"]'));
+      expect(tags.length).toBe(1);
+      expect(tags[0].textContent!.trim()).toBe('藍');
+      expect(tags[0].getAttribute('title')).toBe('團體內代表色：藍 #3366cc');
+      const swatch = tags[0].querySelector('[data-testid="group-color-swatch"]') as HTMLElement;
+      expect(swatch.style.background).toContain('rgb(51, 102, 204)');
+    });
+
+    it('shows only the swatch when the exception has no colour name', () => {
+      const fixture = render([history('h1', 'g1')]);
+      fixture.componentInstance.groupColors = { g1: { group_id: 'g1', color: '#3366cc', color_name: null } };
+      fixture.detectChanges();
+      const tag: HTMLElement = fixture.nativeElement.querySelector('[data-testid="group-color"]');
+      expect(tag.textContent!.trim()).toBe('');
+      expect(tag.getAttribute('title')).toBe('團體內代表色：#3366cc');
+    });
+
+    it('renders nothing extra without exceptions', () => {
+      const fixture = render([history('h1', 'g1')]);
+      expect(fixture.nativeElement.querySelector('[data-testid="group-color"]')).toBeNull();
+    });
+  });
 });

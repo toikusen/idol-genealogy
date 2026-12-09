@@ -65,6 +65,22 @@ export class MemberGroupColorsService {
     };
   }
 
+  /**
+   * The member's exceptions keyed by group id, for the public member page. Empty when the table is missing
+   * or the read fails (the page then shows no swatch); rows with an unusable colour are dropped.
+   */
+  async byGroup(memberId: string): Promise<Record<string, MemberGroupColor>> {
+    const { data, error } = await this.supabase.client.from('member_group_colors')
+      .select('group_id,color,color_name').eq('member_id', memberId);
+    if (error) return {};
+    const out: Record<string, MemberGroupColor> = {};
+    for (const r of (data ?? []) as MemberGroupColor[]) {
+      const color = normalizeMemberColor(r.color);
+      if (color) out[r.group_id] = { group_id: r.group_id, color, color_name: r.color_name?.trim() || null };
+    }
+    return out;
+  }
+
   async save(memberId: string, before: readonly MemberGroupColor[], after: readonly MemberGroupColor[], allowedGroups: ReadonlySet<string>): Promise<void> {
     const { upserts, deletes } = groupColorChanges(before, after, allowedGroups);
     const db = this.supabase.client;

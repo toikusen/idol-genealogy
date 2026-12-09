@@ -18,6 +18,7 @@ import { RecordEditHistoryComponent } from '../../shared/record-edit-history/rec
 import { GroupService } from '../../core/group.service';
 import { MemberSongService } from '../../core/member-song.service';
 import { SupabaseService } from '../../core/supabase.service';
+import { MemberGroupColor, MemberGroupColorsService } from '../../core/member-group-colors.service';
 import { isPublicGroupRecord } from '../../core/public-record.utils';
 import { AdminRoleService } from '../../core/admin-role.service';
 import { FormsModule } from '@angular/forms';
@@ -48,6 +49,8 @@ import {
 export class MemberPageComponent implements OnInit {
   member: Member | null = null;
   histories: History[] = [];
+  /** Per-group colour exceptions by group id; empty until loaded or when member_group_colors is unreadable. */
+  groupColors: Record<string, MemberGroupColor> = {};
   activeGroups: Group[] = [];
   /** False once every history entry has ended (graduated/transferred/withdrawn). */
   showRecentEvents = false;
@@ -152,6 +155,7 @@ export class MemberPageComponent implements OnInit {
     private supabaseAuth: SupabaseService,
     private adminRole: AdminRoleService,
     private groupService: GroupService,
+    private memberGroupColors: MemberGroupColorsService,
     private destroyRef: DestroyRef,
   ) {}
 
@@ -187,12 +191,13 @@ export class MemberPageComponent implements OnInit {
     this.currentLoadId = memberId;
     this.deferredLoading = true;
     try {
-      const [groups, proposals, historyProposals, songProposals, songs] = await Promise.all([
+      const [groups, proposals, historyProposals, songProposals, songs, groupColors] = await Promise.all([
         this.groupService.getAll().catch(() => []),
         this.proposalService.getApprovedByRecord('members', memberId).catch(() => []),
         this.proposalService.getApprovedHistoryByField('member_id', memberId).catch(() => [] as Proposal[]),
         this.proposalService.getApprovedSongsByField('member_songs', 'member_id', memberId).catch(() => [] as Proposal[]),
         this.memberSongService.getByMember(memberId).catch(() => []),
+        this.memberGroupColors.byGroup(memberId).catch(() => ({})),
       ]);
       if (this.currentLoadId === memberId && !this.routeDataSub?.closed) {
         this.allGroupsList = groups
@@ -205,6 +210,7 @@ export class MemberPageComponent implements OnInit {
         );
         this.lastProposal = allProposals[0] ?? null;
         this.memberSongs = songs;
+        this.groupColors = groupColors;
         if (this.pendingEditSongId) {
           const song = this.memberSongs.find(s => s.id === this.pendingEditSongId);
           if (song) this.openEditSong(song);
@@ -223,6 +229,7 @@ export class MemberPageComponent implements OnInit {
     this.error = pageData.error;
     this.member = pageData.member;
     this.histories = pageData.histories;
+    this.groupColors = {};
     this.activeGroups = this.buildActiveGroups(pageData.histories);
     this.showRecentEvents = !!pageData.member && !hasCareerEnded(pageData.histories);
     this.companyName = pageData.companyName;
