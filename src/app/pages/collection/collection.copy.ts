@@ -114,6 +114,13 @@ export const COPY = {
   overseasMember: '海外活動中：不在台灣現役名單，不算徽章進度，只在「包含畢業」卡包抽得到',
   photoWithdrawn: '照片已下架',
 
+  // Opening stats (IDOL-417)
+  packsOpened: '已開卡包',
+  cardsTotal: '共抽卡片',
+  packsUnit: '包',
+  cardsUnit: '張',
+  packsFloor: '早期的開包次數沒有完整保存，實際包數只會更多；抽到的張數是完整的。',
+
   // Storage
   storedHere: '收藏只存在這個瀏覽器裡：換瀏覽器、無痕視窗或清除網站資料都會讓它消失。',
   issue: {

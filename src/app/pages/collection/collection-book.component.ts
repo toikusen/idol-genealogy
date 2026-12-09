@@ -4,7 +4,7 @@ import { AnalyticsService } from '../../core/analytics.service';
 import { byName, Catalog, CollectionCard, isCardId } from '../../core/collection-catalog';
 import { CollectionCatalogService } from '../../core/collection-catalog.service';
 import { collectionGoals } from '../../core/collection-goals';
-import { recentIds } from '../../core/collection-store';
+import { cardsDrawn, recentIds } from '../../core/collection-store';
 import { CollectionStorageService } from '../../core/collection-storage.service';
 import { SeoService } from '../../core/seo.service';
 import { CollectionCardComponent } from './collection-card.component';
@@ -90,6 +90,7 @@ export class CollectionBookComponent {
   protected readonly groups = computed(() => (this.catalog()?.groups ?? []).map(g => ({
     id: g.id, name: g.name, total: g.cardIds.length, have: g.cardIds.filter(id => this.entries()[id]).length,
   })));
+  protected readonly drawn = computed(() => cardsDrawn(this.storage.doc()));
   protected readonly groupsDone = computed(() => this.groups().filter(g => g.have === g.total).length);
   protected readonly goals = computed(() => {
     const catalog = this.catalog();
