@@ -147,7 +147,8 @@ export interface AuditLog {
 
 export interface Proposal {
   id: string;
-  table_name: 'members' | 'groups' | 'history' | 'companies' | 'group_songs' | 'member_songs' | 'venues';
+  /** 'member_group_colors' entries are never stored in proposals: they are built from get_member_group_color_logs (migration 129) for the member page edit history. */
+  table_name: 'members' | 'groups' | 'history' | 'companies' | 'group_songs' | 'member_songs' | 'venues' | 'member_group_colors';
   record_id: string | null;
   operation: 'INSERT' | 'UPDATE' | 'DELETE';
   proposed_data: Record<string, any>;

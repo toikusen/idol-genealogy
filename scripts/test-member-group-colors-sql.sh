@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs migration 128 (per-group member colours + invalid colour fix) + its SQL test against a throwaway
+# Runs migrations 128 (per-group member colours + invalid colour fix) and 129 (public colour change log) + their SQL tests against a throwaway
 # local Postgres. Needs initdb / pg_ctl / psql; does not touch Supabase.
 set -euo pipefail
 
@@ -29,7 +29,8 @@ PSQL=(psql -X -q -v ON_ERROR_STOP=1 -h "$TMP" -p "$PORT" -U postgres -d postgres
 "${PSQL[@]}" <<'SQL'
 alter table members add column if not exists color_name text;
 create table audit_log (id uuid primary key default gen_random_uuid(), table_name text, record_id uuid,
-  operation text, user_id uuid, user_email text, old_data jsonb, new_data jsonb);
+  operation text, user_id uuid, user_email text, old_data jsonb, new_data jsonb, created_at timestamptz not null default now());
+revoke all on audit_log from anon, authenticated;
 create function log_changes() returns trigger language plpgsql security definer as $$
 begin
   insert into audit_log (table_name, record_id, operation, user_id, user_email, old_data, new_data)
@@ -52,3 +53,6 @@ SQL
 # Twice: re-running must not overwrite the backup with the already-fixed values.
 "${PSQL[@]}" -f "$ROOT/supabase/migrations/128_member_group_colors.sql"
 "${PSQL[@]}" -f "$ROOT/supabase/tests/128_member_group_colors.test.sql"
+"${PSQL[@]}" -f "$ROOT/supabase/migrations/129_member_group_color_logs.sql"
+"${PSQL[@]}" -f "$ROOT/supabase/migrations/129_member_group_color_logs.sql"
+"${PSQL[@]}" -f "$ROOT/supabase/tests/129_member_group_color_logs.test.sql"

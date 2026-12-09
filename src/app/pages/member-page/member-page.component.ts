@@ -18,7 +18,7 @@ import { RecordEditHistoryComponent } from '../../shared/record-edit-history/rec
 import { GroupService } from '../../core/group.service';
 import { MemberSongService } from '../../core/member-song.service';
 import { SupabaseService } from '../../core/supabase.service';
-import { MemberGroupColor, MemberGroupColorsService } from '../../core/member-group-colors.service';
+import { MemberGroupColor, MemberGroupColorsService, groupColorSummary } from '../../core/member-group-colors.service';
 import { isPublicGroupRecord } from '../../core/public-record.utils';
 import { AdminRoleService } from '../../core/admin-role.service';
 import { FormsModule } from '@angular/forms';
@@ -118,6 +118,10 @@ export class MemberPageComponent implements OnInit {
     const submitter = p.submitter_name || '貢獻者';
     const relative = this.formatRelativeTime(p.reviewed_at);
     const subject = getRelatedSubjectName(p, 'group_id', id => this.allGroupsList.find(g => g.id === id)?.name);
+    if (p.table_name === 'member_group_colors') {
+      const groupId = p.proposed_data?.['group_id'] ?? p.original_data?.['group_id'];
+      return `${relative} · ${submitter} ${groupColorSummary(p, this.allGroupsList.find(g => g.id === groupId)?.name)}`;
+    }
     if (p.operation === 'UPDATE' && this.lastProposalDiffFields.length > 0) {
       const target = subject ? `${subject}的` : '';
       return `${relative} · ${submitter} 更新了${target}「${this.lastProposalDiffFields[0].label}」`;
@@ -191,20 +195,21 @@ export class MemberPageComponent implements OnInit {
     this.currentLoadId = memberId;
     this.deferredLoading = true;
     try {
-      const [groups, proposals, historyProposals, songProposals, songs, groupColors] = await Promise.all([
+      const [groups, proposals, historyProposals, songProposals, songs, groupColors, colourChanges] = await Promise.all([
         this.groupService.getAll().catch(() => []),
         this.proposalService.getApprovedByRecord('members', memberId).catch(() => []),
         this.proposalService.getApprovedHistoryByField('member_id', memberId).catch(() => [] as Proposal[]),
         this.proposalService.getApprovedSongsByField('member_songs', 'member_id', memberId).catch(() => [] as Proposal[]),
         this.memberSongService.getByMember(memberId).catch(() => []),
         this.memberGroupColors.byGroup(memberId).catch(() => ({})),
+        this.memberGroupColors.changeLog(memberId).catch(() => [] as Proposal[]),
       ]);
       if (this.currentLoadId === memberId && !this.routeDataSub?.closed) {
         this.allGroupsList = groups
           .filter(isPublicGroupRecord)
           .map(g => ({ id: g.id, name: g.name }))
           .sort((a, b) => a.name.localeCompare(b.name, 'zh-TW'));
-        const allProposals = [...proposals, ...historyProposals, ...songProposals].sort((a, b) =>
+        const allProposals = [...proposals, ...historyProposals, ...songProposals, ...colourChanges].sort((a, b) =>
           new Date(b.reviewed_at ?? b.created_at).getTime() -
           new Date(a.reviewed_at ?? a.created_at).getTime()
         );

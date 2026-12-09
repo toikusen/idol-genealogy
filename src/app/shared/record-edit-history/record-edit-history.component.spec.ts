@@ -5,6 +5,7 @@ import { CompanyService } from '../../core/company.service';
 import { MemberService } from '../../core/member.service';
 import { GroupService } from '../../core/group.service';
 import { Proposal } from '../../models';
+import { MemberGroupColorsService, groupColorLogProposal } from '../../core/member-group-colors.service';
 
 const mockProposal: Proposal = {
   id: 'p1', table_name: 'members', record_id: 'm1', operation: 'UPDATE',
@@ -19,6 +20,7 @@ describe('RecordEditHistoryComponent', () => {
   let fixture: ComponentFixture<RecordEditHistoryComponent>;
   let component: RecordEditHistoryComponent;
   let proposalServiceSpy: jasmine.SpyObj<ProposalService>;
+  let changeLog: jasmine.Spy;
 
   beforeEach(async () => {
     proposalServiceSpy = jasmine.createSpyObj('ProposalService', [
@@ -29,6 +31,7 @@ describe('RecordEditHistoryComponent', () => {
     proposalServiceSpy.getApprovedByRecord.and.returnValue(Promise.resolve([mockProposal]));
     proposalServiceSpy.getApprovedHistoryByField.and.returnValue(Promise.resolve([]));
     proposalServiceSpy.getApprovedSongsByField.and.returnValue(Promise.resolve([]));
+    changeLog = jasmine.createSpy('changeLog').and.returnValue(Promise.resolve([]));
 
     await TestBed.configureTestingModule({
       imports: [RecordEditHistoryComponent],
@@ -36,7 +39,8 @@ describe('RecordEditHistoryComponent', () => {
         { provide: ProposalService, useValue: proposalServiceSpy },
         { provide: CompanyService, useValue: { getAll: () => Promise.resolve([]) } },
         { provide: MemberService, useValue: { getAll: () => Promise.resolve([]) } },
-        { provide: GroupService, useValue: { getAll: () => Promise.resolve([]) } },
+        { provide: GroupService, useValue: { getAll: () => Promise.resolve([{ id: 'g1', name: '幻波SYNC' }]) } },
+        { provide: MemberGroupColorsService, useValue: { changeLog } },
       ],
     }).compileComponents();
 
@@ -124,6 +128,45 @@ describe('RecordEditHistoryComponent', () => {
 
     it('returns null for main-record proposals', () => {
       expect(component.getSubjectLabel(mockProposal)).toBeNull();
+    });
+  });
+
+  describe('per-group colour changes', () => {
+    const colourEntry = groupColorLogProposal({
+      operation: 'UPDATE', group_id: 'g1', color: '#ff0000', color_name: '煙花紅', old_color: '#0000ff', old_color_name: null,
+      created_at: '2026-12-09T16:22:08Z',
+    }, 'm1');
+
+    it('merges them, newest first, with the group name and readable colours', async () => {
+      changeLog.and.returnValue(Promise.resolve([colourEntry]));
+      component.relatedHistoryField = 'member_id';
+      component.includeGroupColors = true;
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(changeLog).toHaveBeenCalledWith('m1');
+      expect(component.proposals.map(p => p.id)).toEqual([colourEntry.id, 'p1']);
+      const text: string = fixture.nativeElement.textContent;
+      expect(text).toContain('幻波SYNC');
+      expect(text).toContain('團體內代表色');
+      expect(text).toContain('#0000ff');
+      expect(text).toContain('煙花紅 #ff0000');
+      expect(text).not.toContain('g1');
+    });
+
+    it('is not requested unless the page asks for it', async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(changeLog).not.toHaveBeenCalled();
+    });
+
+    it('keeps the usual history when the colour log fails', async () => {
+      changeLog.and.returnValue(Promise.reject(new Error('rpc missing')));
+      component.includeGroupColors = true;
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(component.error).toBeFalse();
+      expect(component.proposals.map(p => p.id)).toEqual(['p1']);
     });
   });
 });

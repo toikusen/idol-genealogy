@@ -1,6 +1,8 @@
 import { Injectable, inject } from '@angular/core';
 import { SupabaseService } from './supabase.service';
 import { normalizeMemberColor } from './collection-color.utils';
+import { Proposal } from '../models';
+import { DiffField } from './proposal-diff.utils';
 
 /** A member's colour in one group, when it differs from members.color (migration 128). */
 export interface MemberGroupColor {
@@ -38,6 +40,52 @@ export function groupColorChanges(
   }
   const deletes = before.filter(b => !seen.has(b.group_id)).map(b => b.group_id);
   return { upserts, deletes };
+}
+
+/** One member_group_colors change, as get_member_group_color_logs (migration 129) returns it. */
+export interface GroupColorLog {
+  operation: 'INSERT' | 'UPDATE' | 'DELETE';
+  group_id: string;
+  color: string | null;
+  color_name: string | null;
+  old_color: string | null;
+  old_color_name: string | null;
+  created_at: string;
+}
+
+const colourLabel = (color: unknown, name: unknown): string =>
+  color ? (name ? `${name} ${color}` : String(color)) : '—';
+
+/**
+ * A colour change shaped as an approved proposal so the edit history can list it beside the others. Only staff
+ * can change these colours, so it is credited to 管理員 like every direct staff edit (insert_approved_proposal).
+ */
+export function groupColorLogProposal(l: GroupColorLog, memberId: string): Proposal {
+  return {
+    id: `member_group_colors:${l.group_id}:${l.operation}:${l.created_at}`,
+    table_name: 'member_group_colors', record_id: memberId, operation: l.operation,
+    proposed_data: l.operation === 'DELETE' ? {} : { group_id: l.group_id, color: l.color, color_name: l.color_name },
+    original_data: l.operation === 'INSERT' ? null : { group_id: l.group_id, color: l.old_color, color_name: l.old_color_name },
+    reviewed_data: null, status: 'approved',
+    submitter_id: null, submitter_name: '管理員', submitter_email: null, submitter_note: null, reviewer_note: null,
+    created_at: l.created_at, reviewed_at: l.created_at, reviewed_by: null,
+  };
+}
+
+/** The one diff row of a colour change: 「團體內代表色」 old → new, as names and codes. */
+export function groupColorDiff(p: Proposal): DiffField[] {
+  const before = p.original_data ?? {};
+  const after = p.proposed_data ?? {};
+  return [{ key: 'color', label: '團體內代表色', oldValue: colourLabel(before['color'], before['color_name']), newValue: colourLabel(after['color'], after['color_name']) }];
+}
+
+/** One-line summary for the member page's latest-edit line, e.g. 新增了幻波SYNC的團體內代表色「煙花紅 #ff0000」. */
+export function groupColorSummary(p: Proposal, groupName: string | undefined): string {
+  const [d] = groupColorDiff(p);
+  const target = `${groupName ? `${groupName}的` : ''}團體內代表色`;
+  if (p.operation === 'INSERT') return `新增了${target}「${d.newValue}」`;
+  if (p.operation === 'DELETE') return `刪除了${target}「${d.oldValue}」`;
+  return `更新了${target}「${d.oldValue}」→「${d.newValue}」`;
 }
 
 /** Admin read/write of member_group_colors. */
@@ -79,6 +127,13 @@ export class MemberGroupColorsService {
       if (color) out[r.group_id] = { group_id: r.group_id, color, color_name: r.color_name?.trim() || null };
     }
     return out;
+  }
+
+  /** The member's colour changes for the public edit history; empty until migration 129 is applied or on error. */
+  async changeLog(memberId: string): Promise<Proposal[]> {
+    const { data, error } = await this.supabase.client.rpc('get_member_group_color_logs', { p_member_id: memberId });
+    if (error) return [];
+    return ((data ?? []) as GroupColorLog[]).map(l => groupColorLogProposal(l, memberId));
   }
 
   async save(memberId: string, before: readonly MemberGroupColor[], after: readonly MemberGroupColor[], allowedGroups: ReadonlySet<string>): Promise<void> {
