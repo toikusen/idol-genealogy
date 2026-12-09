@@ -48,4 +48,26 @@ describe('ProposalNoticeService', () => {
     await expectAsync(service.markSeen()).toBeRejected();
     expect(service.count()).toBe(1);
   });
+
+  it('a count requested before markSeen() cannot bring the bell back', async () => {
+    let answerCount!: (v: unknown) => void;
+    rpc.and.callFake((name: string) => name === 'get_proposal_notice_count'
+      ? new Promise(resolve => (answerCount = resolve))
+      : Promise.resolve({ data: null, error: null }));
+    const pending = service.refresh();
+    await service.markSeen();
+    answerCount({ data: 2, error: null });
+    await pending;
+    expect(service.count()).toBe(0);
+  });
+
+  it('a count requested before sign-out is dropped', async () => {
+    let answerCount!: (v: unknown) => void;
+    rpc.and.callFake(() => new Promise(resolve => (answerCount = resolve)));
+    const pending = service.refresh();
+    service.reset();
+    answerCount({ data: 5, error: null });
+    await pending;
+    expect(service.count()).toBe(0);
+  });
 });
