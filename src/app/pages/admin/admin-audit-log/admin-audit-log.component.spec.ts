@@ -291,4 +291,18 @@ describe('AdminAuditLogComponent — getOperatorName', () => {
   it('falls back to the raw email when no display name is known', () => {
     expect(component.getOperatorName(makeLog({ user_email: 'a@b.com' }))).toBe('a@b.com');
   });
+
+  it('member_group_colors rows are filterable and read as group · member with labelled fields', () => {
+    (component as any).memberMap.set('m1', 'Aoi');
+    (component as any).groupMap.set('g1', 'Grape');
+    const log = makeLog({
+      table_name: 'member_group_colors', operation: 'UPDATE',
+      old_data: { member_id: 'm1', group_id: 'g1', color: '#111111', color_name: null },
+      new_data: { member_id: 'm1', group_id: 'g1', color: '#222222', color_name: '紫' },
+    });
+    expect(component.tableOptions).toContain('member_group_colors');
+    expect(component.tableLabel('member_group_colors')).toBe('團體內代表色');
+    expect(component.getRecordLabel(log)).toBe('Grape · Aoi');
+    expect(component.getDiff(log).map(d => d.label)).toEqual(['代表色', '顏色名稱']);
+  });
 });

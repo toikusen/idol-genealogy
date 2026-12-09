@@ -100,7 +100,7 @@ export class AdminAuditLogComponent implements OnInit {
   showAllEditFields = false;
   editTeams: Team[] = [];
 
-  tableOptions = ['members', 'groups', 'history', 'companies', 'member_songs', 'group_songs', 'venues'];
+  tableOptions = ['members', 'groups', 'history', 'companies', 'member_songs', 'group_songs', 'venues', 'member_group_colors'];
   operationOptions = ['INSERT', 'UPDATE', 'DELETE'];
 
   members: Member[] = [];
@@ -270,6 +270,12 @@ export class AdminAuditLogComponent implements OnInit {
       longitude: '經度',
       is_active: '啟用',
       notes: '備注',
+    },
+    member_group_colors: {
+      member_id: '成員',
+      group_id: '團體',
+      color: '代表色',
+      color_name: '顏色名稱',
     },
   };
 
@@ -560,6 +566,11 @@ export class AdminAuditLogComponent implements OnInit {
       }
       case 'venues':
         return src['name'] ?? '—';
+      case 'member_group_colors': {
+        const member = src['member_id'] ? (this.memberMap.get(src['member_id']) ?? src['member_id']) : null;
+        const group = src['group_id'] ? (this.groupMap.get(src['group_id']) ?? src['group_id']) : null;
+        return [group, member].filter(Boolean).join(' · ') || '—';
+      }
       default:
         return '—';
     }
@@ -586,6 +597,7 @@ export class AdminAuditLogComponent implements OnInit {
     return {
       members: '成員', groups: '團體', history: '歷程', companies: '公司',
       member_songs: '成員原創曲', group_songs: '團體原創曲', venues: '場地',
+      member_group_colors: '團體內代表色',
     }[t] ?? t;
   }
 

@@ -13,6 +13,8 @@ export interface MemberGroupColorsEdit {
   /** Groups the member has (or had) an approved history row in: the only groups an exception may name. */
   groups: { id: string; name: string }[];
   rows: MemberGroupColor[];
+  /** Group names of the exceptions, so one whose group left `groups` still shows a name. */
+  rowGroupNames: Record<string, string>;
 }
 
 /**
@@ -47,7 +49,7 @@ export class MemberGroupColorsService {
   async forMember(memberId: string): Promise<MemberGroupColorsEdit | null> {
     const db = this.supabase.client;
     const [colors, history] = await Promise.all([
-      db.from('member_group_colors').select('group_id,color,color_name').eq('member_id', memberId),
+      db.from('member_group_colors').select('group_id,color,color_name,groups(name)').eq('member_id', memberId),
       db.from('history').select('group_id,groups(name)').eq('member_id', memberId).eq('is_approved', true).not('group_id', 'is', null),
     ]);
     if (colors.error || history.error) return null;
@@ -55,9 +57,11 @@ export class MemberGroupColorsService {
     for (const h of (history.data ?? []) as unknown as { group_id: string; groups: { name: string } | null }[]) {
       if (h.groups?.name) groups.set(h.group_id, h.groups.name);
     }
+    const rows = (colors.data ?? []) as unknown as (MemberGroupColor & { groups: { name: string } | null })[];
     return {
       groups: [...groups].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, 'ja')),
-      rows: (colors.data ?? []) as MemberGroupColor[],
+      rows: rows.map(({ group_id, color, color_name }) => ({ group_id, color, color_name })),
+      rowGroupNames: Object.fromEntries(rows.filter(r => r.groups?.name).map(r => [r.group_id, r.groups!.name])),
     };
   }
 
