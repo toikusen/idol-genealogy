@@ -55,6 +55,16 @@ describe('collection catalogue', () => {
     expect(former.formerGroup).toBe('Beta');
   });
 
+  it('keeps the RPC group order, so the primary group stays first (IDOL-399)', () => {
+    // 時空Astria is the main group, 木苺FRUCTOSE a support stint; a name sort would put 木苺 first.
+    const [fallback] = cardsFromFallback([
+      { id: uuid(1), name: 'A', name_roman: null, photo_url: 'p', color: null, group_names: ['時空Astria', '木苺FRUCTOSE'], is_current: true },
+    ], new Map([['時空Astria', G1], ['木苺FRUCTOSE', G2]]), new Map());
+    expect(fallback.groups.map(g => g.name)).toEqual(['時空Astria', '木苺FRUCTOSE']);
+    const [rpc] = cardsFromRpc([row(2, { group_ids: [G2, G1], group_names: ['Zeta', 'Alpha'] })]);
+    expect(rpc.groups.map(g => g.id)).toEqual([G2, G1]);
+  });
+
   it('RPC (migration 123) gives a graduated card its last group; a current card never has one (IDOL-049)', () => {
     const [current, graduated, disbanded, unknown, on122] = cardsFromRpc([
       row(1, { former_group: 'Stale' }),
