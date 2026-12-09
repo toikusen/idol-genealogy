@@ -314,3 +314,50 @@ describe('ProposalPanelComponent history member field', () => {
     }
   });
 });
+
+describe('ProposalPanelComponent hints', () => {
+  async function render(tableName: ProposalPanelComponent['tableName'], operation: 'INSERT' | 'UPDATE', loggedInName = '') {
+    await TestBed.configureTestingModule({
+      imports: [ProposalPanelComponent],
+      providers: [
+        { provide: SupabaseService, useValue: { getSessionOnce: () => Promise.resolve(null) } },
+        { provide: ProposalService, useValue: { submit: () => Promise.resolve() } },
+        { provide: CompanyService, useValue: { getAll: () => Promise.resolve([]) } },
+        { provide: AnalyticsService, useValue: { trackEvent: () => {} } },
+        provideRouter([]),
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(ProposalPanelComponent);
+    const p = fixture.componentInstance;
+    p.tableName = tableName;
+    p.operation = operation;
+    p.originalData = {};
+    fixture.detectChanges();
+    await fixture.whenStable();
+    p.loggedInName = loggedInName;
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  const scopeHint = (host: HTMLElement) => host.querySelector('[data-testid="taiwan-scope-hint"]');
+  const notifyHint = (host: HTMLElement) => host.querySelector('[data-testid="guest-notify-hint"]');
+
+  for (const table of ['groups', 'members'] as const) {
+    it(`INSERT ${table} shows the Taiwan-scope hint`, async () => {
+      const host = await render(table, 'INSERT');
+      expect(scopeHint(host)?.textContent).toContain('Idol Maps 目前只收錄以台灣為主要活動地的團體與成員');
+    });
+  }
+
+  it('no Taiwan-scope hint on UPDATE or on other tables', async () => {
+    expect(scopeHint(await render('groups', 'UPDATE'))).toBeNull();
+    TestBed.resetTestingModule();
+    expect(scopeHint(await render('companies', 'INSERT'))).toBeNull();
+  });
+
+  it('guests see the review-notification hint, signed-in users do not', async () => {
+    expect(notifyHint(await render('groups', 'INSERT'))?.textContent).toContain('登入後投稿才會收到審核結果通知');
+    TestBed.resetTestingModule();
+    expect(notifyHint(await render('groups', 'INSERT', 'tester'))).toBeNull();
+  });
+});
