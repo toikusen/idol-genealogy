@@ -173,11 +173,11 @@ export function cardsFromFallback(
   return rows.filter(r => isCardId(r.id) && isPublicMemberRecord(r)).map(r => {
     const isCurrent = r.is_current !== false;
     // For former members the RPC returns their last group; that is not a current group.
+    // Keep the RPC order: the primary group comes first (migration 125, IDOL-399).
     const groups = isCurrent
       ? uniqueGroups((r.group_names ?? [])
           .map(name => ({ id: groupIdByName.get(name) ?? '', name }))
-          .filter(g => g.id)
-          .sort((a, b) => a.name.localeCompare(b.name)))
+          .filter(g => g.id))
       : [];
     return {
       id: r.id,

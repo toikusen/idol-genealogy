@@ -12,6 +12,7 @@
 -- "current". The 108 / 122 is_current rule is unchanged: such a member is still
 -- not current (not drawn by default, no badge progress); the card only says
 -- 海外活動中 instead of 已畢業.
+-- group_ids / group_names list the primary group first (IDOL-399, see migration 125).
 -- The return type gains columns, so the function is dropped and recreated;
 -- the edge cache (functions/api/collection-cards.ts) keys on CACHE_VERSION.
 drop function if exists public.get_collection_cards();
@@ -60,11 +61,15 @@ as $$
     left join lateral (
       -- One row per current group: a member can hold several current history rows in one group
       -- (e.g. trainee then active), which must not count twice. ids and names stay index-aligned.
-      select array_agg(x.gid order by x.gname, x.gid) filter (where x.gid is not null) as ids,
-             array_agg(x.gname order by x.gname, x.gid) filter (where x.gid is not null) as names,
+      -- Primary group first (IDOL-399, same order as migration 125): active / trainee, then
+      -- concurrent, then support; then earliest joined_at, then name.
+      select array_agg(x.gid order by x.rank, x.joined nulls last, x.gname, x.gid) filter (where x.gid is not null) as ids,
+             array_agg(x.gname order by x.rank, x.joined nulls last, x.gname, x.gid) filter (where x.gid is not null) as names,
              bool_or(x.gid is null) as solo
         from (
-          select distinct g."id" as gid, g.name as gname
+          select g."id" as gid, g.name as gname,
+                 min(case h.status when 'concurrent' then 1 when 'support' then 2 else 0 end) as rank,
+                 min(h.joined_at) as joined
             from history h
             left join groups g on g."id" = h.group_id
            where h.member_id = m."id"
@@ -76,6 +81,7 @@ as $$
                   and (g.disbanded_at is null or g.disbanded_at::date > t.d))
                or (h.group_id is null and h.external_country is null)
              )
+           group by g."id", g.name
         ) x
     ) cur on true
     -- Same "last group" as get_sukigao_candidates() (migration 108): disbanded groups count.
