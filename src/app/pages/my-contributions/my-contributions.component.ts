@@ -4,6 +4,7 @@ import { CommonModule } from '@angular/common';
 import { Subscription } from 'rxjs';
 import { SupabaseService } from '../../core/supabase.service';
 import { ProposalService } from '../../core/proposal.service';
+import { ProposalNoticeService } from '../../core/proposal-notice.service';
 import { Proposal } from '../../models';
 import { BADGES, TABLE_LABELS, getBadge, getNextBadge, Badge } from '../../core/badge.utils';
 
@@ -18,6 +19,8 @@ export class MyContributionsComponent implements OnInit, OnDestroy {
   error = false;
   displayName = '';
   proposals: Proposal[] = [];
+  /** Review results newer than the last visit; undefined while unknown (none are marked). */
+  private newSince: Date | null | undefined = undefined;
 
   readonly PAGE_SIZE = 50;
   /** Raw ?page= value from the URL; use `page` (clamped) for display/slicing */
@@ -31,6 +34,7 @@ export class MyContributionsComponent implements OnInit, OnDestroy {
   constructor(
     private supabase: SupabaseService,
     private proposalService: ProposalService,
+    private notices: ProposalNoticeService,
     private router: Router,
     private route: ActivatedRoute,
   ) {}
@@ -49,6 +53,10 @@ export class MyContributionsComponent implements OnInit, OnDestroy {
     const session = await this.supabase.getSessionOnce();
     if (!session) { this.router.navigate(['/']); return; }
     this.displayName = session.user.user_metadata?.['display_name'] || '';
+    // Opening this page is what reads the bell; remember the previous visit for NEW tags.
+    this.notices.markSeen()
+      .then(prev => { this.newSince = prev; })
+      .catch(() => {});
     try {
       this.proposals = await this.proposalService.getMyProposals(session.user.id);
     } catch {
@@ -68,6 +76,22 @@ export class MyContributionsComponent implements OnInit, OnDestroy {
 
   get pendingCount(): number {
     return this.proposals.filter(p => p.status === 'pending').length;
+  }
+
+  get rejectedCount(): number {
+    return this.proposals.filter(p => p.status === 'rejected').length;
+  }
+
+  get newCount(): number {
+    return this.proposals.filter(p => this.isNew(p)).length;
+  }
+
+  /** Reviewed since the last visit, same rule as migration 125's unread count. */
+  isNew(p: Proposal): boolean {
+    if (this.newSince === undefined) return false;
+    if (p.status === 'pending' || !p.reviewed_at) return false;
+    if (p.reviewed_by != null && p.reviewed_by === p.submitter_id) return false;
+    return this.newSince === null || new Date(p.reviewed_at) > this.newSince;
   }
 
   get currentBadge(): Badge | null {

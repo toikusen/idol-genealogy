@@ -272,16 +272,28 @@
       </div>
     }
 
-    <!-- Reviewer note (if rejected) -->
+    <!-- Reviewer note (shown to the contributor on /my-contributions) -->
     @if (proposal.reviewer_note) {
-      <div class="bg-red-50 rounded-xl border border-red-100 p-4 mb-6 text-sm text-red-700">
-        <p class="font-medium mb-1">拒絕理由</p>
+      <div class="rounded-xl border p-4 mb-6 text-sm"
+           [class]="proposal.status === 'rejected' ? 'bg-red-50 border-red-100 text-red-700' : 'bg-green-50 border-green-100 text-green-700'">
+        <p class="font-medium mb-1">{{ proposal.status === 'rejected' ? '拒絕理由' : '審核備註' }}</p>
         <p>{{ proposal.reviewer_note }}</p>
       </div>
     }
 
     <!-- Actions (only for pending) -->
     @if (proposal.status === 'pending') {
+      @if (!showRejectForm) {
+        <div class="mb-3">
+          <input
+            [(ngModel)]="approveNote"
+            name="approveNote"
+            maxlength="300"
+            class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-green-300"
+            placeholder="核准備註（選填，投稿者看得到）"
+          />
+        </div>
+      }
       <div class="hidden md:flex gap-3 flex-wrap">
         <button
           (click)="approve()"
@@ -299,13 +311,22 @@
             ❌ 拒絕
           </button>
         } @else {
+          <div class="w-full">
+          <div class="reject-reasons flex flex-wrap gap-1.5 mb-2">
+            @for (r of REJECT_REASONS; track r) {
+              <button type="button" (click)="rejectNote = r"
+                class="px-2.5 py-1 rounded-full border text-xs transition-colors"
+                [class]="rejectNote === r ? 'border-red-400 bg-red-50 text-red-600' : 'border-gray-200 text-gray-500 hover:border-red-300 hover:text-red-500'">{{ r }}</button>
+            }
+          </div>
           <div class="w-full flex gap-2 items-start">
             <textarea
               [(ngModel)]="rejectNote"
               name="rejectNote"
               rows="2"
+              maxlength="300"
               class="flex-1 border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-red-300"
-              placeholder="拒絕理由（選填）"
+              placeholder="退回原因（選填，投稿者看得到）"
             ></textarea>
             <button
               (click)="reject()"
@@ -321,6 +342,7 @@
               取消
             </button>
           </div>
+          </div>
         }
       </div>
 
@@ -332,12 +354,20 @@
     <!-- Mobile reject note textarea -->
     @if (proposal.status === 'pending' && showRejectForm) {
       <div class="md:hidden mt-4 mb-2">
+        <div class="reject-reasons flex flex-wrap gap-1.5 mb-2">
+          @for (r of REJECT_REASONS; track r) {
+            <button type="button" (click)="rejectNote = r"
+              class="px-2.5 py-1 rounded-full border text-xs transition-colors"
+              [class]="rejectNote === r ? 'border-red-400 bg-red-50 text-red-600' : 'border-gray-200 text-gray-500 hover:border-red-300 hover:text-red-500'">{{ r }}</button>
+          }
+        </div>
         <textarea
           [(ngModel)]="rejectNote"
           name="rejectNoteMobile"
           rows="3"
+          maxlength="300"
           class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-red-300"
-          placeholder="拒絕理由（選填）"
+          placeholder="退回原因（選填，投稿者看得到）"
         ></textarea>
       </div>
     }

@@ -87,6 +87,7 @@
   /* ── Status colors ── */
   --status-approved: #15803d;
   --status-pending: #a16207;
+  --status-rejected: #b91c1c;
 
   /* ── Pink accent variants (for decorative elements) ── */
   --pink-glow-08: rgba(232, 121, 160, 0.08);
@@ -200,6 +201,7 @@ app-root > router-outlet + :not(div, a, button) { display: block; min-height: 10
 
 /* ── Dark mode ── */
 [data-theme="dark"] {
+    --status-rejected: #f87171;
     /* Backgrounds */
     --bg-page: #160c18;
     --bg-surface: rgba(30, 15, 32, 0.92);
@@ -316,6 +318,7 @@ app-root > router-outlet + :not(div, a, button) { display: block; min-height: 10
    the game's sticky action bar is on phones. Toggled by SukigaoComponent. */
 body.sukigao-immersive .login-pill,
 body.sukigao-immersive .user-pill,
+body.sukigao-immersive .notice-bell,
 body.sukigao-immersive .theme-toggle,
 body.sukigao-immersive .scroll-to-top {
   display: none !important;

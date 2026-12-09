@@ -1,4 +1,4 @@
-import { ApplicationRef, Component, PendingTasks, PLATFORM_ID, Provider } from '@angular/core';
+import { ApplicationRef, Component, PendingTasks, PLATFORM_ID, Provider, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { SwUpdate } from '@angular/service-worker';
@@ -135,6 +135,67 @@ describe('AppComponent', () => {
   });
 });
 
+describe('AppComponent proposal review bell (IDOL-400)', () => {
+  function setup(url: string, count: number, signedIn = true) {
+    TestBed.configureTestingModule({
+      imports: [AppComponent],
+      providers: [
+        provideRouter([
+          { path: 'a', component: StubPageComponent },
+          { path: 'admin', component: StubPageComponent },
+          { path: 'my-favorites', component: StubPageComponent },
+        ]),
+        { provide: PLATFORM_ID, useValue: 'server' },
+      ],
+    });
+    const fixture = TestBed.createComponent(AppComponent);
+    const app = fixture.componentInstance as any;
+    app.notices.set({ count: signal(count) });
+    app.sessionSubject.next(signedIn ? { user: { id: 'u1', user_metadata: {} } } : null);
+    return { fixture, done: TestBed.inject(Router).navigateByUrl(url).then(() => fixture.detectChanges()) };
+  }
+
+  const bell = (el: HTMLElement) => el.querySelector<HTMLElement>('.notice-bell');
+
+  it('shows the unread count above the pill, linking to /my-contributions', async () => {
+    const { fixture, done } = setup('/a', 2);
+    await done;
+    const b = bell(fixture.nativeElement)!;
+    // IDOL-388: chrome after the outlet must stay div/a/button.
+    expect(b.tagName).toBe('A');
+    expect(b.getAttribute('href')).toBe('/my-contributions');
+    expect(b.querySelector('.notice-bell__count')!.textContent!.trim()).toBe('2');
+    expect(fixture.nativeElement.querySelector('.user-pill')).not.toBeNull();
+  });
+
+  it('caps the number at 99+', async () => {
+    const { fixture, done } = setup('/a', 120);
+    await done;
+    expect(bell(fixture.nativeElement)!.querySelector('.notice-bell__count')!.textContent!.trim()).toBe('99+');
+  });
+
+  it('is hidden when nothing is unread', async () => {
+    const { fixture, done } = setup('/a', 0);
+    await done;
+    expect(bell(fixture.nativeElement)).toBeNull();
+  });
+
+  it('is hidden for guests', async () => {
+    const { fixture, done } = setup('/a', 3, false);
+    await done;
+    expect(bell(fixture.nativeElement)).toBeNull();
+  });
+
+  for (const url of ['/admin', '/my-favorites']) {
+    it(`is hidden on ${url}, like the pill`, async () => {
+      const { fixture, done } = setup(url, 3);
+      await done;
+      expect(bell(fixture.nativeElement)).toBeNull();
+      expect(fixture.nativeElement.querySelector('.user-pill')).toBeNull();
+    });
+  }
+});
+
 describe('AD_INTENT_ROUTES', () => {
   it('allows ad intents only on long-form prose routes', () => {
     for (const url of ['/guide', '/guide?ref=x', '/learn/how-to-read-idol-history']) {
@@ -158,6 +219,16 @@ describe('routed page min-height rule (IDOL-388)', () => {
   };
 
   afterEach(() => host.remove());
+
+  it('hides the review bell in 顏控9選 immersive mode, like the pill', () => {
+    const b = firstAfterOutlet('<a class="notice-bell">審核結果</a>');
+    document.body.classList.add('sukigao-immersive');
+    try {
+      expect(getComputedStyle(b).display).toBe('none');
+    } finally {
+      document.body.classList.remove('sukigao-immersive');
+    }
+  });
 
   it('stretches the routed page to the first screen', () => {
     const page = firstAfterOutlet('<app-member-page></app-member-page>');

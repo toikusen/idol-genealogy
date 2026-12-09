@@ -11,6 +11,51 @@
   border-color: rgba(232, 121, 160, 0.22) !important;
 }
 
+/* ── Proposal review bell: sits right above the 44px user pill (IDOL-400) ── */
+.notice-bell {
+  position: fixed;
+  bottom: 68px;
+  left: 16px;
+  z-index: 1000;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 8px 6px 10px;
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(232, 121, 160, 0.35);
+  border-radius: 20px;
+  box-shadow: 0 2px 10px rgba(45, 27, 46, 0.08);
+  font-size: 0.7rem;
+  font-family: var(--font-sans);
+  letter-spacing: 0.05em;
+  color: var(--text-faint-85);
+  text-decoration: none;
+}
+
+.notice-bell svg { color: rgba(232, 121, 160, 0.9); flex-shrink: 0; }
+
+.notice-bell__count {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: #e879a0;
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+}
+
+:host-context([data-theme="dark"]) .notice-bell {
+  background: rgba(28, 14, 30, 0.88);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+  border-color: rgba(232, 121, 160, 0.3);
+}
+
 /* ── Global ambient overlay ── */
 .global-ambient-bg {
   position: fixed;
