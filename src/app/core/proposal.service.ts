@@ -153,6 +153,7 @@ export class ProposalService {
         record_id: insertedId ?? proposal.record_id,
         reviewed_data: reviewedData ?? null,
         reviewer_note: note ?? null,
+        // Overwritten with the database clock by migration 127; kept for older databases.
         reviewed_at: new Date().toISOString(),
         reviewed_by: session?.user?.id ?? null,
       })
@@ -177,6 +178,7 @@ export class ProposalService {
       .update({
         status: 'rejected',
         reviewer_note: note ?? null,
+        // Overwritten with the database clock by migration 127; kept for older databases.
         reviewed_at: new Date().toISOString(),
         reviewed_by: session?.user?.id ?? null,
       })
