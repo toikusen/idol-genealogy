@@ -131,8 +131,12 @@ body { overflow-x: clip; }
 
 /* The routed page fills the first screen, so the bottom ad slot starts below
    the fold and a page still loading its data cannot push it across the
-   viewport. */
-app-root > router-outlet + * { display: block; min-height: 100svh; }
+   viewport.
+   Routed pages are custom elements (app-*). Until the route activates, the
+   element after the outlet is app-root's own chrome (ad box, user/login pill,
+   scroll-to-top), all div/a/button; stretching the fixed pill to 100svh made
+   it a full-height panel on every SW-served reload (IDOL-388). */
+app-root > router-outlet + :not(div, a, button) { display: block; min-height: 100svh; }
 
 ::selection {
   background: rgba(232, 121, 160, 0.2);

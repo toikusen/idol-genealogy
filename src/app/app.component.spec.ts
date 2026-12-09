@@ -145,3 +145,28 @@ describe('AD_INTENT_ROUTES', () => {
     }
   });
 });
+
+// Global styles.css is loaded by the Karma build. Plain DOM, no component: only the
+// "page fills the first screen" rule is under test.
+describe('routed page min-height rule (IDOL-388)', () => {
+  let host: HTMLElement;
+  const firstAfterOutlet = (html: string): HTMLElement => {
+    host = document.createElement('app-root');
+    host.innerHTML = `<router-outlet></router-outlet>${html}`;
+    document.body.append(host);
+    return host.children[1] as HTMLElement;
+  };
+
+  afterEach(() => host.remove());
+
+  it('stretches the routed page to the first screen', () => {
+    const page = firstAfterOutlet('<app-member-page></app-member-page>');
+    expect(getComputedStyle(page).display).toBe('block');
+    expect(page.getBoundingClientRect().height).toBeGreaterThanOrEqual(window.innerHeight - 1);
+  });
+
+  it('leaves the fixed user pill alone while the route has not activated yet', () => {
+    const pill = firstAfterOutlet('<div class="user-pill" style="position:fixed;bottom:16px;left:16px;">我的最愛</div>');
+    expect(pill.getBoundingClientRect().height).toBeLessThan(100);
+  });
+});
