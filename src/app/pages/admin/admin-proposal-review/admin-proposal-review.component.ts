@@ -11,6 +11,14 @@ import { normalizeHistoryNameAtTime } from '../../../core/history-name-at-time.u
 import { isReportProposal } from '../../../core/proposal-diff.utils';
 import { Proposal } from '../../../models';
 
+/** One-tap reject reasons; the contributor sees the note on /my-contributions. */
+export const REJECT_REASONS = [
+  '目前只收錄以台灣為主要活動地的團體與成員',
+  '資料已存在，請到原本的頁面修改',
+  '缺少可查證的來源（官方公告或社群貼文）',
+  '內容與公開資料不符',
+] as const;
+
 @Component({
   selector: 'app-admin-proposal-review',
   standalone: true,
@@ -28,7 +36,10 @@ export class AdminProposalReviewComponent implements OnInit {
   error = '';
   saving = false;
   rejectNote = '';
+  /** Optional note shown to the contributor with an approval (IDOL-400). */
+  approveNote = '';
   showRejectForm = false;
+  readonly REJECT_REASONS = REJECT_REASONS;
 
   /** Editable copy of proposed_data for inline editing before approval */
   editedData: Record<string, any> = {};
@@ -175,7 +186,7 @@ export class AdminProposalReviewComponent implements OnInit {
         const hasEdits = JSON.stringify(normalizedData) !== JSON.stringify(this.proposal.proposed_data);
         reviewedData = hasEdits ? normalizedData : undefined;
       }
-      await this.proposalService.approve(this.proposal, reviewedData);
+      await this.proposalService.approve(this.proposal, reviewedData, this.approveNote.trim() || undefined);
       this.router.navigate(['/admin/proposals']);
     } catch (e: any) {
       // The proposal is already approved server-side; hide the approve button so the member is not inserted twice.
@@ -220,7 +231,7 @@ export class AdminProposalReviewComponent implements OnInit {
     this.saving = true;
     this.error = '';
     try {
-      await this.proposalService.reject(this.proposal.id, this.rejectNote || undefined);
+      await this.proposalService.reject(this.proposal.id, this.rejectNote.trim() || undefined);
       this.router.navigate(['/admin/proposals']);
     } catch (e: any) {
       this.error = e.message ?? '操作失敗';

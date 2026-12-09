@@ -1,4 +1,4 @@
-import { ApplicationRef, Component, DestroyRef, inject, Injector, NgZone, PLATFORM_ID, signal } from '@angular/core';
+import { ApplicationRef, Component, computed, DestroyRef, inject, Injector, NgZone, PLATFORM_ID, signal } from '@angular/core';
 import { RouterOutlet, RouterLink, Router, NavigationEnd, NavigationStart, NavigationCancel, NavigationError } from '@angular/router';
 import { AsyncPipe, DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { BehaviorSubject, fromEvent, map, distinctUntilChanged } from 'rxjs';
@@ -12,6 +12,7 @@ import { PwaInstallPromptComponent } from './shared/pwa-install-prompt/pwa-insta
 import { PushOptInPromptComponent } from './shared/push-opt-in-prompt/push-opt-in-prompt.component';
 import { AdBannerComponent } from './shared/ad-banner/ad-banner.component';
 import { ThemeService } from './core/theme.service';
+import type { ProposalNoticeService } from './core/proposal-notice.service';
 import { SwUpdate, VersionReadyEvent } from '@angular/service-worker';
 
 // Long-form prose routes where AdSense ad intent links/chips are welcome.
@@ -55,6 +56,9 @@ export class AppComponent {
   private readonly swUpdate = inject(SwUpdate, { optional: true });
   private authChromePromise: Promise<void> | null = null;
   private supabase: SupabaseService | null = null;
+  private readonly notices = signal<ProposalNoticeService | null>(null);
+  /** Unread review results for the bell above the user pill; 0 hides it. */
+  readonly noticeCount = computed(() => this.notices()?.count() ?? 0);
 
   constructor(
     readonly router: Router,
@@ -214,13 +218,16 @@ export class AppComponent {
       import('./core/favorites.service'),
       import('./core/push-notification.service'),
       import('./core/push-opt-in.service'),
-    ]).then(([{ SupabaseService }, { AdminRoleService }, { FavoritesService }, { PushNotificationService }, { PushOptInService }]) => {
+      import('./core/proposal-notice.service'),
+    ]).then(([{ SupabaseService }, { AdminRoleService }, { FavoritesService }, { PushNotificationService }, { PushOptInService }, { ProposalNoticeService }]) => {
       if (this.destroyed) return;
       const supabase = this.injector.get(SupabaseService);
       const adminRole = this.injector.get(AdminRoleService);
       const favorites = this.injector.get(FavoritesService);
       const push = this.injector.get(PushNotificationService);
       const optIn = this.injector.get(PushOptInService);
+      const notices = this.injector.get(ProposalNoticeService);
+      this.bindNotices(notices);
       // Push endpoints expire without warning; repair the stored one on every app start so a
       // reaped row cannot silence this device forever. A reinstalled app has lost its
       // permission too, which no silent repair can restore — ask again instead.
@@ -233,6 +240,7 @@ export class AppComponent {
       supabase.authState$.pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe(session => {
           this.sessionSubject.next(session);
+          this.onNoticeSession(notices, session);
           if (session) {
             favorites.load(session.user.id).catch(() => {});
             void repairPush();
@@ -250,6 +258,7 @@ export class AppComponent {
       return supabase.getSessionOnce()
         .then(session => {
           this.sessionSubject.next(session);
+          this.onNoticeSession(notices, session);
           if (session) {
             favorites.load(session.user.id).catch(() => {});
             void repairPush();
@@ -266,5 +275,26 @@ export class AppComponent {
     });
 
     return this.authChromePromise;
+  }
+
+  private noticeUserId: string | null = null;
+
+  /** Shows the service's count and re-reads it whenever the tab comes back into view. */
+  private bindNotices(notices: ProposalNoticeService): void {
+    this.notices.set(notices);
+    const onVisible = () => {
+      if (this.doc.visibilityState === 'visible' && this.noticeUserId) void notices.refresh();
+    };
+    this.doc.addEventListener('visibilitychange', onVisible);
+    this.destroyRef.onDestroy(() => this.doc.removeEventListener('visibilitychange', onVisible));
+  }
+
+  /** authState$ and getSessionOnce() both report the same sign-in; fetch once per user. */
+  private onNoticeSession(notices: ProposalNoticeService, session: Session | null): void {
+    const userId = session?.user.id ?? null;
+    if (userId === this.noticeUserId) return;
+    this.noticeUserId = userId;
+    if (userId) void notices.refresh();
+    else notices.reset();
   }
 }

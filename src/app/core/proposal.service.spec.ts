@@ -282,6 +282,21 @@ describe('ProposalService', () => {
     });
   });
 
+  describe('getMyProposals', () => {
+    it('includes rejected proposals so the contributor can read why (IDOL-400)', async () => {
+      const order = jasmine.createSpy('order').and.resolveTo({ data: [{ id: 'p1' }], error: null });
+      const inSpy = jasmine.createSpy('in').and.returnValue({ order });
+      const eq = jasmine.createSpy('eq').and.returnValue({ in: inSpy });
+      mockDb.from = jasmine.createSpy('from').and.returnValue({ select: () => ({ eq }) });
+
+      const result = await service.getMyProposals('user-1');
+
+      expect(eq).toHaveBeenCalledWith('submitter_id', 'user-1');
+      expect(inSpy).toHaveBeenCalledWith('status', ['pending', 'approved', 'rejected']);
+      expect(result.length).toBe(1);
+    });
+  });
+
   describe('getLeaderboard', () => {
     it('should call get_leaderboard rpc and return entries', async () => {
       mockDb.rpc = jasmine.createSpy('rpc').and.returnValue(

@@ -1,5 +1,5 @@
 import { AttachedHistoryError } from '../../../core/proposal.service';
-import { AdminProposalReviewComponent } from './admin-proposal-review.component';
+import { AdminProposalReviewComponent, REJECT_REASONS } from './admin-proposal-review.component';
 
 /** The attached-history getters read only proposal and editedData; no injected service is touched. */
 function review(editedData: Record<string, any>): AdminProposalReviewComponent {
@@ -109,5 +109,54 @@ describe('AdminProposalReviewComponent approving a cleared history field', () =>
     const reviewed = approve.calls.mostRecent().args[1];
     expect(reviewed).toEqual(jasmine.objectContaining({ joined_at: '2024-02-01', left_at: null }));
     expect('left_at' in reviewed).toBeTrue();
+  });
+});
+
+describe('AdminProposalReviewComponent review notes (IDOL-400)', () => {
+  function withService(service: Record<string, jasmine.Spy>) {
+    const none = null as any;
+    const router = { navigate: jasmine.createSpy('navigate') };
+    const c = new AdminProposalReviewComponent(none, router as any, service as any, none, none);
+    c.proposal = {
+      id: 'p9', table_name: 'groups', operation: 'INSERT', status: 'pending', record_id: null,
+      proposed_data: { name: '香港團' },
+    } as any;
+    c.editedData = { name: '香港團' };
+    return c;
+  }
+
+  it('offers the Taiwan-only reason as a one-tap reject reason', () => {
+    expect(REJECT_REASONS).toContain('目前只收錄以台灣為主要活動地的團體與成員');
+  });
+
+  it('sends the trimmed reject reason', async () => {
+    const reject = jasmine.createSpy('reject').and.resolveTo();
+    const c = withService({ reject });
+    c.rejectNote = `  ${REJECT_REASONS[0]} `;
+    await c.reject();
+    expect(reject).toHaveBeenCalledWith('p9', REJECT_REASONS[0]);
+  });
+
+  it('sends no reason when the box is blank', async () => {
+    const reject = jasmine.createSpy('reject').and.resolveTo();
+    const c = withService({ reject });
+    c.rejectNote = '   ';
+    await c.reject();
+    expect(reject).toHaveBeenCalledWith('p9', undefined);
+  });
+
+  it('passes the optional approval note through', async () => {
+    const approve = jasmine.createSpy('approve').and.resolveTo();
+    const c = withService({ approve });
+    c.approveNote = ' 謝謝補充 ';
+    await c.approve();
+    expect(approve.calls.mostRecent().args[2]).toBe('謝謝補充');
+  });
+
+  it('approves without a note by default', async () => {
+    const approve = jasmine.createSpy('approve').and.resolveTo();
+    const c = withService({ approve });
+    await c.approve();
+    expect(approve.calls.mostRecent().args[2]).toBeUndefined();
   });
 });
