@@ -10,6 +10,11 @@
 .bk__stats dt { font-size: 12px; letter-spacing: 0.08em; color: var(--ink-soft); }
 .bk__stats dd { margin: 0; font: 500 16px/1 var(--serif-latin); }
 .bk__stats strong { font: 600 34px/1 var(--serif-latin); }
+/* Four numbers: two per row on a phone. */
+@media (max-width: 479px) {
+  .bk__stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 24px; }
+}
+.bk__note { margin: 10px 0 0; font-size: 12px; color: var(--ink-soft); }
 
 .bk__empty { display: grid; justify-items: start; gap: 14px; margin: 28px 0 8px; padding: 20px; border: 1px dashed var(--line); border-radius: 8px; font-size: 14px; }
 .bk__empty p { margin: 0; }

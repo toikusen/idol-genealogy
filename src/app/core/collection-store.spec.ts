@@ -1,10 +1,47 @@
-import { applyDraw, DOC_VERSION, DrawResult, emptyDoc, parseDoc, recentIds } from './collection-store';
+import { applyDraw, cardsDrawn, DOC_VERSION, DrawResult, emptyDoc, parseDoc, recentIds } from './collection-store';
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const draw = (id: string, cards: number[], at = '2026-12-03T10:00:00.000Z'): DrawResult =>
   ({ drawId: id, packId: 'all', cardIds: cards.map(uuid), createdAt: at });
 
 describe('collection document', () => {
+  describe('pack and card counts (IDOL-417)', () => {
+    const legacy = (draws: number) => JSON.stringify({ version: 1, entries: {}, draws: Array.from({ length: draws }, (_, i) => `d${i}`) });
+
+    it('counts packs and cards drawn, duplicates included, and ignores a replay', () => {
+      let { doc } = applyDraw(emptyDoc(), draw('d1', [1, 2, 3, 4, 5]));
+      doc = applyDraw(doc, draw('d2', [1])).doc;
+      doc = applyDraw(doc, draw('d2', [1])).doc;
+      expect(doc.packs).toBe(2);
+      expect(doc.packsExact).toBeTrue();
+      expect(cardsDrawn(doc)).toBe(6);
+    });
+
+    it('round-trips the counter', () => {
+      const { doc } = parseDoc(JSON.stringify({ ...emptyDoc(), packs: 120, packsExact: false }));
+      expect(doc.packs).toBe(120);
+      expect(doc.packsExact).toBeFalse();
+    });
+
+    it('rebuilds the count from the remembered draws of a collection written before the counter', () => {
+      const { doc } = parseDoc(legacy(12));
+      expect(doc.packs).toBe(12);
+      expect(doc.packsExact).toBeTrue();
+    });
+
+    it('calls the rebuilt count a floor once the draw memory was full', () => {
+      const { doc } = parseDoc(legacy(30));
+      expect(doc.packs).toBe(30);
+      expect(doc.packsExact).toBeFalse();
+    });
+
+    it('never counts fewer packs than the remembered draws, and drops a bad counter', () => {
+      expect(parseDoc(JSON.stringify({ version: 1, entries: {}, draws: ['a', 'b'], packs: 1 })).doc.packs).toBe(2);
+      expect(parseDoc(JSON.stringify({ version: 1, entries: {}, draws: ['a'], packs: -3 })).doc.packs).toBe(1);
+      expect(parseDoc(JSON.stringify({ version: 1, entries: {}, draws: [], packs: 'many' })).doc.packs).toBe(0);
+    });
+  });
+
   describe('parseDoc', () => {
     it('starts empty when nothing is stored', () => {
       expect(parseDoc(null)).toEqual({ doc: emptyDoc(), status: 'empty' });

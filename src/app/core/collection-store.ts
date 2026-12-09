@@ -24,6 +24,14 @@ export interface CollectionDoc {
   entries: Readonly<Record<string, CollectionEntry>>;
   /** Most recent draw ids, newest last. */
   draws: readonly string[];
+  /** Packs opened in this browser (IDOL-417). */
+  packs: number;
+  /**
+   * False for a collection written before the counter existed and holding
+   * DRAW_MEMORY or more remembered draws: the older packs are gone, so `packs`
+   * is a floor. Cards are never in doubt; every card ever drawn is a quantity.
+   */
+  packsExact: boolean;
   settings: CollectionSettings;
 }
 
@@ -37,7 +45,7 @@ export interface DrawResult {
 
 export type ParseStatus = 'empty' | 'ok' | 'corrupt' | 'newer';
 
-export const emptyDoc = (): CollectionDoc => ({ version: DOC_VERSION, entries: {}, draws: [], settings: { fast: false } });
+export const emptyDoc = (): CollectionDoc => ({ version: DOC_VERSION, entries: {}, draws: [], packs: 0, packsExact: true, settings: { fast: false } });
 
 /** version n → n + 1. Empty while there is only one version; tests inject their own. */
 export type Upgrades = Readonly<Record<number, (doc: Record<string, unknown>) => Record<string, unknown>>>;
@@ -92,7 +100,12 @@ function sanitize(data: Record<string, unknown>): Omit<CollectionDoc, 'version'>
   }
   const draws = Array.isArray(data['draws']) ? data['draws'].filter((d): d is string => typeof d === 'string').slice(-DRAW_MEMORY) : [];
   const settings = isObject(data['settings']) ? data['settings'] : {};
-  return { entries, draws, settings: { fast: settings['fast'] === true } };
+  const stored = data['packs'];
+  // No counter yet (an older site wrote this): every pack is still in `draws` until it reaches DRAW_MEMORY.
+  const counted = Number.isInteger(stored) && (stored as number) >= 0;
+  const packs = Math.max(counted ? stored as number : 0, draws.length);
+  const packsExact = counted ? data['packsExact'] !== false : draws.length < DRAW_MEMORY;
+  return { entries, draws, packs, packsExact, settings: { fast: settings['fast'] === true } };
 }
 
 /**
@@ -111,8 +124,12 @@ export function applyDraw(doc: CollectionDoc, draw: DrawResult): { doc: Collecti
       ? { ...was, quantity: was.quantity + 1, lastCollectedAt: draw.createdAt }
       : { quantity: 1, firstCollectedAt: draw.createdAt, lastCollectedAt: draw.createdAt };
   }
-  return { doc: { ...doc, entries, draws: [...doc.draws, draw.drawId].slice(-DRAW_MEMORY) }, applied: true, newIds };
+  return { doc: { ...doc, entries, draws: [...doc.draws, draw.drawId].slice(-DRAW_MEMORY), packs: doc.packs + 1 }, applied: true, newIds };
 }
+
+/** Cards drawn in this browser, duplicates included: every draw adds one to a quantity. */
+export const cardsDrawn = (doc: CollectionDoc): number =>
+  Object.values(doc.entries).reduce((sum, e) => sum + e.quantity, 0);
 
 /** Collected card ids, most recently first collected first. */
 export function recentIds(doc: CollectionDoc, limit: number): string[] {
