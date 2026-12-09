@@ -70,4 +70,35 @@ describe('ProposalNoticeService', () => {
     await pending;
     expect(service.count()).toBe(0);
   });
+
+  it('a count requested while markSeen() is in flight is read after the mark lands', async () => {
+    // A server whose count drops to 0 once the mark has been written.
+    let marked = false;
+    let answerMark!: () => void;
+    rpc.and.callFake((name: string) => name === 'mark_proposal_notices_seen'
+      ? new Promise(resolve => (answerMark = () => { marked = true; resolve({ data: null, error: null }); }))
+      : Promise.resolve({ data: marked ? 0 : 2, error: null }));
+    service.count.set(2);
+
+    const mark = service.markSeen();
+    const refresh = service.refresh();
+    await Promise.resolve();
+    expect(rpc).not.toHaveBeenCalledWith('get_proposal_notice_count');
+
+    answerMark();
+    await Promise.all([mark, refresh]);
+    expect(rpc).toHaveBeenCalledWith('get_proposal_notice_count');
+    expect(service.count()).toBe(0);
+  });
+
+  it('a failed mark does not block later count reads', async () => {
+    rpc.and.callFake((name: string) => Promise.resolve(name === 'mark_proposal_notices_seen'
+      ? { data: null, error: { message: 'boom' } }
+      : { data: 3, error: null }));
+    const mark = service.markSeen();
+    const refresh = service.refresh();
+    await expectAsync(mark).toBeRejected();
+    await refresh;
+    expect(service.count()).toBe(3);
+  });
 });
