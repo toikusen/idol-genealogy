@@ -122,4 +122,25 @@ describe('CollectionStorageService', () => {
     create().setFast(true);
     expect(stored().settings.fast).toBeTrue();
   });
+
+  it('keeps the pack count through setFast (IDOL-417)', () => {
+    const service = create();
+    service.commit(draw('d1', [1]));
+    service.commit(draw('d2', [2]));
+    service.setFast(true);
+    expect(stored().packs).toBe(2);
+    expect(service.doc().packs).toBe(2);
+    expect(service.doc().packsExact).toBeTrue();
+  });
+
+  it('counts on from a full legacy draw memory and stays a floor (IDOL-417)', () => {
+    const draws = Array.from({ length: 30 }, (_, i) => `legacy-${i}`);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: DOC_VERSION, entries: {}, draws, settings: { fast: false } }));
+    const service = create();
+    expect(service.doc().packs).toBe(30);
+    expect(service.commit(draw('d31', [1])).saved).toBeTrue();
+    expect(service.doc().packs).toBe(31);
+    expect(service.doc().packsExact).toBeFalse();
+    expect(stored()).toEqual(jasmine.objectContaining({ packs: 31, packsExact: false }));
+  });
 });

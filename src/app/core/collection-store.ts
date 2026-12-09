@@ -104,7 +104,8 @@ function sanitize(data: Record<string, unknown>): Omit<CollectionDoc, 'version'>
   // No counter yet (an older site wrote this): every pack is still in `draws` until it reaches DRAW_MEMORY.
   const counted = Number.isInteger(stored) && (stored as number) >= 0;
   const packs = Math.max(counted ? stored as number : 0, draws.length);
-  const packsExact = counted ? data['packsExact'] !== false : draws.length < DRAW_MEMORY;
+  // Only a stored true (or no flag at all) is exact; anything odd ("false", 0…) is a floor, never an overclaim.
+  const packsExact = counted ? (!('packsExact' in data) || data['packsExact'] === true) : draws.length < DRAW_MEMORY;
   return { entries, draws, packs, packsExact, settings: { fast: settings['fast'] === true } };
 }
 

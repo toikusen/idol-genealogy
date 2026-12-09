@@ -23,6 +23,14 @@ describe('collection document', () => {
       expect(doc.packsExact).toBeFalse();
     });
 
+    it('treats only a stored true (or no flag) as exact', () => {
+      const exact = (flag: unknown) => parseDoc(JSON.stringify({ ...emptyDoc(), packs: 3, packsExact: flag })).doc.packsExact;
+      expect(exact(true)).toBeTrue();
+      for (const odd of ['false', 'true', 0, 1, null, {}]) expect(exact(odd)).withContext(JSON.stringify(odd)).toBeFalse();
+      const { packsExact: _, ...noFlag } = emptyDoc();
+      expect(parseDoc(JSON.stringify({ ...noFlag, packs: 3 })).doc.packsExact).toBeTrue();
+    });
+
     it('rebuilds the count from the remembered draws of a collection written before the counter', () => {
       const { doc } = parseDoc(legacy(12));
       expect(doc.packs).toBe(12);

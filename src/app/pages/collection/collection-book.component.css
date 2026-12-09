@@ -5,7 +5,7 @@
 /* Holds the book's space while the catalog loads so the footer note never jumps. */
 .bk__state--loading { min-height: 100vh; }
 
-.bk__stats { display: flex; gap: 32px; margin: 20px 0 0; }
+.bk__stats { display: flex; flex-wrap: wrap; gap: 18px 32px; margin: 20px 0 0; }
 .bk__stats div { display: grid; gap: 2px; }
 .bk__stats dt { font-size: 12px; letter-spacing: 0.08em; color: var(--ink-soft); }
 .bk__stats dd { margin: 0; font: 500 16px/1 var(--serif-latin); }
