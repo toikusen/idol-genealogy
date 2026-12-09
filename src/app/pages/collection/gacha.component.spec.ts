@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 import { AnalyticsService } from '../../core/analytics.service';
 import { CollectionCatalogService } from '../../core/collection-catalog.service';
 import { CollectionStorageService } from '../../core/collection-storage.service';
+import { GachaPackLog, GachaUsageService } from '../../core/gacha-usage.service';
 import { SeoService } from '../../core/seo.service';
 import { fakeSoundEnv } from './collection-sound.spec';
 import { MOTION } from './collection-motion';
@@ -36,6 +37,7 @@ describe('GachaComponent SEO', () => {
       imports: [GachaComponent],
       providers: [
         provideRouter([]),
+        { provide: GachaUsageService, useValue: { logPack: () => {} } },
         { provide: SeoService, useValue: seo },
         { provide: CollectionCatalogService, useValue: {} },
         { provide: CollectionStorageService, useValue: {} },
@@ -54,6 +56,7 @@ describe('GachaComponent funnel exit (IDOL-029)', () => {
       imports: [GachaComponent],
       providers: [
         provideRouter([]),
+        { provide: GachaUsageService, useValue: { logPack: () => {} } },
         { provide: SeoService, useValue: { setPage: () => {}, setRobotsNoIndex: () => {} } },
         { provide: CollectionCatalogService, useValue: {} },
         { provide: CollectionStorageService, useValue: {} },
@@ -81,6 +84,7 @@ describe('GachaComponent sounds (IDOL-032)', () => {
       imports: [GachaComponent],
       providers: [
         provideRouter([]),
+        { provide: GachaUsageService, useValue: { logPack: () => {} } },
         { provide: SeoService, useValue: { setPage: () => {}, setRobotsNoIndex: () => {} } },
         { provide: CollectionCatalogService, useValue: {} },
         { provide: CollectionStorageService, useValue: {} },
@@ -170,6 +174,7 @@ describe('GachaComponent collection goals and badges (IDOL-040, IDOL-043)', () =
       imports: [GachaComponent],
       providers: [
         provideRouter([]),
+        { provide: GachaUsageService, useValue: { logPack: () => {} } },
         { provide: SeoService, useValue: { setPage: () => {}, setRobotsNoIndex: () => {} } },
         { provide: CollectionCatalogService, useValue: { load: () => new Promise(() => {}) } },
         {
@@ -266,6 +271,7 @@ describe('GachaComponent way home (IDOL-041, IDOL-044)', () => {
       imports: [GachaComponent],
       providers: [
         provideRouter([]),
+        { provide: GachaUsageService, useValue: { logPack: () => {} } },
         { provide: SeoService, useValue: { setPage: () => {}, setRobotsNoIndex: () => {} } },
         { provide: CollectionCatalogService, useValue: { load: () => new Promise(() => {}) } },
         {
@@ -313,10 +319,12 @@ describe('GachaComponent 現役／包含畢業 scope (IDOL-046)', () => {
   const setup = async (entries: Record<string, unknown> = {}) => {
     const events: [string, Record<string, unknown>][] = [];
     const commits: { packId: string; cardIds: string[] }[] = [];
+    const logs: GachaPackLog[] = [];
     TestBed.configureTestingModule({
       imports: [GachaComponent],
       providers: [
         provideRouter([]),
+        { provide: GachaUsageService, useValue: { logPack: (l: GachaPackLog) => logs.push(l) } },
         { provide: SeoService, useValue: { setPage: () => {}, setRobotsNoIndex: () => {} } },
         { provide: CollectionCatalogService, useValue: { load: () => Promise.resolve(catalog) } },
         {
@@ -335,7 +343,7 @@ describe('GachaComponent 現役／包含畢業 scope (IDOL-046)', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
-    return { fixture, c, events, commits, el: fixture.nativeElement as HTMLElement };
+    return { fixture, c, events, commits, logs, el: fixture.nativeElement as HTMLElement };
   };
   const opts = (el: HTMLElement) => [...el.querySelectorAll<HTMLButtonElement>('.cx-seg [role=radio]')];
 
@@ -415,6 +423,30 @@ describe('GachaComponent 現役／包含畢業 scope (IDOL-046)', () => {
     c.run?.abort();
     fixture.destroy();
   });
+  it('logs each opened pack once for the 後台 stats (IDOL-396): type, group, cards, new cards, saved', async () => {
+    const { fixture, c, logs, commits } = await setup();
+    void c.open(5);
+    expect(logs.length).toBe(1);
+    expect(logs[0]).toEqual(jasmine.objectContaining({
+      drawId: (commits[0] as unknown as { drawId: string }).drawId, packType: 'all', groupId: null,
+      memberIds: commits[0].cardIds, newCards: commits[0].cardIds.length, saved: true,
+    }));
+    void c.open(5); // mid-flow double tap: no second pack, no second log
+    expect(logs.length).toBe(1);
+    c.run?.abort();
+    c.flow.set({ phase: 'idle', cards: [], revealed: [] });
+    c.groupId.set(uuid(900));
+    c.packKind.set('group');
+    void c.open(1);
+    expect([logs[1].packType, logs[1].groupId]).toEqual(['group', uuid(900)]);
+    c.run?.abort();
+    c.flow.set({ phase: 'idle', cards: [], revealed: [] });
+    c.pickGroup(uuid(950));
+    void c.open(1);
+    expect([logs[2].packType, logs[2].groupId]).toEqual(['disbanded', uuid(950)]);
+    c.run?.abort();
+    fixture.destroy();
+  });
   it('a disbanded group (IDOL-050): its own picker section, everyone who was in it, the badge note, scope all', async () => {
     const { fixture, c, el, events, commits } = await setup({ [uuid(3)]: { quantity: 1 } });
     c.openGroupPicker = () => {};
@@ -458,11 +490,13 @@ describe('GachaComponent badges only for a saved pack (IDOL-049)', () => {
   const catalog = { cards: new Map([[ids[24], card]]), pool: [ids[24]], allPool: [ids[24]], groups: [{ id: 'g', name: 'G', cardIds: [ids[24]] }], disbanded: [], source: 'rpc' };
   const setup = async (store: () => boolean) => {
     const events: string[] = [];
+    const logs: GachaPackLog[] = [];
     let entries = own(ids.slice(0, 24));
     TestBed.configureTestingModule({
       imports: [GachaComponent],
       providers: [
         provideRouter([]),
+        { provide: GachaUsageService, useValue: { logPack: (l: GachaPackLog) => logs.push(l) } },
         { provide: SeoService, useValue: { setPage: () => {}, setRobotsNoIndex: () => {} } },
         { provide: CollectionCatalogService, useValue: { load: () => Promise.resolve(catalog) } },
         {
@@ -487,12 +521,13 @@ describe('GachaComponent badges only for a saved pack (IDOL-049)', () => {
     await fixture.whenStable();
     void c.open(1);
     c.run?.abort();
-    return { fixture, c, events };
+    return { fixture, c, events, logs };
   };
 
   it('a saved pack that crosses a goal earns its badge', async () => {
-    const { fixture, c, events } = await setup(() => true);
+    const { fixture, c, events, logs } = await setup(() => true);
     expect(c.saved()).toBeTrue();
+    expect([logs[0].saved, logs[0].goals]).toEqual([true, ['members:all', 'groups:all']]);
     expect(c.reachedGoals().map((r: { threshold: unknown }) => r.threshold)).toEqual(['all', 'all']);
     expect(events).toContain('collection_goal_reached');
     expect(events).toContain('group_collection_complete');
@@ -500,8 +535,9 @@ describe('GachaComponent badges only for a saved pack (IDOL-049)', () => {
   });
 
   it('an unsaved pack shows no badge and sends no goal, only the failure', async () => {
-    const { fixture, c, events } = await setup(() => false);
+    const { fixture, c, events, logs } = await setup(() => false);
     expect(c.saved()).toBeFalse();
+    expect([logs[0].saved, logs[0].goals]).toEqual([false, []]);
     expect(c.reachedGoals()).toEqual([]);
     expect(events).not.toContain('collection_goal_reached');
     expect(events).not.toContain('group_collection_complete');
@@ -536,6 +572,7 @@ describe('GachaComponent goals after a failed save (IDOL-049 R1)', () => {
       imports: [GachaComponent],
       providers: [
         provideRouter([]),
+        { provide: GachaUsageService, useValue: { logPack: () => {} } },
         { provide: SeoService, useValue: { setPage: () => {}, setRobotsNoIndex: () => {} } },
         { provide: CollectionCatalogService, useValue: { load: () => Promise.resolve({ cards: new Map(), pool: ids, allPool: ids, groups: [], disbanded: [], source: 'rpc' }) } },
         { provide: AnalyticsService, useValue: { trackEvent: (e: string, p: unknown) => events.push([e, p]) } },

@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Runs migration 124 (抽卡使用統計) + its SQL tests against a throwaway local
+# Postgres. Needs initdb / pg_ctl / psql; does not touch Supabase.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+PG_BIN="${PG_BIN:-$( (ls -d /usr/lib/postgresql/*/bin 2>/dev/null || true) | sort -V | tail -1)}"
+PG_BIN="${PG_BIN:-$(dirname "$(command -v initdb)")}"
+PORT="${PORT:-54330}"
+TMP="$(mktemp -d)"
+chmod 777 "$TMP"
+
+as_pg() {
+  if [ "$(id -u)" = "0" ]; then su postgres -s /bin/bash -c "$*"; else bash -c "$*"; fi
+}
+
+cleanup() {
+  as_pg "'$PG_BIN/pg_ctl' -D '$TMP/data' -m immediate stop" >/dev/null 2>&1 || true
+  rm -rf "$TMP"
+}
+trap cleanup EXIT
+
+as_pg "'$PG_BIN/initdb' -D '$TMP/data' -A trust -U postgres" >/dev/null
+as_pg "'$PG_BIN/pg_ctl' -D '$TMP/data' -o '-p $PORT -k $TMP' -l '$TMP/log' -w start" >/dev/null
+
+PSQL=(psql -X -q -v ON_ERROR_STOP=1 -h "$TMP" -p "$PORT" -U postgres -d postgres)
+"${PSQL[@]}" -f "$ROOT/supabase/tests/sukigao_local_bootstrap.sql"
+"${PSQL[@]}" -f "$ROOT/supabase/migrations/124_gacha_usage_stats.sql"
+"${PSQL[@]}" -o /dev/null -f "$ROOT/supabase/tests/124_gacha_usage_stats.test.sql"

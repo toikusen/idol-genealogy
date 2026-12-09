@@ -14,6 +14,7 @@ import {
   advance, allRevealed, closeFlow, IDLE_FLOW, OpenFlowState, revealAll, revealCard, showResults, skipToReveal, startOpening,
 } from '../../core/collection-open-flow';
 import { CollectionStorageService, CommitResult } from '../../core/collection-storage.service';
+import { GachaUsageService } from '../../core/gacha-usage.service';
 import { DrawResult } from '../../core/collection-store';
 import { SeoService } from '../../core/seo.service';
 import { PackSound } from './collection-sound';
@@ -65,6 +66,7 @@ export class GachaComponent implements OnDestroy {
   private readonly catalogService = inject(CollectionCatalogService);
   protected readonly storage = inject(CollectionStorageService);
   private readonly analytics = inject(AnalyticsService);
+  private readonly usage = inject(GachaUsageService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly imgUrl = new SupabaseImgPipe();
@@ -314,6 +316,15 @@ export class GachaComponent implements OnDestroy {
     this.touchedGroups.set(this.progressFor(ids, before, result.saved));
     // A badge is a promise that the pack is in the book: an unsaved pack (the results say so) earns none.
     this.reachedGoals.set(result.saved ? this.goalsFor(before) : []);
+    this.usage.logPack({
+      drawId,
+      packType: packId === 'all' ? 'all' : this.disbandedPack() ? 'disbanded' : 'group',
+      groupId: packId === 'all' ? null : packId,
+      memberIds: ids,
+      newCards: result.newIds.length,
+      saved: result.saved,
+      goals: this.reachedGoals().map(({ goal, threshold }) => `${goal}:${thresholdParam(threshold)}`),
+    });
     // Fetched now, so a badge is ready by the time its dialog opens.
     for (const { badge } of this.reachedGoals()) new Image().src = `${badge.image}.webp`;
     clearTimeout(this.badgeTimer);

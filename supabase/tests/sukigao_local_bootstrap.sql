@@ -47,6 +47,19 @@ as $$
        and role in ('editor', 'admin', 'superadmin')
   );
 $$;
+-- is_admin() as in migration 009 (admin or superadmin).
+create or replace function public.is_admin()
+returns boolean
+language sql
+security definer
+stable
+as $$
+  select exists (
+    select 1 from public.user_roles
+     where email = auth.email()
+       and role in ('admin', 'superadmin')
+  );
+$$;
 alter default privileges in schema public grant all on tables to anon, authenticated;
 alter default privileges in schema public grant all on functions to anon, authenticated;
 
