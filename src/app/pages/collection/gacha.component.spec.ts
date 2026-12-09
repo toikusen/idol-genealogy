@@ -609,3 +609,68 @@ describe('GachaComponent goals after a failed save (IDOL-049 R1)', () => {
     fixture.destroy();
   });
 });
+
+describe('GachaComponent per-group colours (migration 128)', () => {
+  const M = '00000000-0000-4000-8000-000000000001';
+  const G = '00000000-0000-4000-8000-000000000900';
+  const card = {
+    id: M, memberId: M, name: 'Y', roman: null, groups: [{ id: G, name: 'G' }], color: '#dc6390', colorName: '梅粉',
+    photo: null, isCurrent: true, active: true, shareEligible: true,
+  };
+  const setup = async (groupColors?: Map<string, { color: string; colorName: string | null }>) => {
+    const catalog = { cards: new Map([[M, card]]), pool: [M], allPool: [M], groups: [{ id: G, name: 'G', cardIds: [M] }], disbanded: [], source: 'rpc', groupColors };
+    TestBed.configureTestingModule({
+      imports: [GachaComponent],
+      providers: [
+        provideRouter([]),
+        { provide: GachaUsageService, useValue: { logPack: () => {} } },
+        { provide: SeoService, useValue: { setPage: () => {}, setRobotsNoIndex: () => {} } },
+        { provide: CollectionCatalogService, useValue: { load: () => Promise.resolve(catalog) } },
+        {
+          provide: CollectionStorageService,
+          useValue: {
+            doc: () => ({ entries: {}, settings: { fast: true } }), issue: () => null, count: () => 0, persistent: () => true,
+            commit: (r: { cardIds: string[] }) => ({ saved: true, newIds: r.cardIds, before: {} }),
+          },
+        },
+        { provide: AnalyticsService, useValue: { trackEvent: () => {} } },
+      ],
+    });
+    const fixture = TestBed.createComponent(GachaComponent);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const c = fixture.componentInstance as any;
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const open = (groupId: string | null) => {
+      c.run?.abort();
+      c.flow.set({ phase: 'idle', cards: [], revealed: [] });
+      c.groupId.set(groupId);
+      c.packKind.set(groupId ? 'group' : 'all');
+      void c.open(1);
+      c.run?.abort();
+      return c.cards()[0];
+    };
+    return { fixture, c, open };
+  };
+  const override = new Map([[`${M}:${G}`, { color: '#33aa55', colorName: '緑' }]]);
+
+  it("the group pack shows that group's colour; the share image keeps the card's own", async () => {
+    const { fixture, c, open } = await setup(override);
+    const shown = open(G);
+    expect([shown.color, shown.colorName]).toEqual(['#33aa55', '緑']);
+    expect(c.bookCard(shown)).toBe(card);
+    fixture.destroy();
+  });
+
+  it('ALL IDOLS, and a group with no exception, show members.color', async () => {
+    const { fixture, open } = await setup(override);
+    expect(open(null).color).toBe('#dc6390');
+    fixture.destroy();
+  });
+
+  it('a catalogue without exceptions (128 not applied) shows members.color in the group pack', async () => {
+    const { fixture, open } = await setup(undefined);
+    expect([open(G).color, open(G).colorName]).toEqual(['#dc6390', '梅粉']);
+    fixture.destroy();
+  });
+});

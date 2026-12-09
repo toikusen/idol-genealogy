@@ -9,6 +9,7 @@ import { AdminRoleService } from '../../../core/admin-role.service';
 import { SupabaseService } from '../../../core/supabase.service';
 import { IgPhotoService } from '../../../core/ig-photo.service';
 import { ProposalService } from '../../../core/proposal.service';
+import { groupColorChanges, MemberGroupColor, MemberGroupColorsService } from '../../../core/member-group-colors.service';
 import { Member, Company } from '../../../models';
 import { PhotoUploadComponent } from '../../../shared/photo-upload/photo-upload.component';
 
@@ -70,6 +71,11 @@ export class AdminMembersComponent implements OnInit, OnDestroy {
   birthdateMonth = 0;
   birthdateDay = 0;
 
+  /** Per-group colour exceptions of the member being edited (migration 128); null until loaded or when the table is missing. */
+  groupColorGroups: { id: string; name: string }[] | null = null;
+  groupColors: MemberGroupColor[] = [];
+  private groupColorsBefore: MemberGroupColor[] = [];
+
   readonly months = Array.from({ length: 12 }, (_, i) => i + 1);
   get days(): number[] {
     const m = this.birthdateMonth;
@@ -85,6 +91,7 @@ export class AdminMembersComponent implements OnInit, OnDestroy {
     private supabase: SupabaseService,
     private igPhoto: IgPhotoService,
     private proposalService: ProposalService,
+    private memberGroupColors: MemberGroupColorsService,
   ) {
     this._sub = this.adminRole.isAdmin$.subscribe(v => this.isAdmin = v);
   }
@@ -143,6 +150,36 @@ export class AdminMembersComponent implements OnInit, OnDestroy {
     this.saveWarning = '';
     this.parseBirthdate(m.birthdate);
     this.showModal = true;
+    this.loadGroupColors(m.id);
+  }
+
+  private async loadGroupColors(memberId: string) {
+    this.groupColorGroups = null;
+    this.groupColors = [];
+    this.groupColorsBefore = [];
+    const edit = await this.memberGroupColors.forMember(memberId).catch(() => null);
+    if (!edit || this.editing.id !== memberId) return;
+    this.groupColorGroups = edit.groups;
+    this.groupColorsBefore = edit.rows;
+    this.groupColors = edit.rows.map(r => ({ ...r }));
+  }
+
+  /** Groups not yet given an exception, for the "add" picker. */
+  get groupsWithoutColor() {
+    return (this.groupColorGroups ?? []).filter(g => !this.groupColors.some(r => r.group_id === g.id));
+  }
+
+  addGroupColor(groupId: string) {
+    if (!groupId) return;
+    this.groupColors = [...this.groupColors, { group_id: groupId, color: this.editing.color || '#e879a0', color_name: null }];
+  }
+
+  removeGroupColor(groupId: string) {
+    this.groupColors = this.groupColors.filter(r => r.group_id !== groupId);
+  }
+
+  groupName(groupId: string) {
+    return this.groupColorGroups?.find(g => g.id === groupId)?.name ?? groupId;
   }
 
   private parseBirthdate(value: string | null | undefined) {
@@ -169,10 +206,17 @@ export class AdminMembersComponent implements OnInit, OnDestroy {
     for (const [key, value] of Object.entries(this.editing)) {
       if (value === '') (this.editing as any)[key] = null;
     }
+    const colorGroups = new Set((this.groupColorGroups ?? []).map(g => g.id));
+    const editColors = this.isEdit && !!this.editing.id && this.groupColorGroups !== null;
+    if (editColors) {
+      // Validate before the member is saved, so a bad colour never leaves a half-saved form.
+      try { groupColorChanges(this.groupColorsBefore, this.groupColors, colorGroups); } catch (e: any) { this.error = e.message; return; }
+    }
     this.saving = true;
     try {
       if (this.isEdit && this.editing.id) {
         await this.memberService.update(this.editing.id, this.editing);
+        if (editColors) await this.memberGroupColors.save(this.editing.id, this.groupColorsBefore, this.groupColors, colorGroups);
         await this.proposalService.recordDirectEdit('members', this.editing.id, this.originalData, this.editing)
           .catch(e => { console.error('[EditHistory] Failed to record member edit:', e); this.saveWarning = '資料已儲存，但編輯紀錄寫入失敗'; setTimeout(() => { this.saveWarning = ''; }, 6000); });
       } else {

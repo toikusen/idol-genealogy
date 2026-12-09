@@ -1,7 +1,7 @@
 import {
   cardPath,
   buildCatalog, CandidateRow, CardRow, cardsFromFallback, cardsFromRpc, DisbandedRow, findPackGroup, isCardId, MIN_DISBANDED_PACK,
-  OverseasRow, overseasGroups, packPool, taipeiToday,
+  groupColorMap, inGroup, OverseasRow, overseasGroups, packPool, taipeiToday,
 } from './collection-catalog';
 import { drawPack } from './collection-draw';
 import { siteUrl } from './public-url.utils';
@@ -241,5 +241,36 @@ describe('cardPath (IDOL-042)', () => {
   it('builds the link that opens one card in the book', () => {
     const id = '00000000-0000-4000-8000-000000000007';
     expect(siteUrl(cardPath(id))).toBe(`https://idolmaps.com/collection?card=${id}`);
+  });
+});
+
+describe('per-group colours (migration 128)', () => {
+  const [card] = cardsFromRpc([row(1, { group_ids: [G1, G2], group_names: ['Alpha', 'Beta'] })]);
+  const colors = groupColorMap([
+    { member_id: uuid(1), group_id: G2, color: '#33AA55 ', color_name: ' 緑 ' },
+    { member_id: uuid(1), group_id: G1, color: 'not a colour', color_name: '壞' },
+  ]);
+
+  it("the group's colour wins in that group's pack", () => {
+    expect(inGroup(card, G2, colors)).toEqual(jasmine.objectContaining({ id: uuid(1), color: '#33aa55', colorName: '緑' }));
+  });
+
+  it('falls back to members.color with no exception, an unusable one, or no group (ALL IDOLS)', () => {
+    expect(inGroup(card, G1, colors)).toBe(card);
+    expect(inGroup(card, uuid(903), colors)).toBe(card);
+    expect(inGroup(card, null, colors)).toBe(card);
+    expect(inGroup(card, G2, undefined)).toBe(card);
+    expect(card.color).toBe('#dc6390');
+  });
+
+  it('an exception without a colour name keeps the primary colour name', () => {
+    const only = groupColorMap([{ member_id: uuid(1), group_id: G2, color: '#000000', color_name: null }]);
+    expect(inGroup(card, G2, only)).toEqual(jasmine.objectContaining({ color: '#000000', colorName: '梅粉' }));
+  });
+
+  it('never changes the catalogue card, so the book and share image keep members.color', () => {
+    inGroup(card, G2, colors);
+    expect(card.color).toBe('#dc6390');
+    expect(card.colorName).toBe('梅粉');
   });
 });

@@ -296,6 +296,26 @@
         />
       </div>
 
+      <!-- per-group colour exceptions (migration 128): only the card pack of that group reads them -->
+      <div *ngIf="isEdit && groupColorGroups && groupColorGroups.length">
+        <label class="block text-xs font-medium text-gray-600 mb-1">團體內代表色（例外）</label>
+        <p class="text-xs text-gray-400 mb-2">只在該團體的卡包顯示；沒設定就用上面的代表色。</p>
+        <div *ngFor="let r of groupColors" class="flex items-center gap-2 mb-2">
+          <span class="w-24 text-xs text-gray-600 truncate" [title]="groupName(r.group_id)">{{ groupName(r.group_id) }}</span>
+          <input type="color" [(ngModel)]="r.color" class="w-8 h-8 rounded border border-gray-200 cursor-pointer p-0.5" />
+          <input type="text" [(ngModel)]="r.color" placeholder="#rrggbb"
+                 class="w-24 border border-gray-200 rounded-md px-2 py-1.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-pink-300 focus:border-transparent" />
+          <input type="text" [(ngModel)]="r.color_name" placeholder="顏色名稱"
+                 class="flex-1 min-w-0 border border-gray-200 rounded-md px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-pink-300 focus:border-transparent" />
+          <button type="button" (click)="removeGroupColor(r.group_id)" class="text-xs text-red-400 hover:text-red-600">移除</button>
+        </div>
+        <select *ngIf="groupsWithoutColor.length" #pick (change)="addGroupColor(pick.value); pick.value = ''"
+                class="border border-gray-200 rounded-md px-2 py-1.5 text-sm text-gray-600 focus:outline-none focus:ring-2 focus:ring-pink-300">
+          <option value="">＋ 新增團體代表色…</option>
+          <option *ngFor="let g of groupsWithoutColor" [value]="g.id">{{ g.name }}</option>
+        </select>
+      </div>
+
       <!-- instagram -->
       <div>
         <label class="block text-xs font-medium text-gray-600 mb-1 flex items-center gap-1.5">
