@@ -61,9 +61,8 @@ describe('AdminGachaStatsComponent (IDOL-396)', () => {
     expect(el.querySelector('[data-stat="packs"]')!.textContent!.trim()).toBe('130');
     expect(el.querySelector('[data-stat="per-player"]')!.textContent!.trim()).toBe('3.3');
     expect(el.querySelector('[data-stat="returning"]')!.textContent!.trim()).toBe('12');
-    const week = el.querySelector('[data-window="7"]')!.textContent!.replace(/\s+/g, ' ');
-    expect(week).toContain('近 7 天');
-    expect(week).toContain('20 9 60 280 3.0');
+    const week = [...el.querySelectorAll('[data-window="7"] td')].map(td => td.textContent!.trim());
+    expect(week).toEqual(['近 7 天', '20', '9', '60', '280', '3.0']);
     expect(el.textContent).toContain('解散團體包');
     expect(el.textContent).toContain('Gone');
     expect(el.textContent).toContain('不是人氣');
