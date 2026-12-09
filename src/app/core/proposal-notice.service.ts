@@ -3,7 +3,7 @@ import { SupabaseService } from './supabase.service';
 
 /**
  * Unread review results (approved / rejected) of the signed-in user's proposals,
- * shown as the bell above the 我的最愛 pill. Backed by migration 125's RPCs.
+ * shown as the bell above the 我的最愛 pill. Backed by migration 126's RPCs.
  */
 @Injectable({ providedIn: 'root' })
 export class ProposalNoticeService {

@@ -1,5 +1,5 @@
 -- Minimal stand-in for production's proposals table (created by hand in the
--- dashboard, never in a migration), for running 125_proposal_notices.test.sql
+-- dashboard, never in a migration), for running 126_proposal_notices.test.sql
 -- on a throwaway local Postgres (scripts/test-proposal-notices-sql.sh).
 -- Load after sukigao_local_bootstrap.sql. NOT a migration.
 
@@ -18,6 +18,6 @@ create table if not exists public.proposals (
 );
 alter table public.proposals enable row level security;
 
--- An account that exists before migration 125 runs (gets a seen_at backfill).
+-- An account that exists before migration 126 runs (gets a seen_at backfill).
 insert into auth.users (id) values ('00000000-0000-0000-0000-00000000a001')
 on conflict do nothing;

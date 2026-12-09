@@ -1,4 +1,4 @@
--- SQL tests for migration 125 (投稿審核通知, IDOL-400).
+-- SQL tests for migration 126 (投稿審核通知, IDOL-400).
 --
 -- One transaction, rolled back. Run with scripts/test-proposal-notices-sql.sh
 -- (throwaway local Postgres); any failed assertion raises and aborts the run.

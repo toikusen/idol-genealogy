@@ -1,4 +1,4 @@
--- Migration 125: tell signed-in contributors when their proposals were reviewed (IDOL-400).
+-- Migration 126: tell signed-in contributors when their proposals were reviewed (IDOL-400).
 --
 -- No notification table: the review result already lives on proposals
 -- (status / reviewed_at / reviewer_note). Each user only needs one "seen up to"

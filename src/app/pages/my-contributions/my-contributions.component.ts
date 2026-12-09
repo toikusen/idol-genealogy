@@ -86,7 +86,7 @@ export class MyContributionsComponent implements OnInit, OnDestroy {
     return this.proposals.filter(p => this.isNew(p)).length;
   }
 
-  /** Reviewed since the last visit, same rule as migration 125's unread count. */
+  /** Reviewed since the last visit, same rule as migration 126's unread count. */
   isNew(p: Proposal): boolean {
     if (this.newSince === undefined) return false;
     if (p.status === 'pending' || !p.reviewed_at) return false;

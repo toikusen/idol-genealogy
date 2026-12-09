@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs migration 125 (投稿審核通知) + its SQL tests against a throwaway local
+# Runs migration 126 (投稿審核通知) + its SQL tests against a throwaway local
 # Postgres. Needs initdb / pg_ctl / psql; does not touch Supabase.
 set -euo pipefail
 
@@ -26,7 +26,7 @@ as_pg "'$PG_BIN/pg_ctl' -D '$TMP/data' -o '-p $PORT -k $TMP' -l '$TMP/log' -w st
 PSQL=(psql -X -q -v ON_ERROR_STOP=1 -h "$TMP" -p "$PORT" -U postgres -d postgres)
 "${PSQL[@]}" -f "$ROOT/supabase/tests/sukigao_local_bootstrap.sql"
 "${PSQL[@]}" -f "$ROOT/supabase/tests/proposals_local_bootstrap.sql"
-"${PSQL[@]}" -f "$ROOT/supabase/migrations/125_proposal_notices.sql"
+"${PSQL[@]}" -f "$ROOT/supabase/migrations/126_proposal_notices.sql"
 # Twice: re-running the migration must not reset anyone's seen_at.
-"${PSQL[@]}" -f "$ROOT/supabase/migrations/125_proposal_notices.sql"
-"${PSQL[@]}" -o /dev/null -f "$ROOT/supabase/tests/125_proposal_notices.test.sql"
+"${PSQL[@]}" -f "$ROOT/supabase/migrations/126_proposal_notices.sql"
+"${PSQL[@]}" -o /dev/null -f "$ROOT/supabase/tests/126_proposal_notices.test.sql"
