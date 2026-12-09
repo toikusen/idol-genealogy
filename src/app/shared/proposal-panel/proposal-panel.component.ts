@@ -131,6 +131,7 @@ const CLEARABLE_HISTORY_FIELDS = new Set(['left_at', 'name_at_time', 'role', 'ex
           class="w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium border-b transition-colors hover:opacity-90"
           style="color:rgba(124,108,242,0.9);background:rgba(124,108,242,0.07);border-color:rgba(124,108,242,0.15);"
         >🏆 登入以取得貢獻者排名</button>
+        <p data-testid="guest-notify-hint" class="text-xs text-gray-500 bg-gray-50 px-4 py-2 text-center border-b border-gray-100">登入後投稿才會收到審核結果通知</p>
       }
 
       <!-- Success state -->
@@ -224,6 +225,9 @@ const CLEARABLE_HISTORY_FIELDS = new Set(['left_at', 'name_at_time', 'role', 'ex
         <div class="flex-1 overflow-y-auto px-6 py-4 space-y-4">
           @if (error) {
             <p class="text-sm text-red-500 bg-red-50 rounded px-3 py-2">{{ error }}</p>
+          }
+          @if (operation === 'INSERT' && (tableName === 'groups' || tableName === 'members')) {
+            <p data-testid="taiwan-scope-hint" class="text-xs text-gray-500 bg-gray-50 rounded px-3 py-2">Idol Maps 目前只收錄以台灣為主要活動地的團體與成員</p>
           }
 
           <!-- Field inputs -->
