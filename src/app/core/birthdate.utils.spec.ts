@@ -1,4 +1,4 @@
-import { composeBirthdate, daysUntilBirthday, formatBirthdate, hasBirthDay } from './birthdate.utils';
+import { birthDaysInMonth, composeBirthdate, daysUntilBirthday, formatBirthdate, hasBirthDay } from './birthdate.utils';
 
 describe('formatBirthdate', () => {
   it('renders a full MM-DD or legacy YYYY-MM-DD birthdate unchanged', () => {
@@ -65,5 +65,21 @@ describe('composeBirthdate', () => {
   it('returns null when no month is chosen', () => {
     expect(composeBirthdate(0, 0)).toBeNull();
     expect(composeBirthdate(0, 5)).toBeNull();
+  });
+});
+
+describe('birthDaysInMonth', () => {
+  it('gives the days of the month for numbers and select strings, Feb with 29', () => {
+    expect([1, 2, 4, 6, 9, 11, 12].map(birthDaysInMonth)).toEqual([31, 29, 30, 30, 30, 30, 31]);
+    expect(birthDaysInMonth('2')).toBe(29);
+    expect(birthDaysInMonth('4')).toBe(30);
+  });
+});
+
+describe('composeBirthdate with a day past the month end', () => {
+  it('treats the leftover day as unchosen instead of saving 02-31', () => {
+    expect(composeBirthdate('2', '31')).toBe('02-00');
+    expect(composeBirthdate(4, 31)).toBe('04-00');
+    expect(composeBirthdate('2', '29')).toBe('02-29');
   });
 });

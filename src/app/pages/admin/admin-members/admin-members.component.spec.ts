@@ -111,4 +111,13 @@ describe('AdminMembersComponent save with per-group colours (migration 128)', ()
     await c.save();
     expect(update.calls.mostRecent().args[1].birthdate).toBe('06-00');
   });
+
+  it('offers the right number of days for the month even though the select gives a string', () => {
+    const { c } = setup(() => Promise.resolve());
+    const daysFor = (m: string) => { c.birthdateMonth = m as any; return c.days.length; };
+    expect([daysFor('1'), daysFor('2'), daysFor('4'), daysFor('6'), daysFor('12')]).toEqual([31, 29, 30, 30, 31]);
+    c.birthdateMonth = 2;
+    expect(c.days.length).toBe(29);
+  });
 });
+

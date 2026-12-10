@@ -10,6 +10,7 @@ import { CompanyService } from '../../core/company.service';
 import { PROPOSAL_ALLOWED_FIELDS, FIELD_LABELS } from '../../core/proposal-fields.config';
 import { Company } from '../../models';
 import { PhotoUploadComponent } from '../photo-upload/photo-upload.component';
+import { composeBirthdate } from '../../core/birthdate.utils';
 
 /** Nullable history columns an UPDATE proposal may clear. */
 const PARTIAL_DATE_ERROR = '請選到日（不確定請選 1 日並在備註說明）';
@@ -1214,11 +1215,10 @@ export class ProposalPanelComponent implements OnInit, AfterViewInit {
       return;
     }
 
-    // Combine birthdate selectors → MM-DD
+    // Combine birthdate selectors → MM-DD (month only → MM-00, same as the admin form).
+    // No month → '' so the field stays out of proposed_data and approval keeps the original.
     if (this.tableName === 'members') {
-      this.formData['birthdate'] = (this.birthdateMonth && this.birthdateDay)
-        ? String(this.birthdateMonth).padStart(2, '0') + '-' + String(this.birthdateDay).padStart(2, '0')
-        : '';
+      this.formData['birthdate'] = composeBirthdate(this.birthdateMonth, this.birthdateDay) ?? '';
     }
 
     // A partial date would otherwise collapse to '' (dropped or "required"); block it instead.

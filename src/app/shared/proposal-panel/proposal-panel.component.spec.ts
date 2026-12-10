@@ -262,7 +262,7 @@ describe('ProposalPanelComponent history member field', () => {
     p.tableName = 'history';
     p.operation = operation;
     p.recordId = operation === 'UPDATE' ? 'h1' : null as any;
-    p.originalData = originalData;
+    p.originalData = originalData ?? {};
     p.groupMembers = [{ id: 'm1', name: 'あいみ' }, { id: 'm2', name: 'ゆい' }];
     p.requiredFields = ['member_id', 'group_id', 'status', 'joined_at'];
     fixture.detectChanges();
@@ -359,5 +359,66 @@ describe('ProposalPanelComponent hints', () => {
     expect(notifyHint(await render('groups', 'INSERT'))?.textContent).toContain('登入後投稿才會收到審核結果通知');
     TestBed.resetTestingModule();
     expect(notifyHint(await render('groups', 'INSERT', 'tester'))).toBeNull();
+  });
+});
+
+describe('ProposalPanelComponent month-only member birthdate', () => {
+  async function memberPanel(operation: 'INSERT' | 'UPDATE', originalData: Record<string, any> | null) {
+    const submit = jasmine.createSpy('submit').and.returnValue(Promise.resolve());
+    const supabase = { getSessionOnce: () => Promise.resolve(null) };
+    const analytics = { trackEvent: () => {} };
+    const el = { nativeElement: { querySelector: () => null } };
+    const p = new ProposalPanelComponent(supabase as any, { submit } as any, null as any, null as any, el as any, analytics as any);
+    p.tableName = 'members';
+    p.operation = operation;
+    if (operation === 'UPDATE') p.recordId = 'm1';
+    p.originalData = originalData ?? {};
+    p.requiredFields = ['name'];
+    await p.ngOnInit();
+    p.loggedInName = 'tester';
+    return { p, proposed: () => submit.calls.mostRecent()?.args[0].proposed_data, submit };
+  }
+
+  it('proposes MM-00 for a new member when only the month is chosen (selects give strings)', async () => {
+    const { p, proposed } = await memberPanel('INSERT', null);
+    p.formData['name'] = '八尋';
+    p.birthdateMonth = '6' as any; // day select never touched: still the number 0
+    await p.submitProposal();
+    expect(p.error).toBe('');
+    expect(proposed().birthdate).toBe('06-00');
+  });
+
+  it('proposes MM-00 when a member without a birthdate gets only a month', async () => {
+    const { p, proposed } = await memberPanel('UPDATE', { id: 'm1', name: '八尋', birthdate: null });
+    p.birthdateMonth = 6; p.birthdateDay = 0;
+    await p.submitProposal();
+    expect(p.error).toBe('');
+    expect(proposed().birthdate).toBe('06-00');
+  });
+
+  it('still proposes a full MM-DD unchanged', async () => {
+    const { p, proposed } = await memberPanel('UPDATE', { id: 'm1', name: '八尋', birthdate: null });
+    p.birthdateMonth = '2' as any; p.birthdateDay = '9' as any;
+    await p.submitProposal();
+    expect(proposed().birthdate).toBe('02-09');
+  });
+
+  it('keeps an existing birthdate when another field is edited', async () => {
+    for (const birthdate of ['06-00', '06-05']) {
+      const { p, proposed } = await memberPanel('UPDATE', { id: 'm1', name: '八尋', birthdate, nickname: null });
+      p.formData['nickname'] = '小八';
+      await p.submitProposal();
+      expect(p.error).toBe('');
+      expect(proposed().nickname).toBe('小八');
+      expect(proposed().birthdate ?? birthdate).toBe(birthdate);
+    }
+  });
+
+  it('leaves birthdate out when no month is chosen, so approval keeps the original', async () => {
+    const { p, proposed } = await memberPanel('UPDATE', { id: 'm1', name: '八尋', birthdate: '06-05', nickname: null });
+    p.birthdateMonth = 0; p.birthdateDay = 0;
+    p.formData['nickname'] = '小八';
+    await p.submitProposal();
+    expect('birthdate' in proposed()).toBeFalse();
   });
 });
