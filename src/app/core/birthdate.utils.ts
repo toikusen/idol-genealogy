@@ -36,12 +36,20 @@ export function daysUntilBirthday(value: string | null | undefined, todayMidnigh
   return Math.round((next.getTime() - todayMidnight.getTime()) / 86_400_000);
 }
 
+/** Days a birthday month can have; no year, so February allows 29. Selects give strings, so coerce. */
+export function birthDaysInMonth(month: number | string): number {
+  const m = Number(month);
+  return m === 2 ? 29 : [4, 6, 9, 11].includes(m) ? 30 : 31;
+}
+
 /**
  * Month/day selectors → `MM-DD`. A month without a day keeps `MM-00`, so saving
  * a member whose day is unknown does not erase the month. No month → null.
+ * A day past the month's end (31 left over after switching to April) counts as unchosen.
  */
 export function composeBirthdate(month: number | string, day: number | string): string | null {
   const m = Number(month), d = Number(day);
   if (!m) return null;
-  return `${String(m).padStart(2, '0')}-${String(d || 0).padStart(2, '0')}`;
+  const knownDay = d && d <= birthDaysInMonth(m) ? d : 0;
+  return `${String(m).padStart(2, '0')}-${String(knownDay).padStart(2, '0')}`;
 }

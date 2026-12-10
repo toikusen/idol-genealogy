@@ -12,7 +12,7 @@ import { ProposalService } from '../../../core/proposal.service';
 import { groupColorChanges, MemberGroupColor, MemberGroupColorsService } from '../../../core/member-group-colors.service';
 import { Member, Company } from '../../../models';
 import { PhotoUploadComponent } from '../../../shared/photo-upload/photo-upload.component';
-import { composeBirthdate, formatBirthdate as formatBirthdateText } from '../../../core/birthdate.utils';
+import { birthDaysInMonth, composeBirthdate, formatBirthdate as formatBirthdateText } from '../../../core/birthdate.utils';
 
 @Component({
   selector: 'app-admin-members',
@@ -80,9 +80,7 @@ export class AdminMembersComponent implements OnInit, OnDestroy {
 
   readonly months = Array.from({ length: 12 }, (_, i) => i + 1);
   get days(): number[] {
-    const m = this.birthdateMonth;
-    const max = m === 2 ? 29 : [4,6,9,11].includes(m) ? 30 : 31;
-    return Array.from({ length: max }, (_, i) => i + 1);
+    return Array.from({ length: birthDaysInMonth(this.birthdateMonth) }, (_, i) => i + 1);
   }
 
   constructor(
