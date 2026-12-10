@@ -2,6 +2,7 @@ import { Component, Input, Output, EventEmitter, OnChanges } from '@angular/core
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { History } from '../../models';
+import { MemberGroupColor } from '../../core/member-group-colors.service';
 
 interface TimelineSegment {
   history: History;
@@ -77,6 +78,16 @@ interface TimelineSegment {
                           <span class="opacity-60">/ {{ seg.history.team.name }}</span>
                         }
                       </a>
+                    }
+                    @if (groupColors[seg.history.group_id]; as gc) {
+                      <span data-testid="group-color" class="inline-flex items-center gap-1 text-xs"
+                            style="color: var(--text-faint-55);"
+                            [attr.title]="'團體內代表色：' + (gc.color_name ? gc.color_name + ' ' : '') + gc.color">
+                        <span data-testid="group-color-swatch" class="inline-block w-3 h-3 rounded-full flex-shrink-0"
+                              style="box-shadow: inset 0 0 0 1px rgba(0,0,0,0.15);"
+                              [style.background]="gc.color"></span>
+                        @if (gc.color_name) { {{ gc.color_name }} }
+                      </span>
                     }
                   } @else {
                     @if (!seg.history.left_at) {
@@ -190,6 +201,8 @@ interface TimelineSegment {
 })
 export class MemberTimelineComponent implements OnChanges {
   @Input() histories: History[] = [];
+  /** The member's per-group colour exceptions by group id (member_group_colors); groups without one show nothing extra. */
+  @Input() groupColors: Record<string, MemberGroupColor> = {};
   @Output() reportHistory = new EventEmitter<History>();
   @Output() editHistory = new EventEmitter<History>();
   @Output() addHistory = new EventEmitter<void>();

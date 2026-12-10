@@ -8,6 +8,7 @@ import { getDiffFields, getRelatedSubjectName, DiffField } from '../../core/prop
 import { formatRelativeTime } from '../../core/time.utils';
 import { photographyStatusLabel } from '../../core/photography-policy.utils';
 import { SupabaseImgPipe } from '../supabase-img.pipe';
+import { MemberGroupColorsService, groupColorDiff } from '../../core/member-group-colors.service';
 
 @Component({
   selector: 'app-record-edit-history',
@@ -45,6 +46,8 @@ export class RecordEditHistoryComponent implements OnInit {
   /** When set, also loads approved song proposals where proposed_data/original_data carries the owner id */
   @Input() relatedSongTable?: 'member_songs' | 'group_songs';
   @Input() relatedSongField?: 'member_id' | 'group_id';
+  /** Member pages: also list per-group colour changes of `recordId` (migration 129); skipped when unavailable. */
+  @Input() includeGroupColors = false;
   @Output() closed = new EventEmitter<void>();
 
   proposals: Proposal[] = [];
@@ -60,11 +63,12 @@ export class RecordEditHistoryComponent implements OnInit {
     private companyService: CompanyService,
     private memberService: MemberService,
     private groupService: GroupService,
+    private memberGroupColors: MemberGroupColorsService,
   ) {}
 
   async ngOnInit() {
     try {
-      const [mainProposals, historyProposals, songProposals] = await Promise.all([
+      const [mainProposals, historyProposals, songProposals, colourProposals] = await Promise.all([
         this.proposalService.getApprovedByRecord(this.tableName, this.recordId),
         this.relatedHistoryField
           ? this.proposalService.getApprovedHistoryByField(this.relatedHistoryField, this.recordId).catch(() => [] as Proposal[])
@@ -72,15 +76,18 @@ export class RecordEditHistoryComponent implements OnInit {
         this.relatedSongTable && this.relatedSongField
           ? this.proposalService.getApprovedSongsByField(this.relatedSongTable, this.relatedSongField, this.recordId).catch(() => [] as Proposal[])
           : Promise.resolve([] as Proposal[]),
+        this.includeGroupColors
+          ? this.memberGroupColors.changeLog(this.recordId).catch(() => [] as Proposal[])
+          : Promise.resolve([] as Proposal[]),
       ]);
 
       await Promise.all([
         this.tableName === 'groups' ? this.loadCompanyMap().catch(() => {}) : Promise.resolve(),
         this.relatedHistoryField ? this.loadMemberMap().catch(() => {}) : Promise.resolve(),
-        this.relatedHistoryField ? this.loadGroupMap().catch(() => {}) : Promise.resolve(),
+        this.relatedHistoryField || colourProposals.length ? this.loadGroupMap().catch(() => {}) : Promise.resolve(),
       ]);
 
-      const merged = [...mainProposals, ...historyProposals, ...songProposals];
+      const merged = [...mainProposals, ...historyProposals, ...songProposals, ...colourProposals];
       merged.sort((a, b) =>
         new Date(b.reviewed_at ?? b.created_at).getTime() -
         new Date(a.reviewed_at ?? a.created_at).getTime()
@@ -125,12 +132,17 @@ export class RecordEditHistoryComponent implements OnInit {
   }
 
   getDiffFields(p: Proposal): DiffField[] {
+    if (p.table_name === 'member_group_colors') return groupColorDiff(p);
     return getDiffFields(p);
   }
 
   /** Who/what a merged related-record proposal belongs to (e.g. which member's
    *  history row was edited when viewing a group's history panel). */
   getSubjectLabel(p: Proposal): string | null {
+    if (p.table_name === 'member_group_colors') {
+      const groupId = p.proposed_data?.['group_id'] ?? p.original_data?.['group_id'];
+      return (groupId && this.groupNameMap[groupId]) || null;
+    }
     return this.relatedHistoryField === 'group_id'
       ? getRelatedSubjectName(p, 'member_id', id => this.memberNameMap[id])
       : getRelatedSubjectName(p, 'group_id', id => this.groupNameMap[id]);
