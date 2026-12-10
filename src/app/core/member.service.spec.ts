@@ -146,3 +146,32 @@ describe('MemberService', () => {
     expect(mockSupabaseService.client.from).not.toHaveBeenCalled();
   });
 });
+
+describe('MemberService.getUpcomingBirthdays with an unknown birth day', () => {
+  const members = [
+    { id: 'm-unknown-day', name: '八尋', birthdate: '06-00' },
+    { id: 'm-full', name: 'Full', birthdate: '06-01' },
+  ];
+
+  beforeEach(() => {
+    jasmine.clock().install();
+    jasmine.clock().mockDate(new Date(2027, 4, 20, 12)); // 2027-05-20: 06-00 used to land on 05-31
+    const client = {
+      from: (table: string) => ({
+        select: () => table === 'members'
+          ? { not: () => Promise.resolve({ data: members, error: null }) }
+          : { in: () => Promise.resolve({ data: members.map(m => ({ member_id: m.id })), error: null }) },
+      }),
+    };
+    TestBed.configureTestingModule({
+      providers: [MemberService, { provide: SupabaseService, useValue: { client } }],
+    });
+  });
+
+  afterEach(() => jasmine.clock().uninstall());
+
+  it('leaves out a MM-00 birthdate instead of counting it as the last day of the previous month', async () => {
+    const result = await TestBed.inject(MemberService).getUpcomingBirthdays(30);
+    expect(result.map(r => [r.member.id, r.daysUntil])).toEqual([['m-full', 12]]);
+  });
+});

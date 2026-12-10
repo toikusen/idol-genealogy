@@ -38,6 +38,7 @@ import {
   photographyBadgeBorderColor,
   photographyStatusLabel,
 } from '../../core/photography-policy.utils';
+import { formatBirthdate, hasBirthDay } from '../../core/birthdate.utils';
 
 @Component({
   selector: 'app-member-page',
@@ -316,7 +317,7 @@ export class MemberPageComponent implements OnInit {
           ? { alternateName: alternateNames.length === 1 ? alternateNames[0] : alternateNames }
           : {};
       })()),
-      ...(member.birthdate && { birthDate: member.birthdate }),
+      ...(hasBirthDay(member.birthdate) && { birthDate: member.birthdate }),
       ...(member.photo_url && { image: member.photo_url }),
       description,
       ...(sameAs.length > 0 && { sameAs }),
@@ -525,13 +526,7 @@ export class MemberPageComponent implements OnInit {
   }
 
   formatDate(dateStr: string | null): string {
-    if (!dateStr) return '—';
-    const mmdd = dateStr.match(/^(\d{1,2})-(\d{1,2})$/);
-    if (mmdd) return `${+mmdd[1]}月${+mmdd[2]}日`;
-    // fallback for old YYYY-MM-DD data
-    const full = dateStr.match(/^\d{4}-(\d{1,2})-(\d{1,2})$/);
-    if (full) return `${+full[1]}月${+full[2]}日`;
-    return '—';
+    return formatBirthdate(dateStr);
   }
 
   hexToRgb(hex: string): string {

@@ -5,6 +5,7 @@ import type { RealtimeChannel } from '@supabase/supabase-js';
 import { FavoritesService } from '../../core/favorites.service';
 import { SupabaseService } from '../../core/supabase.service';
 import { SpotlightEntity } from '../../models';
+import { daysUntilBirthday } from '../../core/birthdate.utils';
 
 interface FeedEntry {
   id: string;
@@ -626,7 +627,7 @@ export class FavoritesFeedComponent implements OnChanges, OnDestroy {
     const items: BirthdayItem[] = [];
 
     for (const m of (data ?? [])) {
-      const days = this.calcDaysUntilBirthday(m.birthdate, todayStart);
+      const days = daysUntilBirthday(m.birthdate, todayStart);
       if (days !== null && days <= BIRTHDAY_DAYS) {
         items.push({
           memberId: m.id,
@@ -639,16 +640,6 @@ export class FavoritesFeedComponent implements OnChanges, OnDestroy {
       }
     }
     return items.sort((a, b) => a.daysUntil - b.daysUntil).slice(0, 3);
-  }
-
-  private calcDaysUntilBirthday(birthdate: string, todayStart: Date): number | null {
-    const m = birthdate.match(/(?:^\d{4}-)?(\d{1,2})-(\d{1,2})$/);
-    if (!m) return null;
-    const month = +m[1] - 1;
-    const day = +m[2];
-    let next = new Date(todayStart.getFullYear(), month, day);
-    if (next < todayStart) next = new Date(todayStart.getFullYear() + 1, month, day);
-    return Math.round((next.getTime() - todayStart.getTime()) / 86_400_000);
   }
 
   private async fetchEntries(groupIds: string[], memberIds: string[], cursors: TableCursors): Promise<{ entries: FeedEntry[]; mightHaveMore: boolean; nextCursors: TableCursors }> {
