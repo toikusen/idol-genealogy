@@ -4,6 +4,7 @@ import { Member, MemberLeaderboardEntry, MemberRecentHeatEntry, MemberTrendingEn
 import { kanaVariants } from './japanese.utils';
 import { isNotFoundError } from './supabase.utils';
 import { TtlCache } from './ttl-cache';
+import { daysUntilBirthday } from './birthdate.utils';
 
 @Injectable({ providedIn: 'root' })
 export class MemberService {
@@ -139,24 +140,12 @@ export class MemberService {
     const members = (data ?? []) as unknown as Member[];
     for (const member of members) {
       if (!activeMemberIds.has(member.id)) continue;
-      const days = this.calcDaysUntilBirthday(member.birthdate!, todayMidnight);
+      const days = daysUntilBirthday(member.birthdate, todayMidnight);
       if (days !== null && days <= withinDays) {
         results.push({ member, daysUntil: days });
       }
     }
     return results.sort((a, b) => a.daysUntil - b.daysUntil);
-  }
-
-  private calcDaysUntilBirthday(birthdate: string, todayMidnight: Date): number | null {
-    const m = birthdate.match(/(?:^\d{4}-)?(\d{1,2})-(\d{1,2})$/);
-    if (!m) return null;
-    const month = +m[1] - 1;
-    const day = +m[2];
-    let next = new Date(todayMidnight.getFullYear(), month, day);
-    if (next < todayMidnight) {
-      next = new Date(todayMidnight.getFullYear() + 1, month, day);
-    }
-    return Math.round((next.getTime() - todayMidnight.getTime()) / 86400000);
   }
 
   async getCount(): Promise<number> {

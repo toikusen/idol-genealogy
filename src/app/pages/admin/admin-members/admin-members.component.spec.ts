@@ -95,4 +95,20 @@ describe('AdminMembersComponent save with per-group colours (migration 128)', ()
     expect(c.groupName('gOld')).toBe('Old Group');
     expect(c.showGroupColors).toBeTrue();
   });
+
+  it('shows a month-only birthdate as the month alone', () => {
+    const { c } = setup(() => Promise.resolve());
+    expect(c.formatBirthdate('06-00')).toBe('6月');
+    expect(c.formatBirthdate('06-05')).toBe('6月5日');
+  });
+
+  it('keeps a month-only birthdate when another field is edited and saved', async () => {
+    const update = jasmine.createSpy('update').and.returnValue(Promise.resolve());
+    const { c } = setup(() => Promise.resolve());
+    (TestBed.inject(MemberService) as any).update = update;
+    c.birthdateMonth = 6;
+    c.birthdateDay = 0;
+    await c.save();
+    expect(update.calls.mostRecent().args[1].birthdate).toBe('06-00');
+  });
 });

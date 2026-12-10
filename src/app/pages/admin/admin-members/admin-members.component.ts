@@ -12,6 +12,7 @@ import { ProposalService } from '../../../core/proposal.service';
 import { groupColorChanges, MemberGroupColor, MemberGroupColorsService } from '../../../core/member-group-colors.service';
 import { Member, Company } from '../../../models';
 import { PhotoUploadComponent } from '../../../shared/photo-upload/photo-upload.component';
+import { composeBirthdate, formatBirthdate as formatBirthdateText } from '../../../core/birthdate.utils';
 
 @Component({
   selector: 'app-admin-members',
@@ -203,12 +204,8 @@ export class AdminMembersComponent implements OnInit, OnDestroy {
 
   async save() {
     if (!this.editing.name?.trim()) { this.error = '姓名為必填'; return; }
-    // Combine month/day into MM-DD, or null if incomplete
-    if (this.birthdateMonth && this.birthdateDay) {
-      this.editing.birthdate = String(this.birthdateMonth).padStart(2, '0') + '-' + String(this.birthdateDay).padStart(2, '0');
-    } else {
-      this.editing.birthdate = null;
-    }
+    // Combine month/day into MM-DD; a month without a day stays MM-00, no month → null
+    this.editing.birthdate = composeBirthdate(this.birthdateMonth, this.birthdateDay);
     // A cleared input gives '', which fails maid_url's https:// check and the
     // photo_status/video_status enums. Blank means "no value" for every member field.
     for (const [key, value] of Object.entries(this.editing)) {
@@ -254,12 +251,7 @@ export class AdminMembersComponent implements OnInit, OnDestroy {
   }
 
   formatBirthdate(value: string | null | undefined): string {
-    if (!value) return '—';
-    const mmdd = value.match(/^(\d{1,2})-(\d{1,2})$/);
-    if (mmdd) return `${+mmdd[1]}月${+mmdd[2]}日`;
-    const full = value.match(/^\d{4}-(\d{1,2})-(\d{1,2})$/);
-    if (full) return `${+full[1]}月${+full[2]}日`;
-    return value;
+    return value ? formatBirthdateText(value, value) : '—';
   }
 
   async fetchIgPhoto() {

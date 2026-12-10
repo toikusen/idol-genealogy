@@ -46,6 +46,7 @@ import {
   photographyBadgeBorderColor,
   photographyStatusLabel,
 } from '../../core/photography-policy.utils';
+import { formatBirthdate } from '../../core/birthdate.utils';
 
 interface GanttSegment {
   history: History;
@@ -516,12 +517,7 @@ export class GroupPageComponent implements OnInit {
   }
 
   formatDateLong(dateStr: string | null): string {
-    if (!dateStr) return '—';
-    const mmdd = dateStr.match(/^(\d{1,2})-(\d{1,2})$/);
-    if (mmdd) return `${+mmdd[1]}月${+mmdd[2]}日`;
-    const full = dateStr.match(/^\d{4}-(\d{1,2})-(\d{1,2})$/);
-    if (full) return `${+full[1]}月${+full[2]}日`;
-    return '—';
+    return formatBirthdate(dateStr);
   }
 
   private buildGantt(histories: History[], group: Group | null) {
